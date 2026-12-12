@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Group,
   Italic,
+  Link,
   Layers,
   Play,
   Presentation,
@@ -28,12 +29,14 @@ import {
   applyRunStyle,
   commitHistory,
   createHistory,
+  duplicateSlide,
   findFont,
   findNode,
   fontRegistry,
   groupNodes,
   isEffectivelyLocked,
   isEffectivelyVisible,
+  linkContinuity,
   moveNode,
   normalizeGroup,
   redoHistory,
@@ -45,6 +48,7 @@ import {
   resizeNode,
   spliceRichText,
   undoHistory,
+  unlinkContinuity,
   updateTextStyle,
   ungroupNode,
   updateNodeDeep,
@@ -106,6 +110,8 @@ export function WorkspaceEditor({
     end: 0,
   })
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
+  const [continuityTargetId, setContinuityTargetId] = useState('')
+  useEffect(() => setContinuityTargetId(''), [selectedNodeId, selectedSlideId])
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
   const activeGroupId = activeGroupPath.at(-1)
@@ -118,6 +124,20 @@ export function WorkspaceEditor({
   const selectedNode = selectedNodeId
     ? findNode(slide.root, selectedNodeId)?.node
     : undefined
+  const continuityMatches = selectedNode?.continuityId
+    ? document.slides.flatMap((item) =>
+        item.id === slide.id
+          ? []
+          : [...walkNodes(item.root)]
+              .filter((entry) => entry.node.continuityId === selectedNode.continuityId)
+              .map((entry) => ({ slide: item, node: entry.node })),
+      )
+    : []
+  const continuityTargets = document.slides
+    .filter((item) => item.id !== slide.id)
+    .flatMap((item) =>
+      [...walkNodes(item.root)].map((entry) => ({ slide: item, node: entry.node })),
+    )
   const selectedTextNode = selectedNode?.type === 'text' ? selectedNode : null
   const currentTextSelection =
     selectedTextNode && textSelection.nodeId === selectedTextNode.id
@@ -461,18 +481,43 @@ export function WorkspaceEditor({
     setViewport({ x: 0, y: 0, zoom: canvasWidth / document.format.width })
   }, [canvasWidth, document.format.width, setViewport])
 
-  const addSlide = () => {
+  const addSlide = useCallback(() => {
+    const current = documentRef.current
     const nextSlide = {
       id: crypto.randomUUID(),
-      title: `Slide ${document.slides.length + 1}`,
+      title: `Slide ${current.slides.length + 1}`,
       background: '#fbfaf7',
       root: [] as SceneNode[],
     }
-    commitDocument((current) => ({
-      ...current,
-      slides: [...current.slides, nextSlide],
+    commitDocument((document) => ({
+      ...document,
+      slides: [...document.slides, nextSlide],
     }))
     selectSlide(nextSlide.id)
+  }, [commitDocument, selectSlide])
+
+  const duplicateCurrentSlide = useCallback(
+    (sourceSlideId: string) => {
+      const current = documentRef.current
+      const result = duplicateSlide(current, sourceSlideId, () => crypto.randomUUID())
+      if (result.document === current) return
+      commitDocument(() => result.document)
+      selectSlide(result.slideId)
+    },
+    [commitDocument, selectSlide],
+  )
+
+  const linkSelectedNode = () => {
+    if (!selectedNode || !continuityTargetId) return
+    commitDocument((current) =>
+      linkContinuity(current, selectedNode.id, continuityTargetId),
+    )
+    setContinuityTargetId('')
+  }
+
+  const unlinkSelectedNode = () => {
+    if (!selectedNode) return
+    commitDocument((current) => unlinkContinuity(current, selectedNode.id))
   }
 
   const addNode = (type: 'text' | 'shape') => {
@@ -700,6 +745,7 @@ export function WorkspaceEditor({
           selectedSlideId={slide.id}
           onSelectSlide={selectSlide}
           onAddSlide={addSlide}
+          onDuplicateSlide={duplicateCurrentSlide}
         />
 
         <section className="flex min-h-0 min-w-0 flex-col" aria-label="Slide editor">
@@ -867,6 +913,71 @@ export function WorkspaceEditor({
                       </label>
                     ))}
                   </div>
+                </section>
+
+                <section
+                  className="border-t border-[var(--border)] pt-4"
+                  aria-labelledby="continuity-heading"
+                >
+                  <h3
+                    id="continuity-heading"
+                    className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
+                  >
+                    Continuity
+                  </h3>
+                  {selectedNode.continuityId ? (
+                    <div className="space-y-2">
+                      <p className="text-[10px] text-[var(--foreground-muted)]">
+                        {continuityMatches.length > 0
+                          ? `Linked to ${continuityMatches.map(({ slide: targetSlide, node }) => `${targetSlide.title} · ${node.name}`).join(', ')}`
+                          : 'Linked, with no matching layer on another slide'}
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={unlinkSelectedNode}
+                      >
+                        <Link size={13} weight="Outline" />
+                        Unlink
+                      </Button>
+                    </div>
+                  ) : continuityTargets.length > 0 ? (
+                    <div className="space-y-2">
+                      <label className="block space-y-1 text-[10px] text-[var(--foreground-muted)]">
+                        <span>Link to a layer on another slide</span>
+                        <select
+                          aria-label="Layer to link on another slide"
+                          className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                          value={continuityTargetId}
+                          onChange={(event) =>
+                            setContinuityTargetId(event.target.value)
+                          }
+                        >
+                          <option value="">Choose a layer</option>
+                          {continuityTargets.map(({ slide: targetSlide, node }) => (
+                            <option key={node.id} value={node.id}>
+                              {targetSlide.title} · {node.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!continuityTargetId}
+                        onClick={linkSelectedNode}
+                      >
+                        <Link size={13} weight="Outline" />
+                        Link layers
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-[var(--foreground-muted)]">
+                      Add another slide with layers to create a continuity link.
+                    </p>
+                  )}
                 </section>
 
                 {selectedNode.type === 'text' && (

@@ -1,5 +1,5 @@
 import { memo, useCallback, useLayoutEffect, useRef } from 'react'
-import { Plus } from 'reicon-react'
+import { Copy, Plus } from 'reicon-react'
 import type { PresentationDocument } from '@kofa/engine'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ export type SlideRailProps = {
   selectedSlideId: string
   onSelectSlide: (id: string) => void
   onAddSlide: () => void
+  onDuplicateSlide: (id: string) => void
 }
 
 /**
@@ -24,8 +25,10 @@ export const SlideRail = memo(function SlideRail({
   selectedSlideId,
   onSelectSlide,
   onAddSlide,
+  onDuplicateSlide,
 }: SlideRailProps) {
   const select = useStableCallback(onSelectSlide)
+  const duplicate = useStableCallback(onDuplicateSlide)
 
   return (
     <aside className="flex min-h-0 flex-col border-r border-[var(--border)] bg-[var(--surface)]">
@@ -43,6 +46,7 @@ export const SlideRail = memo(function SlideRail({
             index={index}
             selected={item.id === selectedSlideId}
             onSelect={select}
+            onDuplicate={duplicate}
           />
         ))}
       </div>
@@ -61,27 +65,42 @@ const SlideRailItem = memo(function SlideRailItem({
   index,
   selected,
   onSelect,
+  onDuplicate,
 }: {
   slide: Slide
   index: number
   selected: boolean
   onSelect: (id: string) => void
+  onDuplicate: (id: string) => void
 }) {
   return (
-    <button
-      aria-label={`Select slide ${index + 1}: ${slide.title}`}
-      aria-pressed={selected}
-      onClick={() => onSelect(slide.id)}
-      className={`group w-full rounded-md p-1.5 text-left transition-colors ${selected ? 'bg-[var(--surface-muted)]' : 'hover:bg-[var(--surface-muted)]/70'}`}
+    <div
+      className={`group relative rounded-md p-1.5 transition-colors ${selected ? 'bg-[var(--surface-muted)]' : 'hover:bg-[var(--surface-muted)]/70'}`}
     >
-      <SlideThumbnail slide={slide} />
-      <span className="mt-1.5 flex items-center gap-2 px-1 text-[10px]">
-        <span className="font-mono text-[var(--foreground-faint)]">
-          {String(index + 1).padStart(2, '0')}
+      <button
+        aria-label={`Select slide ${index + 1}: ${slide.title}`}
+        aria-pressed={selected}
+        onClick={() => onSelect(slide.id)}
+        className="block w-full text-left"
+      >
+        <SlideThumbnail slide={slide} />
+        <span className="mt-1.5 flex items-center gap-2 px-1 text-[10px]">
+          <span className="font-mono text-[var(--foreground-faint)]">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+          <span className="truncate text-[var(--foreground-muted)]">{slide.title}</span>
         </span>
-        <span className="truncate text-[var(--foreground-muted)]">{slide.title}</span>
-      </span>
-    </button>
+      </button>
+      <button
+        type="button"
+        aria-label={`Duplicate slide ${index + 1}: ${slide.title}`}
+        title="Duplicate slide"
+        onClick={() => onDuplicate(slide.id)}
+        className="absolute right-2 top-2 grid size-7 place-items-center rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground-muted)] opacity-0 shadow-sm transition-opacity hover:text-[var(--foreground)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] group-hover:opacity-100"
+      >
+        <Copy size={13} weight="Outline" />
+      </button>
+    </div>
   )
 })
 
