@@ -9,6 +9,7 @@ import {
   type TextNode,
   type TextLayout,
   type RichTextLayout,
+  type SceneNode,
 } from '@kofa/engine'
 
 type TextLayoutResult =
@@ -151,6 +152,64 @@ export function DomText({ node }: { node: TextNode }) {
         </div>
       ))}
     </div>
+  )
+}
+
+export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
+  const ordered = nodes
+    .map((node, index) => ({ node, index }))
+    .sort(
+      (a, b) => a.node.transform.zIndex - b.node.transform.zIndex || a.index - b.index,
+    )
+
+  return (
+    <>
+      {ordered.map(({ node }) => {
+        if (!node.visible) return null
+        const { x, y, width, height, rotation, opacity, zIndex } = node.transform
+        const style = {
+          position: 'absolute' as const,
+          left: x,
+          top: y,
+          width,
+          height,
+          transform: `rotate(${rotation}deg)`,
+          transformOrigin: 'center center',
+          opacity,
+          zIndex,
+          pointerEvents: 'none' as const,
+          userSelect: 'none' as const,
+        }
+
+        if (node.type === 'group') {
+          return (
+            <div key={node.id} aria-hidden="true" style={style}>
+              <DomScene nodes={node.children} />
+            </div>
+          )
+        }
+
+        if (node.type === 'text') {
+          return (
+            <div key={node.id} aria-hidden="true" style={style}>
+              <DomText node={node} />
+            </div>
+          )
+        }
+
+        return (
+          <div
+            key={node.id}
+            aria-hidden="true"
+            style={{
+              ...style,
+              background: node.fill,
+              borderRadius: node.style?.borderRadius,
+            }}
+          />
+        )
+      })}
+    </>
   )
 }
 

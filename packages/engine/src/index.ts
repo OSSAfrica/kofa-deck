@@ -1,4 +1,5 @@
 import type { TextRun } from './rich-text.ts'
+import { updateNodeDeep } from './scene-graph.ts'
 
 export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
@@ -155,7 +156,7 @@ export function moveNode(
   nodeId: string,
   position: Point,
 ): PresentationDocument {
-  return updateNode(document, nodeId, (node) => ({
+  return updateNodeDeep(document, nodeId, (node) => ({
     ...node,
     transform: { ...node.transform, ...position },
   }))
@@ -173,7 +174,7 @@ export function resizeNode(
     size.height <= 0
   )
     return document
-  return updateNode(document, nodeId, (node) => ({
+  return updateNodeDeep(document, nodeId, (node) => ({
     ...node,
     transform: { ...node.transform, width: size.width, height: size.height },
   }))
@@ -184,7 +185,7 @@ export function updateText(
   nodeId: string,
   text: string,
 ): PresentationDocument {
-  return updateNode(document, nodeId, (node) =>
+  return updateNodeDeep(document, nodeId, (node) =>
     node.type === 'text' ? { ...node, text } : node,
   )
 }
@@ -194,7 +195,7 @@ export function updateTextStyle(
   nodeId: string,
   typography: Partial<TextStyle>,
 ): PresentationDocument {
-  return updateNode(document, nodeId, (node) =>
+  return updateNodeDeep(document, nodeId, (node) =>
     node.type === 'text' && isValidTextStyle(typography)
       ? { ...node, typography: { ...node.typography, ...typography } }
       : node,
@@ -209,24 +210,6 @@ function isValidTextStyle(style: Partial<TextStyle>) {
       (Number.isFinite(style.lineHeight) && style.lineHeight > 0)) &&
     (style.letterSpacing === undefined || Number.isFinite(style.letterSpacing))
   )
-}
-
-function updateNode(
-  document: PresentationDocument,
-  nodeId: string,
-  update: (node: SceneNode) => SceneNode,
-): PresentationDocument {
-  let changed = false
-  const slides = document.slides.map((slide) => ({
-    ...slide,
-    root: slide.root.map((node) => {
-      if (node.id !== nodeId || node.locked) return node
-      const next = update(node)
-      if (next !== node) changed = true
-      return next
-    }),
-  }))
-  return changed ? { ...document, slides } : document
 }
 
 export { layoutText } from './text-layout.ts'

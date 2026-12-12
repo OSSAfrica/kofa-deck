@@ -18,7 +18,8 @@ import {
   CanvasRoot,
   CanvasWorld,
 } from '@/components/editor/canvas-behavior'
-import { DomText, SvgText, TextLayoutSummary } from '@/components/editor/text-renderers'
+import { DomScene, TextLayoutSummary } from '@/components/editor/text-renderers'
+import { SvgScene } from '@/components/editor/svg-scene'
 
 export const Route = createFileRoute('/renderer-lab')({ component: RendererLab })
 
@@ -90,6 +91,9 @@ function RendererLab() {
             <CanvasRoot
               className="presentation-canvas"
               boxes={boxes}
+              selectedIds={selected ? [selected] : []}
+              lockedIds={[]}
+              onSelectedIdsChange={(ids) => setSelected(ids.at(-1) ?? null)}
               onBoxesChange={(nextBoxes) => {
                 const changed = nodes.find((item) => {
                   const next = nextBoxes[item.id]
@@ -127,6 +131,9 @@ function RendererLab() {
                     if (event.target === event.currentTarget) setSelected(null)
                   }}
                 >
+                  <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
+                    <DomScene nodes={nodes} />
+                  </div>
                   {nodes
                     .filter((item) => item.visible)
                     .map((item) => (
@@ -135,27 +142,11 @@ function RendererLab() {
                         id={item.id}
                         style={{
                           zIndex: item.transform.zIndex,
-                          opacity: item.transform.opacity,
+                          background: 'transparent',
                         }}
                         className={`${selected === item.id ? 'cursor-move outline outline-1 outline-[var(--accent)]' : 'cursor-default'}`}
                       >
-                        <div
-                          className="h-full w-full"
-                          onPointerDown={() => setSelected(item.id)}
-                        >
-                          {item.type === 'text' ? (
-                            <DomText node={item} />
-                          ) : item.type === 'shape' ? (
-                            <div
-                              className="h-full w-full"
-                              style={{
-                                background: item.fill,
-                                borderRadius: item.style?.borderRadius ?? 0,
-                                opacity: item.transform.opacity,
-                              }}
-                            />
-                          ) : null}
-                        </div>
+                        <div className="h-full w-full bg-transparent" />
                         {selected === item.id && (
                           <CanvasHandle
                             id={item.id}
@@ -176,19 +167,7 @@ function RendererLab() {
               style={{ background: document.slides[0]!.background }}
             >
               <svg viewBox="0 0 960 540" className="block h-full w-full">
-                {nodes
-                  .filter((item) => item.visible)
-                  .map((item) => (
-                    <g
-                      key={item.id}
-                      onClick={() => setSelected(item.id)}
-                      className={
-                        selected === item.id ? 'cursor-move' : 'cursor-default'
-                      }
-                    >
-                      <SvgNode node={item} selected={selected === item.id} />
-                    </g>
-                  ))}
+                <SvgScene nodes={nodes} onSelectNode={setSelected} />
               </svg>
             </div>
           )}
@@ -373,47 +352,5 @@ function RendererLab() {
         ))}
       </div>
     </main>
-  )
-}
-
-function SvgNode({
-  node,
-  selected,
-}: {
-  node: PresentationDocument['slides'][number]['root'][number]
-  selected: boolean
-}) {
-  const { x, y, width, height } = node.transform
-  if (node.type === 'text')
-    return (
-      <>
-        <SvgText node={node} />
-        {selected && (
-          <rect
-            x={x}
-            y={y}
-            width={width}
-            height={height}
-            fill="none"
-            stroke="#a45139"
-          />
-        )}
-      </>
-    )
-  if (node.type !== 'shape') return null
-  return (
-    <>
-      <rect
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        rx={node.style?.borderRadius === '50%' ? width / 2 : 0}
-        fill={node.fill}
-      />
-      {selected && (
-        <rect x={x} y={y} width={width} height={height} fill="none" stroke="#a45139" />
-      )}
-    </>
   )
 }

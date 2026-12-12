@@ -34,8 +34,11 @@ test('dragging a node commits its new position', async () => {
     canvasPrimitive,
     {
       boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
       viewport: { x: 0, y: 0, zoom: 1 },
       onBoxesChange: (boxes) => changes.push(boxes),
+      onSelectedIdsChange: () => {},
       onViewportChange: () => {},
     },
     markup,
@@ -52,14 +55,55 @@ test('dragging a node commits its new position', async () => {
   }
 })
 
+test('canvas pointer selection uses the UI SDK selection behavior', async () => {
+  const cleanup = installDom()
+  const selections: string[][] = []
+  const view = mount(
+    canvasPrimitive,
+    {
+      boxes: {
+        one: { x: 10, y: 10, width: 20, height: 20 },
+        two: { x: 40, y: 10, width: 20, height: 20 },
+        three: { x: 70, y: 10, width: 20, height: 20 },
+      },
+      selectedIds: [],
+      lockedIds: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+      onBoxesChange: () => {},
+      onSelectedIdsChange: (ids) => selections.push(ids),
+      onViewportChange: () => {},
+    },
+    '<root><frame><world><box id="one"/><box id="two"/><box id="three"/></world></frame></root>',
+  )
+  try {
+    view.part('box', 'one')!.dispatchEvent(
+      new window.PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerId: 1,
+      }),
+    )
+    await view.settle()
+
+    assert.deepEqual(selections, [['one']])
+  } finally {
+    view.unmount()
+    cleanup()
+  }
+})
+
 test('marks the canvas while an object is being dragged', async () => {
   const cleanup = installDom()
   const view = mount(
     canvasPrimitive,
     {
       boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
       viewport: { x: 0, y: 0, zoom: 1 },
       onBoxesChange: () => {},
+      onSelectedIdsChange: () => {},
       onViewportChange: () => {},
     },
     markup,
@@ -105,8 +149,11 @@ test('dragging the resize handle commits a new size', async () => {
     canvasPrimitive,
     {
       boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
       viewport: { x: 0, y: 0, zoom: 1 },
       onBoxesChange: (boxes) => changes.push(boxes),
+      onSelectedIdsChange: () => {},
       onViewportChange: () => {},
     },
     markup,
@@ -136,8 +183,11 @@ test('the resize handle supports keyboard sizing', async () => {
     canvasPrimitive,
     {
       boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
       viewport: { x: 0, y: 0, zoom: 1 },
       onBoxesChange: (boxes) => changes.push(boxes),
+      onSelectedIdsChange: () => {},
       onViewportChange: () => {},
     },
     markup,
@@ -162,8 +212,11 @@ test('dragging the empty canvas pans the viewport', async () => {
     canvasPrimitive,
     {
       boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
       viewport: { x: 0, y: 0, zoom: 1 },
       onBoxesChange: () => {},
+      onSelectedIdsChange: () => {},
       onViewportChange: (viewport) => changes.push(viewport),
     },
     markup,
@@ -187,8 +240,11 @@ test('the canvas wheel handler pans and zooms', async () => {
     canvasPrimitive,
     {
       boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
       viewport: { x: 0, y: 0, zoom: 1 },
       onBoxesChange: () => {},
+      onSelectedIdsChange: () => {},
       onViewportChange: (viewport) => changes.push(viewport),
     },
     markup,
@@ -229,8 +285,11 @@ test('the viewport zoom API changes the canvas scale', () => {
     canvasPrimitive,
     {
       boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
       viewport: { x: 0, y: 0, zoom: 1 },
       onBoxesChange: () => {},
+      onSelectedIdsChange: () => {},
       onViewportChange: (viewport) => changes.push(viewport),
     },
     markup,

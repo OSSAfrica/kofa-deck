@@ -2,6 +2,7 @@
 
 import {
   createChange,
+  createSelection,
   createResize,
   createViewport,
   css,
@@ -14,8 +15,11 @@ type Box = { x: number; y: number; width: number; height: number }
 type Viewport = { x: number; y: number; zoom: number }
 type CanvasOptions = {
   boxes: Record<string, Box>
+  selectedIds: string[]
+  lockedIds: string[]
   viewport: Viewport
   onBoxesChange: (boxes: Record<string, Box>) => void
+  onSelectedIdsChange: (ids: string[]) => void
   onViewportChange: (viewport: Viewport) => void
 }
 type CanvasState = CanvasOptions & { draft: import('@ui-sdk/core').ResizeDraft | null }
@@ -24,24 +28,37 @@ export const canvasPrimitive = definePrimitive({
   name: 'presentation-canvas',
   options: {
     boxes: 'value',
+    selectedIds: 'value',
+    lockedIds: 'value',
     viewport: 'value',
     onBoxesChange: 'callback',
+    onSelectedIdsChange: 'callback',
     onViewportChange: 'callback',
   },
   state: (options: CanvasOptions): CanvasState => ({ ...options, draft: null }),
-  controlled: ['boxes', 'viewport'],
+  controlled: ['boxes', 'selectedIds', 'lockedIds', 'viewport'],
   live: ['draft', 'viewport'],
   sync: (options: CanvasOptions) => ({
     boxes: options.boxes,
+    selectedIds: options.selectedIds,
+    lockedIds: options.lockedIds,
     viewport: options.viewport,
   }),
   api: (context) => {
     const change = createChange(context)
+    const selection = createSelection(context, {
+      key: 'selectedIds',
+      set: (ids, details) => change('selectedIds', ids, details),
+      order: () => Object.keys(context.store.get().boxes),
+      multiple: () => true,
+    })
 
     return {
+      selection,
       resize: createResize(context, {
         boxes: (state) => state.boxes,
         draft: 'draft',
+        disabled: (id) => context.store.get().lockedIds.includes(id),
         set: (boxes, details) => change('boxes', boxes, details),
       }),
       viewport: createViewport(context, {
@@ -91,8 +108,20 @@ export const canvasPrimitive = definePrimitive({
         style: api.resize.style(state, props.id),
       })),
       on: {
-        pointerdown: (event, { el, api, props }) =>
-          api.resize.pointerdown(event, props.id, 'move', el!),
+        pointerdown: (event, { el, api, props }) => {
+          const details = { reason: 'item-press' as const, event }
+          if (event.shiftKey) {
+            api.selection.extend(props.id, {
+              ...details,
+              from: api.selection.anchor() ?? props.id,
+            })
+          } else if (event.metaKey || event.ctrlKey) {
+            api.selection.toggle(props.id, details)
+          } else {
+            api.selection.choose(props.id, details)
+          }
+          api.resize.pointerdown(event, props.id, 'move', el!)
+        },
       },
     }),
     handle: slot<{ id: string; edge: import('@ui-sdk/core').ResizeHandle }>({

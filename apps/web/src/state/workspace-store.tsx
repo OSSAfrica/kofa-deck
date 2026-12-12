@@ -6,9 +6,15 @@ type Viewport = { x: number; y: number; zoom: number }
 type WorkspaceState = {
   selectedSlideId: string
   selectedNodeId: string | null
+  selectedNodeIds: string[]
+  activeGroupPath: string[]
   viewport: Viewport
   selectSlide: (slideId: string) => void
   selectNode: (nodeId: string | null) => void
+  selectNodes: (nodeIds: string[]) => void
+  setActiveGroupPath: (groupPath: string[]) => void
+  enterGroup: (groupId: string) => void
+  exitGroup: () => void
   setViewport: (viewport: Viewport) => void
 }
 
@@ -25,9 +31,39 @@ export function WorkspaceStoreProvider({
     createStore<WorkspaceState>()((set) => ({
       selectedSlideId: initialSlideId,
       selectedNodeId: null,
+      selectedNodeIds: [],
+      activeGroupPath: [],
       viewport: { x: 0, y: 0, zoom: 1 },
-      selectSlide: (selectedSlideId) => set({ selectedSlideId, selectedNodeId: null }),
-      selectNode: (selectedNodeId) => set({ selectedNodeId }),
+      selectSlide: (selectedSlideId) =>
+        set({
+          selectedSlideId,
+          selectedNodeId: null,
+          selectedNodeIds: [],
+          activeGroupPath: [],
+        }),
+      selectNode: (selectedNodeId) =>
+        set({
+          selectedNodeId,
+          selectedNodeIds: selectedNodeId ? [selectedNodeId] : [],
+        }),
+      selectNodes: (selectedNodeIds) =>
+        set({
+          selectedNodeIds,
+          selectedNodeId: selectedNodeIds.length === 1 ? selectedNodeIds[0]! : null,
+        }),
+      setActiveGroupPath: (activeGroupPath) => set({ activeGroupPath }),
+      enterGroup: (groupId) =>
+        set((state) => ({
+          activeGroupPath: [...state.activeGroupPath, groupId],
+          selectedNodeId: null,
+          selectedNodeIds: [],
+        })),
+      exitGroup: () =>
+        set((state) => ({
+          activeGroupPath: state.activeGroupPath.slice(0, -1),
+          selectedNodeId: null,
+          selectedNodeIds: [],
+        })),
       setViewport: (viewport) => set({ viewport }),
     })),
   )

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  findNode,
   moveNode,
   rendererFixture,
   resizeNode,
@@ -10,7 +11,9 @@ import {
   evaluateTimelineAt,
   resolveTimelineStartTimes,
   type AnimationTrack,
+  type GroupNode,
 } from './index.ts'
+import { worldBounds } from './scene-graph.ts'
 import { layoutText } from './text-layout.ts'
 
 const fadeTrack: AnimationTrack = {
@@ -36,6 +39,52 @@ test('moveNode returns a new document and only changes the requested position', 
   assert.equal(original.transform.x, 110)
   assert.deepEqual({ x: moved.transform.x, y: moved.transform.y }, { x: 140, y: 260 })
   assert.equal(moved.transform.width, original.transform.width)
+})
+
+test('moveNode updates nested nodes in parent coordinates and normalizes the group', () => {
+  const slide = rendererFixture.slides[0]!
+  const text = slide.root.find((node) => node.id === 'headline')!
+  const group: GroupNode = {
+    id: 'outer-group',
+    type: 'group',
+    name: 'Outer group',
+    visible: true,
+    locked: false,
+    transform: {
+      x: 50,
+      y: 40,
+      width: 600,
+      height: 400,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 0,
+    },
+    children: [
+      {
+        ...text,
+        transform: { ...text.transform, x: 60, y: 70 },
+      },
+    ],
+  }
+  const document = {
+    ...rendererFixture,
+    slides: [{ ...slide, root: [group] }],
+  }
+
+  const next = moveNode(document, 'headline', { x: 90, y: 100 })
+  const moved = findNode(next.slides[0]!.root, 'headline')!
+
+  assert.notEqual(next, document)
+  assert.deepEqual(worldBounds(moved), {
+    x: 140,
+    y: 140,
+    width: text.transform.width,
+    height: text.transform.height,
+  })
+  assert.deepEqual(
+    { x: moved.parents[0]!.transform.x, y: moved.parents[0]!.transform.y },
+    { x: 140, y: 140 },
+  )
 })
 
 test('resizeNode rejects non-positive dimensions without changing the document', () => {

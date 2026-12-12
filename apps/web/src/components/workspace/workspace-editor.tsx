@@ -3,7 +3,10 @@
 import {
   ArrowLeft,
   Bold,
+  ChevronRight,
+  Group,
   Italic,
+  Layers,
   Play,
   Presentation,
   Redo,
@@ -12,22 +15,42 @@ import {
   Undo,
   Underline,
 } from 'reicon-react'
+import { matchesShortcut } from '@ui-sdk/core'
+import {
+  Tree,
+  TreeGroup,
+  TreeItem,
+  TreeItemIndicator,
+  TreeItemLabel,
+  type TreeItemData,
+} from '@ui-sdk/react/tree'
 import {
   applyRunStyle,
   commitHistory,
   createHistory,
   findFont,
+  findNode,
   fontRegistry,
+  groupNodes,
+  isEffectivelyLocked,
+  isEffectivelyVisible,
   moveNode,
+  normalizeGroup,
   redoHistory,
   nearestWeight,
   primaryFamily,
   rangeStyleValue,
   rendererFixture,
+  resizeGroup,
   resizeNode,
   spliceRichText,
   undoHistory,
   updateTextStyle,
+  ungroupNode,
+  updateNodeDeep,
+  walkNodes,
+  worldBounds,
+  worldDeltaToParent,
   type History,
   type HistoryCommitOptions,
   type PresentationDocument,
@@ -47,7 +70,7 @@ import {
   CanvasRoot,
   CanvasWorld,
 } from '@/components/editor/canvas-behavior'
-import { DomText } from '@/components/editor/text-renderers'
+import { DomScene } from '@/components/editor/text-renderers'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { SlideRail } from './slide-rail'
 
@@ -62,9 +85,15 @@ export function WorkspaceEditor({
 }) {
   const selectedSlideId = useWorkspaceStore((state) => state.selectedSlideId)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
+  const selectedNodeIds = useWorkspaceStore((state) => state.selectedNodeIds)
+  const activeGroupPath = useWorkspaceStore((state) => state.activeGroupPath)
   const viewport = useWorkspaceStore((state) => state.viewport)
   const selectSlide = useWorkspaceStore((state) => state.selectSlide)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
+  const selectNodes = useWorkspaceStore((state) => state.selectNodes)
+  const setActiveGroupPath = useWorkspaceStore((state) => state.setActiveGroupPath)
+  const enterGroup = useWorkspaceStore((state) => state.enterGroup)
+  const exitGroup = useWorkspaceStore((state) => state.exitGroup)
   const setViewport = useWorkspaceStore((state) => state.setViewport)
   const [stageRef, stageSize] = useMeasure<HTMLDivElement>()
   const [history, setHistory] = useState(() => createHistory(document))
@@ -76,10 +105,19 @@ export function WorkspaceEditor({
     start: 0,
     end: 0,
   })
+  const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
-  const nodes = slide.root
-  const selectedNode = nodes.find((node) => node.id === selectedNodeId)
+  const activeGroupId = activeGroupPath.at(-1)
+  const activeGroupEntry = activeGroupId
+    ? findNode(slide.root, activeGroupId)
+    : undefined
+  const activeGroup =
+    activeGroupEntry?.node.type === 'group' ? activeGroupEntry.node : undefined
+  const nodes = activeGroup?.children ?? slide.root
+  const selectedNode = selectedNodeId
+    ? findNode(slide.root, selectedNodeId)?.node
+    : undefined
   const selectedTextNode = selectedNode?.type === 'text' ? selectedNode : null
   const currentTextSelection =
     selectedTextNode && textSelection.nodeId === selectedTextNode.id
@@ -254,23 +292,93 @@ export function WorkspaceEditor({
 
       if (!nextHistory.present.slides.some((item) => item.id === selectedSlideId)) {
         selectSlide(nextHistory.present.slides[0]!.id)
-      } else if (
-        selectedNodeId &&
-        !nextHistory.present.slides
-          .find((item) => item.id === selectedSlideId)
-          ?.root.some((node) => node.id === selectedNodeId)
-      ) {
-        selectNode(null)
+      } else {
+        const currentSlide = nextHistory.present.slides.find(
+          (item) => item.id === selectedSlideId,
+        )!
+        const survivingIds = selectedNodeIds.filter((id) =>
+          findNode(currentSlide.root, id),
+        )
+        if (survivingIds.length !== selectedNodeIds.length) selectNodes(survivingIds)
+
+        const validPath: string[] = []
+        let pathNodes = currentSlide.root
+        for (const groupId of activeGroupPath) {
+          const group = pathNodes.find((node) => node.id === groupId)
+          if (group?.type !== 'group') break
+          validPath.push(groupId)
+          pathNodes = group.children
+        }
+        if (validPath.length !== activeGroupPath.length) {
+          setActiveGroupPath(validPath)
+        }
       }
     },
-    [selectNode, selectSlide, selectedNodeId, selectedSlideId, setDocument],
+    [
+      activeGroupPath,
+      selectedNodeIds,
+      selectNodes,
+      selectSlide,
+      selectedSlideId,
+      setActiveGroupPath,
+      setDocument,
+    ],
   )
   const undo = useCallback(() => restoreHistory(undoHistory), [restoreHistory])
   const redo = useCallback(() => restoreHistory(redoHistory), [restoreHistory])
 
+  const groupSelection = useCallback(() => {
+    if (selectedNodeIds.length < 2) return
+    const id = crypto.randomUUID()
+    const next = groupNodes(documentRef.current, slide.id, selectedNodeIds, { id })
+    if (next === documentRef.current) return
+    commitDocument(() => next)
+    selectNode(id)
+  }, [commitDocument, selectNode, selectedNodeIds, slide.id])
+
+  const ungroupSelection = useCallback(() => {
+    if (selectedNodeIds.length !== 1) return
+    const entry = findNode(slide.root, selectedNodeIds[0]!)
+    if (!entry || entry.node.type !== 'group' || isEffectivelyLocked(entry)) return
+    const childIds = entry.node.children.map((child) => child.id)
+    const next = ungroupNode(documentRef.current, entry.node.id)
+    if (next === documentRef.current) return
+    commitDocument(() => next)
+    selectNodes(childIds)
+  }, [commitDocument, selectNodes, selectedNodeIds, slide.root])
+
+  const enterSelectedGroup = useCallback(
+    (groupId: string) => {
+      const entry = findNode(slide.root, groupId)
+      if (!entry || entry.node.type !== 'group' || isEffectivelyLocked(entry)) return
+      enterGroup(groupId)
+      setExpandedGroups((expanded) => [...new Set([...expanded, groupId])])
+    },
+    [enterGroup, slide.root],
+  )
+
+  const selectFromLayers = useCallback(
+    (ids: string[]) => {
+      const lastId = ids.at(-1)
+      if (!lastId) {
+        selectNodes([])
+        return
+      }
+      const entry = findNode(slide.root, lastId)
+      if (!entry) return
+      const siblings = entry.parents.at(-1)?.children ?? slide.root
+      const siblingIds = new Set(siblings.map((node) => node.id))
+      setActiveGroupPath(entry.parents.map((parent) => parent.id))
+      selectNodes(ids.filter((id) => siblingIds.has(id)))
+      setExpandedGroups((expanded) => [
+        ...new Set([...expanded, ...entry.parents.map((parent) => parent.id)]),
+      ])
+    },
+    [selectNodes, setActiveGroupPath, slide.root],
+  )
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
       const target = event.target
       if (
         target instanceof HTMLElement &&
@@ -281,6 +389,28 @@ export function WorkspaceEditor({
         return
       }
 
+      if (event.key === 'Escape' && activeGroupPath.length > 0) {
+        event.preventDefault()
+        exitGroup()
+        return
+      }
+
+      if (matchesShortcut(event, 'mod+shift+g')) {
+        if (selectedNodeIds.length === 1) {
+          event.preventDefault()
+          ungroupSelection()
+        }
+        return
+      }
+      if (matchesShortcut(event, 'mod+g')) {
+        if (selectedNodeIds.length > 1) {
+          event.preventDefault()
+          groupSelection()
+        }
+        return
+      }
+
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
       const key = event.key.toLowerCase()
       if (key === 'z' && event.shiftKey) {
         event.preventDefault()
@@ -296,23 +426,36 @@ export function WorkspaceEditor({
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [redo, undo])
+  }, [
+    activeGroupPath.length,
+    exitGroup,
+    groupSelection,
+    redo,
+    selectedNodeIds.length,
+    undo,
+    ungroupSelection,
+  ])
 
+  const entries = useMemo(
+    () =>
+      nodes
+        .map((node) => findNode(slide.root, node.id))
+        .filter((entry): entry is NonNullable<typeof entry> => !!entry),
+    [nodes, slide.root],
+  )
+  const visibleEntries = useMemo(() => entries.filter(isEffectivelyVisible), [entries])
   const boxes = useMemo(
     () =>
       Object.fromEntries(
-        nodes.map(({ id, transform }) => [
-          id,
-          {
-            x: transform.x,
-            y: transform.y,
-            width: transform.width,
-            height: transform.height,
-          },
-        ]),
+        visibleEntries.map((entry) => [entry.node.id, worldBounds(entry)]),
       ),
-    [nodes],
+    [visibleEntries],
   )
+  const lockedIds = useMemo(
+    () => visibleEntries.filter(isEffectivelyLocked).map((entry) => entry.node.id),
+    [visibleEntries],
+  )
+  const layerItems = useMemo(() => createLayerItems(slide.root), [slide.root])
 
   useEffect(() => {
     setViewport({ x: 0, y: 0, zoom: canvasWidth / document.format.width })
@@ -381,12 +524,21 @@ export function WorkspaceEditor({
             },
           }
 
-    commitDocument((current) => ({
-      ...current,
-      slides: current.slides.map((item) =>
-        item.id === slide.id ? { ...item, root: [...item.root, node] } : item,
-      ),
-    }))
+    commitDocument((current) => {
+      if (activeGroupId) {
+        return updateNodeDeep(current, activeGroupId, (group) =>
+          group.type === 'group'
+            ? normalizeGroup({ ...group, children: [...group.children, node] })
+            : group,
+        )
+      }
+      return {
+        ...current,
+        slides: current.slides.map((item) =>
+          item.id === slide.id ? { ...item, root: [...item.root, node] } : item,
+        ),
+      }
+    })
     selectNode(id)
   }
 
@@ -399,34 +551,72 @@ export function WorkspaceEditor({
             x: key === 'x' ? value : selectedNode.transform.x,
             y: key === 'y' ? value : selectedNode.transform.y,
           })
-        : resizeNode(current, selectedNode.id, {
-            width: key === 'width' ? value : selectedNode.transform.width,
-            height: key === 'height' ? value : selectedNode.transform.height,
-          }),
+        : selectedNode.type === 'group'
+          ? resizeGroup(current, selectedNode.id, {
+              width: key === 'width' ? value : selectedNode.transform.width,
+              height: key === 'height' ? value : selectedNode.transform.height,
+            })
+          : resizeNode(current, selectedNode.id, {
+              width: key === 'width' ? value : selectedNode.transform.width,
+              height: key === 'height' ? value : selectedNode.transform.height,
+            }),
     )
   }
 
   const updateNodeBoxes = (nextBoxes: typeof boxes) => {
-    const changedNode = nodes.find((node) => {
-      const next = nextBoxes[node.id]
+    const changedEntry = visibleEntries.find((entry) => {
+      const previous = boxes[entry.node.id]
+      const next = nextBoxes[entry.node.id]
       return (
+        previous &&
         next &&
-        (next.x !== node.transform.x ||
-          next.y !== node.transform.y ||
-          next.width !== node.transform.width ||
-          next.height !== node.transform.height)
+        (next.x !== previous.x ||
+          next.y !== previous.y ||
+          next.width !== previous.width ||
+          next.height !== previous.height)
       )
     })
-    if (!changedNode) return
+    if (!changedEntry) return
 
-    const next = nextBoxes[changedNode.id]!
-    commitDocument((current) =>
-      resizeNode(
-        moveNode(current, changedNode.id, { x: next.x, y: next.y }),
-        changedNode.id,
-        { width: next.width, height: next.height },
-      ),
-    )
+    const id = changedEntry.node.id
+    const previous = boxes[id]!
+    const next = nextBoxes[id]!
+    const delta = { x: next.x - previous.x, y: next.y - previous.y }
+    const resized = next.width !== previous.width || next.height !== previous.height
+    const moved = delta.x !== 0 || delta.y !== 0
+
+    commitDocument((current) => {
+      let updated = current
+      if (moved) {
+        const movingIds = selectedNodeIds.includes(id) ? selectedNodeIds : [id]
+        for (const movingId of movingIds) {
+          const entry = findNode(
+            updated.slides.find((item) => item.id === slide.id)!.root,
+            movingId,
+          )
+          if (!entry) continue
+          const localDelta = worldDeltaToParent(entry, delta)
+          updated = updateNodeDeep(updated, movingId, (node) => ({
+            ...node,
+            transform: {
+              ...node.transform,
+              x: node.transform.x + localDelta.x,
+              y: node.transform.y + localDelta.y,
+            },
+          }))
+        }
+      }
+      if (resized) {
+        const width = changedEntry.node.transform.width * (next.width / previous.width)
+        const height =
+          changedEntry.node.transform.height * (next.height / previous.height)
+        updated =
+          changedEntry.node.type === 'group'
+            ? resizeGroup(updated, id, { width, height })
+            : resizeNode(updated, id, { width, height })
+      }
+      return updated
+    })
   }
 
   return (
@@ -515,6 +705,41 @@ export function WorkspaceEditor({
         <section className="flex min-h-0 min-w-0 flex-col" aria-label="Slide editor">
           <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
             <span className="text-xs font-medium">{slide.title}</span>
+            {activeGroupPath.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-[10px]"
+                onClick={exitGroup}
+              >
+                Exit group
+                <span className="ml-1 text-[var(--foreground-faint)]">Esc</span>
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-[10px]"
+              aria-label="Group selected layers"
+              title="Group selected layers (⌘/Ctrl+G)"
+              disabled={selectedNodeIds.length < 2}
+              onClick={groupSelection}
+            >
+              <Group size={14} weight="Outline" />
+              Group
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-[10px]"
+              aria-label="Ungroup selected layer"
+              title="Ungroup selected layer (Shift+⌘/Ctrl+G)"
+              disabled={selectedNodeIds.length !== 1 || selectedNode?.type !== 'group'}
+              onClick={ungroupSelection}
+            >
+              <Layers size={14} weight="Outline" />
+              Ungroup
+            </Button>
             <span className="text-[10px] text-[var(--foreground-faint)]">
               {document.format.width} × {document.format.height}
             </span>
@@ -526,6 +751,9 @@ export function WorkspaceEditor({
           <CanvasRoot
             className="presentation-canvas flex min-h-0 flex-1 flex-col"
             boxes={boxes}
+            selectedIds={selectedNodeIds}
+            lockedIds={lockedIds}
+            onSelectedIdsChange={selectNodes}
             viewport={viewport}
             onBoxesChange={updateNodeBoxes}
             onViewportChange={setViewport}
@@ -545,49 +773,46 @@ export function WorkspaceEditor({
                       if (event.target === event.currentTarget) selectNode(null)
                     }}
                   >
-                    {nodes
-                      .filter((node) => node.visible)
-                      .map((node) => (
+                    <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
+                      <DomScene nodes={slide.root} />
+                    </div>
+                    {visibleEntries.map((entry) => {
+                      const node = entry.node
+                      const selected = selectedNodeIds.includes(node.id)
+                      const locked = isEffectivelyLocked(entry)
+                      return (
                         <CanvasBox
                           key={node.id}
                           id={node.id}
                           style={{
                             zIndex: node.transform.zIndex,
-                            opacity: node.transform.opacity,
+                            background: 'transparent',
                           }}
                           className={
-                            selectedNodeId === node.id
+                            selected
                               ? 'cursor-move outline outline-1 outline-[var(--accent)]'
                               : 'cursor-default'
                           }
+                          onDoubleClick={(event) => {
+                            if (node.type !== 'group' || locked) return
+                            event.stopPropagation()
+                            enterSelectedGroup(node.id)
+                          }}
                         >
-                          <div
-                            className="h-full w-full"
-                            onPointerDown={() => selectNode(node.id)}
-                          >
-                            {node.type === 'text' ? (
-                              <DomText node={node} />
-                            ) : node.type === 'shape' ? (
-                              <div
-                                className="h-full w-full"
-                                style={{
-                                  background: node.fill,
-                                  borderRadius: node.style?.borderRadius ?? 0,
-                                }}
-                              />
-                            ) : null}
-                          </div>
-                          {selectedNodeId === node.id && (
+                          <div className="h-full w-full bg-transparent" />
+                          {selected && selectedNodeIds.length === 1 && (
                             <CanvasHandle
                               id={node.id}
                               edge="se"
                               aria-label={`Resize ${node.name} from the bottom right`}
+                              tabIndex={locked ? -1 : 0}
                               onPointerDown={(event) => event.stopPropagation()}
                               className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-[var(--accent)] shadow"
                             />
                           )}
                         </CanvasBox>
-                      ))}
+                      )
+                    })}
                   </CanvasWorld>
                 </CanvasFrame>
               </div>
@@ -597,7 +822,12 @@ export function WorkspaceEditor({
 
         <aside className="flex min-h-0 flex-col border-l border-[var(--border)] bg-[var(--surface)]">
           <div className="flex h-12 shrink-0 items-center border-b border-[var(--border)] px-4">
-            <h2 className="text-xs font-semibold">{selectedNode?.name ?? 'Slide'}</h2>
+            <h2 className="text-xs font-semibold">
+              {selectedNode?.name ??
+                (selectedNodeIds.length > 1
+                  ? `${selectedNodeIds.length} layers selected`
+                  : 'Slide')}
+            </h2>
             <span className="ml-auto font-mono text-[9px] uppercase tracking-wide text-[var(--foreground-faint)]">
               {selectedNode?.type ?? 'Canvas'}
             </span>
@@ -809,6 +1039,18 @@ export function WorkspaceEditor({
                   </section>
                 )}
               </>
+            ) : selectedNodeIds.length > 1 ? (
+              <section aria-live="polite" className="space-y-2">
+                <h3 className="text-xs font-medium">Multiple selection</h3>
+                <p className="text-[10px] text-[var(--foreground-muted)]">
+                  {selectedNodeIds.length} layers selected. Group them to move and
+                  resize them together.
+                </p>
+                <Button size="sm" onClick={groupSelection}>
+                  <Group size={14} weight="Outline" />
+                  Group selection
+                </Button>
+              </section>
             ) : (
               <section aria-labelledby="background-heading">
                 <h3
@@ -851,25 +1093,36 @@ export function WorkspaceEditor({
             >
               <h3
                 id="layers-heading"
-                className="mb-2 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
+                className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
               >
-                Layers <span className="ml-1 font-mono">{nodes.length}</span>
+                <Layers size={13} weight="Outline" />
+                Layers{' '}
+                <span className="ml-1 font-mono">
+                  {[...walkNodes(slide.root)].length}
+                </span>
               </h3>
-              <div className="space-y-1">
-                {[...nodes].reverse().map((node) => (
-                  <LayerRow
-                    key={node.id}
-                    node={node}
-                    selected={selectedNodeId === node.id}
-                    onClick={() => selectNode(node.id)}
+              {slide.root.length > 0 ? (
+                <Tree
+                  aria-label="Slide layers"
+                  className="space-y-0.5"
+                  items={layerItems}
+                  mode="multiple"
+                  value={selectedNodeIds}
+                  onValueChange={selectFromLayers}
+                  expanded={expandedGroups}
+                  onExpandedChange={setExpandedGroups}
+                  expandOnPress={false}
+                >
+                  <LayerTreeItems
+                    nodes={slide.root}
+                    onEnterGroup={enterSelectedGroup}
                   />
-                ))}
-                {nodes.length === 0 && (
-                  <p className="py-2 text-[10px] text-[var(--foreground-faint)]">
-                    Add text or a shape to start this slide.
-                  </p>
-                )}
-              </div>
+                </Tree>
+              ) : (
+                <p className="py-2 text-[10px] text-[var(--foreground-faint)]">
+                  Add text or a shape to start this slide.
+                </p>
+              )}
             </section>
           </div>
         </aside>
@@ -883,23 +1136,9 @@ function updateTextNode(
   nodeId: string,
   update: (node: TextNode) => TextNode,
 ): PresentationDocument {
-  let changed = false
-  const slides = document.slides.map((slide) => {
-    let slideChanged = false
-    const root = slide.root.map((node) => {
-      if (node.type !== 'text' || node.id !== nodeId) return node
-
-      const next = update(node)
-      if (next !== node) {
-        changed = true
-        slideChanged = true
-      }
-      return next
-    })
-    return slideChanged ? { ...slide, root } : slide
-  })
-
-  return changed ? { ...document, slides } : document
+  return updateNodeDeep(document, nodeId, (node) =>
+    node.type === 'text' ? update(node) : node,
+  )
 }
 
 function withTextState(node: TextNode, text: string, runs: TextNode['runs']) {
@@ -936,27 +1175,61 @@ function findTextChange(previous: string, next: string) {
   }
 }
 
-function LayerRow({
-  node,
-  selected,
-  onClick,
-}: {
-  node: SceneNode
-  selected: boolean
-  onClick: () => void
-}) {
-  const Icon = node.type === 'text' ? TextTool : Shapes3
+function createLayerItems(nodes: readonly SceneNode[]): TreeItemData[] {
+  return nodes.map((node) => ({
+    value: node.id,
+    label: node.name,
+    ...(node.type === 'group' ? { children: createLayerItems(node.children) } : {}),
+  }))
+}
 
-  return (
-    <button
-      aria-pressed={selected}
-      onClick={onClick}
-      className={`flex h-8 w-full items-center gap-2 rounded px-2 text-left text-[10px] transition-colors ${selected ? 'bg-[#f1e7e0] text-[#864a36]' : 'text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)]'}`}
-    >
-      <Icon size={14} weight={selected ? 'Filled' : 'Outline'} />
-      <span className="truncate">{node.name}</span>
-    </button>
-  )
+function LayerTreeItems({
+  nodes,
+  onEnterGroup,
+}: {
+  nodes: readonly SceneNode[]
+  onEnterGroup: (groupId: string) => void
+}) {
+  return nodes.map((node) => {
+    const branch = node.type === 'group'
+    const Icon = branch ? Group : node.type === 'text' ? TextTool : Shapes3
+
+    return (
+      <TreeItem
+        key={node.id}
+        value={node.id}
+        className="rounded outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+      >
+        <TreeItemLabel
+          className="flex h-8 items-center gap-1.5 rounded px-1.5 text-[10px] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] data-[selected]:bg-[#f1e7e0] data-[selected]:text-[#864a36]"
+          onDoubleClick={(event) => {
+            if (!branch) return
+            event.stopPropagation()
+            onEnterGroup(node.id)
+          }}
+        >
+          {branch ? (
+            <TreeItemIndicator className="grid size-4 shrink-0 place-items-center">
+              <ChevronRight
+                size={12}
+                weight="Outline"
+                className="transition-transform data-[expanded]:rotate-90"
+              />
+            </TreeItemIndicator>
+          ) : (
+            <span className="w-4 shrink-0" />
+          )}
+          <Icon size={13} weight="Outline" />
+          <span className="truncate">{node.name}</span>
+        </TreeItemLabel>
+        {branch && (
+          <TreeGroup className="ml-3 border-l border-[var(--border)] pl-1">
+            <LayerTreeItems nodes={node.children} onEnterGroup={onEnterGroup} />
+          </TreeGroup>
+        )}
+      </TreeItem>
+    )
+  })
 }
 
 export function createWorkspaceDocument() {

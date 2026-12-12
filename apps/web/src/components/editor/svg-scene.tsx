@@ -9,17 +9,29 @@ import { SvgText } from '@/components/editor/text-renderers'
  * world-space maths happens here. Hidden subtrees are skipped. Siblings paint
  * in `zIndex` order, with document order breaking ties.
  */
-export function SvgScene({ nodes }: { nodes: readonly SceneNode[] }) {
+export function SvgScene({
+  nodes,
+  onSelectNode,
+}: {
+  nodes: readonly SceneNode[]
+  onSelectNode?: (nodeId: string) => void
+}) {
   return (
     <>
       {paintOrder(nodes).map((node) => (
-        <SvgSceneNode key={node.id} node={node} />
+        <SvgSceneNode key={node.id} node={node} onSelectNode={onSelectNode} />
       ))}
     </>
   )
 }
 
-export const SvgSceneNode = memo(function SvgSceneNode({ node }: { node: SceneNode }) {
+export const SvgSceneNode = memo(function SvgSceneNode({
+  node,
+  onSelectNode,
+}: {
+  node: SceneNode
+  onSelectNode?: (nodeId: string) => void
+}) {
   if (!node.visible) return null
   const { x, y, width, height, rotation, opacity } = node.transform
   const rotate = rotation
@@ -29,15 +41,25 @@ export const SvgSceneNode = memo(function SvgSceneNode({ node }: { node: SceneNo
   if (node.type === 'group') {
     const local = `translate(${x} ${y})${rotation ? ` rotate(${rotation} ${width / 2} ${height / 2})` : ''}`
     return (
-      <g transform={local} opacity={opacity}>
-        <SvgScene nodes={node.children} />
+      <g
+        transform={local}
+        opacity={opacity}
+        onClick={onSelectNode ? () => onSelectNode(node.id) : undefined}
+        className={onSelectNode ? 'cursor-pointer' : undefined}
+      >
+        <SvgScene nodes={node.children} onSelectNode={onSelectNode} />
       </g>
     )
   }
 
   if (node.type === 'text') {
     return (
-      <g transform={rotate} opacity={opacity === 1 ? undefined : opacity}>
+      <g
+        transform={rotate}
+        opacity={opacity === 1 ? undefined : opacity}
+        onClick={onSelectNode ? () => onSelectNode(node.id) : undefined}
+        className={onSelectNode ? 'cursor-pointer' : undefined}
+      >
         <SvgText node={node} />
       </g>
     )
@@ -53,6 +75,8 @@ export const SvgSceneNode = memo(function SvgSceneNode({ node }: { node: SceneNo
       opacity={opacity}
       transform={rotate}
       rx={radiusPx(node.style?.borderRadius, width, height)}
+      onClick={onSelectNode ? () => onSelectNode(node.id) : undefined}
+      className={onSelectNode ? 'cursor-pointer' : undefined}
     />
   )
 })
