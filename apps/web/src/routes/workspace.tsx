@@ -1,9 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
 import {
   createWorkspaceDocument,
   WorkspaceEditor,
 } from '@/components/workspace/workspace-editor'
+import {
+  PersistenceStatus,
+  WorkspaceLoading,
+} from '@/components/persistence/persistence-status'
+import { usePersistedDocument } from '@/hooks/use-persisted-document'
 import { WorkspaceStoreProvider } from '@/state/workspace-store'
 
 export const Route = createFileRoute('/workspace')({
@@ -12,11 +16,19 @@ export const Route = createFileRoute('/workspace')({
 })
 
 function WorkspaceRoute() {
-  const [document, setDocument] = useState(createWorkspaceDocument)
+  const persistence = usePersistedDocument(createWorkspaceDocument)
+  if (persistence.phase === 'loading') return <WorkspaceLoading />
 
   return (
-    <WorkspaceStoreProvider initialSlideId={document.slides[0]!.id}>
-      <WorkspaceEditor document={document} setDocument={setDocument} />
+    <WorkspaceStoreProvider
+      key={persistence.documentKey}
+      initialSlideId={persistence.document.slides[0]!.id}
+    >
+      <WorkspaceEditor
+        document={persistence.document}
+        setDocument={persistence.setDocument}
+      />
+      <PersistenceStatus persistence={persistence} />
     </WorkspaceStoreProvider>
   )
 }

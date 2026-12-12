@@ -1,0 +1,68 @@
+import type { VersionedDocument } from '@kofa/persistence'
+
+/**
+ * Synchronous last-chance copy for edits made just before the page closes.
+ * IndexedDB writes are asynchronous and can be cut off by unload; localStorage
+ * completes before `pagehide` returns. The backup is only trusted if it was
+ * based on the revision that is still stored, so it never overrides another tab.
+ */
+type Backup<TDocument> = {
+  baseRevision: number | undefined
+  document: TDocument
+  savedAt: string
+}
+
+const keyFor = (documentId: string) => `kofa/unsaved/${documentId}`
+
+function storage(): Storage | undefined {
+  try {
+    return globalThis.localStorage
+  } catch {
+    return undefined
+  }
+}
+
+export function writeUnloadBackup<TDocument extends VersionedDocument>(
+  document: TDocument,
+  baseRevision: number | undefined,
+) {
+  const backup: Backup<TDocument> = {
+    baseRevision,
+    document,
+    savedAt: new Date().toISOString(),
+  }
+  try {
+    storage()?.setItem(keyFor(document.id), JSON.stringify(backup))
+  } catch {
+    // Quota or privacy mode: nothing more can be done during unload.
+  }
+}
+
+export function clearUnloadBackup(documentId: string) {
+  try {
+    storage()?.removeItem(keyFor(documentId))
+  } catch {
+    // ignore
+  }
+}
+
+/** Returns the backed-up document if it was based on `storedRevision`, and always clears it. */
+export function takeUnloadBackup<TDocument extends VersionedDocument>(
+  documentId: string,
+  storedRevision: number | undefined,
+  isDocument: (value: VersionedDocument) => value is TDocument,
+): TDocument | undefined {
+  const raw = storage()?.getItem(keyFor(documentId))
+  if (!raw) return undefined
+  clearUnloadBackup(documentId)
+  try {
+    const backup = JSON.parse(raw) as Backup<VersionedDocument>
+    const base = backup.baseRevision ?? 0
+    if (base !== (storedRevision ?? 0)) return undefined
+    if (backup.document?.id !== documentId || !isDocument(backup.document))
+      return undefined
+    return backup.document
+  } catch {
+    return undefined
+  }
+}

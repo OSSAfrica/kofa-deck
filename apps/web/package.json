@@ -9,11 +9,13 @@
   },
   "dependencies": {
     "@kofa/engine": "workspace:*",
+    "@kofa/persistence": "workspace:*",
     "@radix-ui/react-slot": "^1.2.3",
     "@tanstack/react-router": "^1.132.0",
     "@tanstack/react-start": "^1.132.0",
     "@ui-sdk/core": "0.1.0-beta.25",
     "@ui-sdk/react": "0.1.0-beta.25",
+    "@uidotdev/usehooks": "^2.4.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.44.7",
