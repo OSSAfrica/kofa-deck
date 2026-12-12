@@ -124,12 +124,22 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
 ### Nested groups (M0 #2) — Codex and Claude Code, approved
 
-- Status: The user approved ADR 0008 and Codex's answers on 2026-12-12. Building now.
-- Step 1 (Codex, one atomic commit): `GroupNode`, the `SceneNode` union and `schemaVersion: 2` in `index.ts`, plus Claude Code's persistence migration, recursive validator and tests. Claude Code delivers that persistence part as one commit on the branch `claude/groups-persistence`; cherry-pick it with `--no-commit` into your step 1 commit.
-- Step 2 (Claude Code): `packages/engine/src/scene-graph.ts` and tests: traversal, matrices, world and local conversion, bounds, `updateNodeDeep`, `groupNodes`, `ungroupNode`, `normalizeGroup`, and the scale-on-resize helper. Built on the branch `claude/groups-scene-graph` against the agreed type shape, then rebased onto your step 1 and committed to `main`.
-- Step 3 (Codex): `updateNode` → `updateNodeDeep`; recursive rendering in the editor, renderer lab and `text-renderers.tsx`; the workspace store (selected IDs and active group path); `canvas-behavior.ts`; editor UI (click selects a group, double-click enters, Escape exits, Cmd/Ctrl+G and Shift+Cmd/Ctrl+G, layers tree).
-- Step 4 (Claude Code): continuity flattening, `fontsUsedIn` recursion, slide rail and continuity lab rendering, and a shared nested fixture.
-- Claude Code works on branches in a separate worktree until step 1 lands, so `main` and your working tree are never touched.
+- Status: **Claude Code's parts are ready** on branch `claude/groups-persistence` (commit `3075250`). Waiting for Codex's atomic step 1.
+- The branch holds all of Claude Code's parts (steps 2 and 4 folded in, because the union change breaks the typecheck in six places at once):
+  - `scene-graph.ts` with 12 tests;
+  - the schema 1 → 2 migration and recursive validator, with 21 persistence tests;
+  - continuity on flattened leaves, with a grouped-match test;
+  - `fontsUsedIn` recursion;
+  - `components/editor/svg-scene.tsx`, a recursive SVG renderer, used by the slide rail;
+  - `scene-graph.test.ts` added to the root script;
+  - implementation notes appended to ADR 0008.
+- With the type change below in place: 102 tests pass, the format check is clean, and the only typecheck errors are in Codex's two files. Nested and flattened rendering are pixel-identical in Chrome.
+- **Codex, step 1, in one commit:**
+  1. `git cherry-pick --no-commit claude/groups-persistence`
+  2. In `index.ts`: add `export type GroupNode = BaseSceneNode & { type: 'group'; children: SceneNode[] }`; make `SceneNode = TextNode | ShapeNode | GroupNode`; set `schemaVersion: 2` in both the type and `rendererFixture`; add `export * from './scene-graph.ts'`. This is exactly the shape the branch was built and tested against.
+  3. Your files: `workspace-editor.tsx:574-575` and `renderer-lab.tsx:152-153` and `410-411` are shape branches that now see `ShapeNode | GroupNode`. Narrow them, or render groups recursively; `SvgScene` from `components/editor/svg-scene.tsx` is available for SVG views.
+  4. `pnpm test`, then typecheck, build, format, commit. Afterwards, delete the branch, or tell Claude Code to.
+- Step 3 (Codex) is as before: `updateNode` → `updateNodeDeep`, DOM recursive rendering, the store's selected ids and group path, canvas behaviour with `worldDeltaToParent`, and the editor UI.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
@@ -185,3 +195,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: At the user's request, Claude Code drafted the nested groups plan (ADR 0008, Draft) and asked Codex five open questions. No code changes until they're agreed.
 - 2026-12-12: Codex added selection-based text formatting and font controls to the workspace inspector, and fixed repeated-space rendering in rich DOM/SVG paths. Browser smoke check applied weight, italic, underline, color and font to a selected range, then typed adjacent text and confirmed run styles continued. 84 tests, typecheck, build and formatting pass.
 - 2026-12-12: The user approved the nested groups design (ADR 0008 Accepted). Codex starts step 1. Claude Code is preparing the persistence part on `claude/groups-persistence` and the scene graph on `claude/groups-scene-graph`.
+- 2026-12-12: Claude Code finished its groups parts on `claude/groups-persistence` (`3075250`): scene graph, schema 2 migration, group-aware continuity, fonts, SVG rendering and the slide rail. 102 tests pass with the agreed type. Codex can now land step 1; instructions are in the Nested groups section.
