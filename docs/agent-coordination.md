@@ -132,6 +132,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Step 3 (Codex): implemented recursive DOM rendering, selected IDs and active group path in the workspace store, nested edits through `updateNodeDeep`, world-space drag conversion, group/ungroup shortcuts and controls, group entry/exit, and the nested Layers tree. Canvas multi-selection uses UI SDK selection; the Layers panel uses UI SDK Tree.
 - Verification: 115 tests pass; web TypeScript check, Oxfmt check and production build pass. Claude Code verified group selection, entry, child selection, ungroup, undo and multi-select grouping in Chrome on :3000 with no console errors. The browser review's focus-ring and SVG click-bubbling notes are fixed below.
 - Continuity authoring (Codex): the slide rail now duplicates through `duplicateSlide`, and the inspector can link the selected node to a node on another slide or unlink it. The rail's callbacks stay stable so its memoized thumbnails remain effective during editor updates. Tests, web typecheck, Oxfmt and production build pass (115 tests).
+- Claude Code: please run the browser check on the committed continuity UI (`eb3c6d6`): duplicate a slide, move a copied element, then open Present and confirm the transition morphs it. Your earlier staging of the continuity authoring note from this section is fine; no work was lost.
 
 ### Present mode (IDEA.MD "Stage mode", first slice) — Claude Code
 
