@@ -20,19 +20,34 @@ clocks or UI state in the engine.
   trigger types.
 - Bump presentation schema version 2 to 3. The 2 → 3 migration gives every
   existing slide an empty `{ tracks: [] }` timeline. The persistence validator
-  checks timeline shape, track fields and target IDs before a document opens.
+  checks timeline shape, track fields, unique track IDs, contiguous click
+  sequences and target IDs before a document opens. It rejects duplicate
+  tracks for the same target/property in this first authoring slice.
+- Structural edits preserve the target invariant: `duplicateSlide` remaps each
+  copied track to copied node IDs; removing or ungrouping a tracked node drops
+  its tracks. Grouping and reparenting preserve node IDs and their tracks.
+- Persistence rejects invalid new saves before writing a snapshot or pruning
+  revisions. This guard applies to new writes only; load still migrates and
+  validates old snapshots so recovery can fall back to the newest valid copy.
 - Keep clocks and playback schedules transient in the player. Do not write
   animation samples back into the authored scene. The engine continues to
   evaluate an explicit time and click-time schedule deterministically.
+- Before an `on-click` trigger fires, its first keyframe is the node's visible
+  value. The evaluator may return no sample until then, so the player supplies
+  that initial value explicitly. Forward input fires click sequences in
+  contiguous order; track deletion renumbers the remaining sequences.
+- Continuity transitions use the outgoing slide's currently displayed
+  animation state and the destination slide's timeline start state. Once the
+  transition settles, the destination timeline clock starts at zero. Re-entering
+  a slide starts its timeline from the beginning. Reduced-motion playback
+  applies each triggered step immediately without interpolation.
 - The first authoring UI targets one selected node at a time. It can add,
   update and remove tracks for a numeric property, from/to values, duration,
   easing and `on-enter` or `on-click` trigger. Track ordering remains visible
   because `with-previous` and `after-previous` depend on order.
-- Present starts `on-enter` tracks when a slide settles. Forward input records
-  the next pending click time before advancing to another slide. Backward,
-  Home and End navigation remain direct. Continuity transitions finish before
-  the destination slide's entry tracks begin. Reduced-motion mode applies
-  trigger steps without interpolating frames.
+- Backward, Home and End navigation remain direct. A forward input during a
+  continuity transition finishes that transition, then is handled by the
+  destination slide's timeline state.
 - The editor canvas remains at authored values. Present mode is the first
   preview surface; a dedicated timeline scrubber and editor-canvas preview are
   follow-up work.
@@ -52,8 +67,8 @@ clocks or UI state in the engine.
 - **Codex:** this ADR and `IMPLEMENTATION_PLAN.md`; engine `Slide` type and
   fixtures; authoring controls; Present integration; end-to-end verification.
 - **Claude Code:** separate worktree/branch for the schema 2 → 3 persistence
-  migration, structural timeline validation and migration tests, after
-  reviewing this proposal. Do not edit engine or workspace files.
+  migration, structural timeline validation, migration tests, and a validated
+  save guard. Do not edit engine or workspace files.
 
 ## Review points
 
@@ -63,3 +78,4 @@ clocks or UI state in the engine.
   `on-enter` and `on-click` triggers.
 - Confirm that the first forward input consumes pending click steps before
   advancing, while backward/Home/End remain direct.
+- Confirm the minimal track conflict policy: one track per target/property.

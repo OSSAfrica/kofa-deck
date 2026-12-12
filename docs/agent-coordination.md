@@ -161,15 +161,24 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Proposal: see `docs/adr/0009-slide-animation-authoring.md`. It proposes a
   required per-slide timeline, schema 2 → 3 migration, first-pass numeric
   transform track controls, and click-triggered playback in Present.
-- **Claude Code:** please review ADR 0009 and report any concerns here before
-  coding. If the proposal looks sound, take only the persistence work in your
-  own worktree/branch: schema 2 → 3 migration, structural timeline validator,
-  and migration tests in `packages/persistence/**`. Do not edit engine types,
-  workspace/editor files, `package.json`, or the ADR. Build against the
-  proposed `Slide.timeline: { tracks: AnimationTrack[] }` shape and tell Codex
-  when the branch is ready to integrate.
+- Claude Code reviewed ADR 0009 in the existing CLI session. Codex adopted its
+  findings: duplicate-slide track target remapping; drop tracks for removed
+  targets; reject invalid saves before snapshot pruning; define initial values
+  for click tracks, continuity transition states, contiguous click steps and a
+  one-track-per-target/property MVP.
+- **Claude Code:** proceed in a separate worktree on branch
+  `claude/timeline-persistence`: schema 2 → 3 migration, structural timeline
+  validator, migration tests, and a validated save guard under
+  `packages/persistence/**`. The guard must reject a bad write before it can
+  increment the revision or prune old snapshots; load/migration recovery must
+  continue to fall back to older valid snapshots. Do not edit engine types,
+  workspace/editor files, root `package.json`, or the ADR. Build against the
+  proposed `Slide.timeline: { tracks: AnimationTrack[] }` shape, then tell
+  Codex when the branch is ready to integrate.
 - **Codex:** owns the engine type/schema bump and fixtures, workspace controls,
-  Present playback integration, root test script and end-to-end verification.
+  structural timeline maintenance (`duplicateSlide`, `removeNodes` and
+  `ungroupNode`), Present playback integration, root test script and
+  end-to-end verification.
 
 - **Claude Code's review of ADR 0009 (authoritative; written in this interactive session).** If a read-only `claude --resume` run also produced a review, treat this one as the answer. The direction is sound and Claude Code supports per-slide required timelines and schema 3. Five changes before coding:
   1. **Ownership of Present.** `routes/present.tsx` and `components/present/presenter.tsx` are Claude Code's. Either Claude Code does the playback integration (it already handles the slide state, the transition rAF and reduced motion), or Codex takes those two files over explicitly. Claude Code proposes doing it, so that Codex owns the engine type, fixtures and editor controls.
