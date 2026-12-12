@@ -1,21 +1,62 @@
 # Kofa Deck
 
-An open source presentation studio, beginning with a browser based Creative Engine Lab. Desktop packaging is intentionally outside the current scope.
+An open source presentation studio, starting as a browser-based Creative Engine Lab. Desktop packaging is intentionally out of scope for this milestone.
 
-## Web workspace
+## Run it
 
-This repository uses pnpm workspaces without Turborepo. The TanStack Start application lives in `apps/web`. The first renderer experiment is served from `apps/web/public/renderer-lab/` and compares the same scene rendered through HTML and SVG.
+```sh
+pnpm install
+pnpm dev            # web app on http://localhost:3000
+pnpm test           # engine, persistence and web unit tests (Node test runner)
+pnpm format:check   # oxfmt
+pnpm build          # production build into apps/web/dist
+pnpm --filter @kofa/web start   # serve the production build (vite preview)
+```
 
-After dependencies are available, run `pnpm install` and `pnpm --filter @kofa/web dev`.
+The offline service worker only registers in production builds, so try offline behaviour with `build` and `start`, not `dev`.
 
-## Direction
+## What's here
 
-- TanStack Start, Tailwind CSS, shadcn/ui, Reicon, and Drizzle ORM.
-- Zustand for transient editor UI state; the versioned presentation document will have its own local first source of truth.
-- Use TanStack's Query, Table, Form, Virtual, Pacer, AI, and other libraries when a feature needs them.
-- Use UI SDK behaviors for richer interactions such as viewport navigation, resizing, keyboard selection and reorder.
-- No desktop packaging in this milestone.
+| Route | What it is |
+| --- | --- |
+| `/workspace` | The editor prototype: slide rail, canvas, inspector, rich text formatting, undo and redo, and autosave to this device with recovery and stale-tab conflict handling. |
+| `/present` | Full-screen presenting with continuity transitions between slides. `?slide=` deep links; arrows, Space or click to move, F for fullscreen, Esc to exit. |
+| `/continuity-lab` | Play, scrub and inspect one continuity transition. |
+| `/renderer-lab` | The same scene rendered through DOM and SVG, for comparison. |
+| `/` | Lab home. |
 
-## Project skills
+Decks are saved in the browser (IndexedDB) and the app keeps working offline after one online visit.
 
-Reusable skills live in `agent-skills/`. `.claude/skills` and `.opencode/skills` point to the same files. The workspace marks `.agents/` read only, so the shared skills folder uses a different name.
+## Packages
+
+- **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage.
+  - The versioned document model: schema 2, with nested groups.
+  - Editing commands and undo history.
+  - Text layout, including styled runs.
+  - The deterministic motion timeline.
+  - Cross-slide continuity, including duplicate, link and unlink.
+  - The scene graph: matrices, world and local space, group, ungroup, reparent and hit-testing.
+  - The font registry.
+- **`packages/persistence`** (`@kofa/persistence`): revisioned, checksummed local snapshots on a small key-value adapter, with crash recovery, schema migrations and stale-tab detection. It ships memory and IndexedDB adapters.
+- **`apps/web`** (`@kofa/web`): the TanStack Start app, using Tailwind CSS, shadcn/ui, Reicon, Zustand for transient UI state, and UI SDK for canvas interactions.
+
+## Decisions
+
+Architecture decisions are recorded in [`docs/adr`](docs/adr):
+
+| ADR | Topic | Status |
+| --- | --- | --- |
+| 0001 | Browser-first engine lab | Accepted |
+| 0002 | Shared text layout for renderers | Accepted |
+| 0003 | Deterministic motion timeline | Accepted |
+| 0004 | Local persistence and recovery | Proposed |
+| 0005 | Cross-slide continuity | Proposed |
+| 0006 | Offline app loading | Proposed |
+| 0007 | Rich text runs and fonts | Proposed |
+| 0008 | Nested groups | Accepted |
+
+## Working on this repository
+
+- pnpm workspaces, no Turborepo. Keep the engine free of UI framework, browser, database and host APIs.
+- Two coding agents (Codex and Claude Code) work here at the same time. Read [`docs/agent-coordination.md`](docs/agent-coordination.md) and [`AGENTS.md`](AGENTS.md) before editing: claim a file area first, and log any change to shared files.
+- Reusable agent skills live in `agent-skills/`; `.claude/skills` and `.opencode/skills` point to them.

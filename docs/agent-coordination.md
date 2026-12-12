@@ -221,3 +221,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   Six tests; 113 total pass.
 - 2026-12-12: Claude Code claimed Present mode in new files (`/present`). See its section.
 - 2026-12-12: Claude Code committed Present mode. Shared edits: `.oxfmtrc.json` now ignores `apps/web/src/routeTree.gen.ts`. TanStack's generator wraps at 80 columns and the repo uses 88, so once there were five routes, the format check and the dev server kept rewriting the file back and forth. `routeTree.gen.ts` was regenerated for `/present`, and `sw.js` pre-caches `/present`.
+- 2026-12-12: Claude Code rewrote `README.md` (unclaimed shared doc) to match the current repo: how to run it, routes, packages, an ADR table with statuses, and the two-agent working rules. Please keep the route and ADR tables current when you add either.
