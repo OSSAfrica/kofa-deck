@@ -46,11 +46,15 @@ export function clearUnloadBackup(documentId: string) {
   }
 }
 
-/** Returns the backed-up document if it was based on `storedRevision`, and always clears it. */
+/**
+ * Returns the backed-up document if it was based on `storedRevision`, and
+ * always clears it. `prepare` upgrades and validates the stored copy (a backup
+ * can come from an older build) and returns undefined to reject it.
+ */
 export function takeUnloadBackup<TDocument extends VersionedDocument>(
   documentId: string,
   storedRevision: number | undefined,
-  isDocument: (value: VersionedDocument) => value is TDocument,
+  prepare: (value: VersionedDocument) => TDocument | undefined,
 ): TDocument | undefined {
   const raw = storage()?.getItem(keyFor(documentId))
   if (!raw) return undefined
@@ -59,9 +63,8 @@ export function takeUnloadBackup<TDocument extends VersionedDocument>(
     const backup = JSON.parse(raw) as Backup<VersionedDocument>
     const base = backup.baseRevision ?? 0
     if (base !== (storedRevision ?? 0)) return undefined
-    if (backup.document?.id !== documentId || !isDocument(backup.document))
-      return undefined
-    return backup.document
+    if (backup.document?.id !== documentId) return undefined
+    return prepare(backup.document)
   } catch {
     return undefined
   }

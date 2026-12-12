@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PresentationDocument } from '@kofa/engine'
 import {
   FutureSchemaError,
-  isPresentationDocument,
   UnreadableDocumentError,
   type DocumentStore,
   type SkippedSnapshot,
@@ -16,6 +15,7 @@ import {
   getPresentationStore,
   requestPersistentStorage,
 } from '@/lib/persistence/presentation-storage'
+import { prepareBackup } from '@/lib/persistence/presentation-backup'
 import {
   clearUnloadBackup,
   takeUnloadBackup,
@@ -116,11 +116,7 @@ export function usePersistedDocument(
       try {
         const loaded = await store.load(initial.id)
         if (cancelled) return
-        const backup = takeUnloadBackup(
-          initial.id,
-          loaded?.revision,
-          isPresentationDocument,
-        )
+        const backup = takeUnloadBackup(initial.id, loaded?.revision, prepareBackup)
         if (backup) {
           // Edits made just before the last close: adopt them and let autosave write them.
           skipNextChange.current = false

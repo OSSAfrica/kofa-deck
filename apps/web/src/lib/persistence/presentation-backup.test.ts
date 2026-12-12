@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { rendererFixture } from '@kofa/engine'
+import { prepareBackup } from './presentation-backup.ts'
+import { takeUnloadBackup, writeUnloadBackup } from './unload-backup.ts'
+
+const memory = new Map<string, string>()
+globalThis.localStorage = {
+  getItem: (key: string) => memory.get(key) ?? null,
+  setItem: (key: string, value: string) => void memory.set(key, value),
+  removeItem: (key: string) => void memory.delete(key),
+} as Storage
+
+const v1 = { ...rendererFixture, schemaVersion: 1, title: 'Closed on the old build' }
+
+test('a backup written by a schema 1 build is upgraded on the next load', () => {
+  writeUnloadBackup(v1 as never, 3)
+  const restored = takeUnloadBackup(rendererFixture.id, 3, prepareBackup)
+  assert.equal(restored?.schemaVersion, 2)
+  assert.equal(restored?.title, 'Closed on the old build')
+  assert.equal(memory.size, 0, 'the backup is consumed')
+})
+
+test('backups from a newer build, broken backups and stale backups are rejected', () => {
+  writeUnloadBackup({ ...rendererFixture, schemaVersion: 99 } as never, 0)
+  assert.equal(takeUnloadBackup(rendererFixture.id, 0, prepareBackup), undefined)
+  writeUnloadBackup({ ...rendererFixture, slides: 'nope' } as never, 0)
+  assert.equal(takeUnloadBackup(rendererFixture.id, 0, prepareBackup), undefined)
+  writeUnloadBackup(rendererFixture, 2)
+  assert.equal(
+    takeUnloadBackup(rendererFixture.id, 5, prepareBackup),
+    undefined,
+    'another tab saved since',
+  )
+  assert.equal(memory.size, 0)
+})
