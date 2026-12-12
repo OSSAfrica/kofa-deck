@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Play, Presentation } from 'reicon-react'
 import {
   evaluateContinuityAt,
-  layoutText,
   planContinuity,
   type ContinuityFrame,
   type ContinuityPlan,
@@ -13,7 +12,10 @@ import {
   type Slide,
   type TextNode,
 } from '@kofa/engine'
-import { SvgText } from '@/components/editor/text-renderers'
+import {
+  ContinuityFrameView,
+  useCanvasTextLines,
+} from '@/components/editor/continuity-frame'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -207,7 +209,7 @@ function ContinuityLab() {
           </div>
 
           <div className="overflow-hidden rounded-lg border border-[var(--border)] shadow-[0_18px_40px_-28px_rgb(40_41_37/0.45)]">
-            <FrameView frame={frame} />
+            <ContinuityFrameView frame={frame} />
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -283,7 +285,7 @@ function ContinuityLab() {
                 className="group rounded-md p-1.5 text-left transition-colors hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
               >
                 <div className="overflow-hidden rounded-sm border border-[var(--border)]">
-                  <FrameView
+                  <ContinuityFrameView
                     frame={evaluateContinuityAt(planContinuity(slide, slide), 0)}
                   />
                 </div>
@@ -304,46 +306,6 @@ function ContinuityLab() {
       </div>
     </main>
   )
-}
-
-function FrameView({ frame }: { frame: ContinuityFrame }) {
-  return (
-    <svg
-      viewBox="0 0 960 540"
-      className="block aspect-video w-full"
-      style={{ background: frame.background }}
-    >
-      {frame.layers.map(({ key, node: item }) => {
-        const { x, y, width, height, rotation, opacity } = item.transform
-        const transform = rotation
-          ? `rotate(${rotation} ${x + width / 2} ${y + height / 2})`
-          : undefined
-        return (
-          <g key={key} opacity={opacity} transform={transform}>
-            {item.type === 'text' ? (
-              <SvgText node={item} />
-            ) : (
-              <rect
-                x={x}
-                y={y}
-                width={width}
-                height={height}
-                fill={item.fill}
-                rx={radiusPx(item.style?.borderRadius, width, height)}
-              />
-            )}
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-function radiusPx(radius: string | undefined, width: number, height: number) {
-  if (!radius) return 0
-  const value = Number.parseFloat(radius)
-  if (!Number.isFinite(value)) return 0
-  return radius.trim().endsWith('%') ? (Math.min(width, height) * value) / 100 : value
 }
 
 function PlanPanel({ plan, frame }: { plan: ContinuityPlan; frame: ContinuityFrame }) {
@@ -485,34 +447,4 @@ function Segmented<T extends string | number>({
       </div>
     </div>
   )
-}
-
-/**
- * Line layout with real font measurement, matching `SvgText`. Only available
- * after mount and font loading, so the server render and hydration agree.
- */
-function useCanvasTextLines() {
-  const [measurer, setMeasurer] = useState<((node: TextNode) => string[]) | undefined>()
-  useEffect(() => {
-    let active = true
-    void document.fonts.ready.then(() => {
-      const context = document.createElement('canvas').getContext('2d')
-      if (!active || !context) return
-      setMeasurer(() => (node: TextNode) => {
-        const { fontWeight, fontSize, fontFamily } = node.typography
-        context.font = `${fontWeight} ${fontSize}px ${fontFamily}`
-        return layoutText(
-          node.text,
-          node.transform.width,
-          node.transform.height,
-          node.typography,
-          (text) => context.measureText(text).width,
-        ).lines
-      })
-    })
-    return () => {
-      active = false
-    }
-  }, [])
-  return measurer
 }

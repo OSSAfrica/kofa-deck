@@ -14,7 +14,7 @@ ADR 0004 keeps presentation content in IndexedDB, but the app itself still neede
   - Pages are network first with a 4 s timeout, so a deploy shows up immediately. Offline, a route gets its own cached HTML, never another route's (that would hydrate the wrong page), or a small offline page with status 503.
   - `/assets/*` is cache first, because hashed files never change. At most 300 entries are kept, oldest first.
   - Public static files (by extension, with no query string) use stale-while-revalidate. Nothing else is cached: data, extensionless URLs, and anything under `/api/`, `/_serverFn`, `/_server` or `/auth/` always goes to the network, so per-user responses can never be stored or replayed. (Raised in Codex's review.)
-- On install, `/`, `/workspace`, `/continuity-lab` and `/renderer-lab` are cached, along with every `/assets/` file their HTML references.
+- On install, `/`, `/workspace`, `/present`, `/continuity-lab` and `/renderer-lab` are cached, along with every `/assets/` file their HTML references.
 - After registering, the page posts the asset URLs it has already loaded (from the Resource Timing API), and the worker caches any it's missing. This covers files fetched before the worker took control, such as the lazily loaded IndexedDB adapter on the first visit.
 - Cache lookups use `ignoreVary: true`. The server sends `Vary: Origin` and module scripts are requested with an Origin header, so strict matching missed pre-cached JS and the app failed to start offline. Build assets don't vary by origin.
 - Presentation content never goes through the worker; it stays in IndexedDB. The save indicator shows "Offline" (`useNetworkState`) so people know their edits are still being saved locally.

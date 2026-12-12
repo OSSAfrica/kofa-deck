@@ -1,6 +1,8 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": [],
+  "ignorePatterns": [
+    "apps/web/src/routeTree.gen.ts"
+  ],
   "printWidth": 88,
   "semi": false,
   "singleQuote": true,

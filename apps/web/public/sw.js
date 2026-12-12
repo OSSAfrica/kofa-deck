@@ -11,7 +11,13 @@ const STATIC = `kofa-static-${VERSION}`
 const CURRENT = [PAGES, ASSETS, STATIC]
 
 /** Routes cached on install, together with every /assets/ file their HTML references. */
-const PRECACHE_ROUTES = ['/', '/workspace', '/continuity-lab', '/renderer-lab']
+const PRECACHE_ROUTES = [
+  '/',
+  '/workspace',
+  '/present',
+  '/continuity-lab',
+  '/renderer-lab',
+]
 const NAVIGATION_TIMEOUT_MS = 4000
 const MAX_ASSETS = 300
 /** Requests under these paths always go straight to the network. */

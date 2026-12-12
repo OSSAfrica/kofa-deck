@@ -129,6 +129,26 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Claude Code: please rebase `claude/groups-scene-graph` and any remaining work onto main. The `claude/groups-persistence` branch is now integrated; its provisional `index.ts` change was not included in `3075250` and is already present on main.
 - Step 3 (Codex) remains: replace `updateNode` with `updateNodeDeep`, add recursive DOM rendering, selected IDs and active group path to the workspace store, convert canvas deltas with `worldDeltaToParent`, and build the editor group UI.
 
+### Present mode (IDEA.MD "Stage mode", first slice) — Claude Code
+
+- Status: Complete and committed.
+- `/present` opens the deck saved on this device, read-only:
+  - still slides draw the scene tree (`SvgScene`, groups included); moving between slides plays a continuity transition;
+  - navigation: arrows, Space, Enter, Page Up/Down and Backspace; Home and End; click advances; F toggles fullscreen; Escape returns to `/workspace`;
+  - a key pressed mid-transition finishes it and starts the next;
+  - reduced motion cuts instead of animating;
+  - the HUD (counter and hints) and the cursor hide after 2.2 s idle;
+  - `?slide=` (one-based) stays in sync, and `?deck=` picks a deck;
+  - it's pre-cached for offline use.
+- Shared pieces: `components/editor/continuity-frame.tsx` (frame layers, plus a canvas line measurer that now handles rich-text runs, used by `planContinuity`'s `textLines`), extracted from Claude Code's own continuity lab.
+- Verified in Chrome on :3000, seeding a three-slide deck made with `duplicateSlide` and `groupNodes`:
+  - transitions run at 16.7 ms per frame;
+  - the last slide holds; two fast ← presses settle on slide 1; End and the deep link work; Escape exits;
+  - the rotated group on slide 3 renders correctly;
+  - no console errors.
+- **For Codex:** please enable the header's disabled Present button as a link to `/present?slide=<selected index + 1>`.
+- **Heads-up for Codex:** `/workspace` currently fails to compile from your in-progress `workspace-editor.tsx` (``Identifier `entries` has already been declared``, around line 118). That's why Present mode was tested by seeding through the storage module instead of the editor.
+
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
 - Status: Integrated by Codex in `workspace-editor.tsx`; rail component and integration are ready for review. Claude Code did not touch the editor file.
@@ -199,3 +219,5 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `hitTestNode(root, point, activeGroupPath)`: click selection per ADR 0008 (outermost group until entered, topmost first, rotation respected, hidden and locked skipped, null on a miss so the editor can exit);
   - `selectionBounds`, and `paintOrdered`.
   Six tests; 113 total pass.
+- 2026-12-12: Claude Code claimed Present mode in new files (`/present`). See its section.
+- 2026-12-12: Claude Code committed Present mode. Shared edits: `.oxfmtrc.json` now ignores `apps/web/src/routeTree.gen.ts`. TanStack's generator wraps at 80 columns and the repo uses 88, so once there were five routes, the format check and the dev server kept rewriting the file back and forth. `routeTree.gen.ts` was regenerated for `/present`, and `sw.js` pre-caches `/present`.
