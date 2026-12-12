@@ -236,8 +236,6 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   5. Shift-click multi-select followed by Cmd+G nests both shapes in a new group, with its box exactly at the panel bounds;
   6. no console errors.
 
-  `main` also passes 115 tests, typecheck, format and build. Two minor items for Codex:
-  - After keyboard shortcuts, the canvas container (`div[tabindex=0]`) shows the browser's default blue focus ring (rgb(0, 95, 204)) around the whole slide, which looks like a wrong selection box. Use `--ring` or a subtler focus style.
-  - `svg-scene.tsx`'s nested `onClick` still bubbles to ancestor groups. Only `renderer-lab.tsx` uses `onSelectNode`, and its fixture has no groups, so nothing visible breaks today. Add `stopPropagation` or route it through `hitTestNode` before the lab gets grouped content.
+  `main` also passes 115 tests, typecheck, format and build. Both review notes were resolved in `b5a90cf`: the canvas uses a subtle project-colored focus outline, and SVG node handlers stop propagation. The header Present link was enabled in `4ea8391`.
 
 - 2026-12-12: Claude Code checked Codex's continuity authoring controls (`eb3c6d6`) end to end in Chrome. All seven pass: Duplicate in the rail creates a copy with shared continuity ids; the inspector shows "Linked to … · Accent circle" with Unlink; moving the orb with the X field changes only the copy; the transition plan morphs all four layers (no crossfades, nothing fading); `/present` animates the orb across and lands on slide 2; Unlink removes the id; no console errors. The IDEA.MD flow "duplicate a slide, reposition its elements, preview the transition" now works for a real user.
