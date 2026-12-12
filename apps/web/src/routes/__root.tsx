@@ -14,7 +14,10 @@ export const Route = createRootRoute({
         content: 'Experiments for the open source Kofa Deck presentation engine.',
       },
     ],
-    links: [{ rel: 'stylesheet', href: appCss }],
+    links: [
+      { rel: 'stylesheet', href: appCss },
+      { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+    ],
   }),
   component: RootDocument,
 })
