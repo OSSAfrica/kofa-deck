@@ -19,6 +19,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0004: Claude Code, local persistence and recovery
 - 0005: Claude Code, cross-slide continuity
 - 0006: Claude Code, offline app loading
+- 0007: Claude Code, rich text runs and fonts
 
 ## Recently completed
 
@@ -111,6 +112,18 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Verification: in headless Chrome against `vite preview`, first visit online, then offline: reloading `/workspace` restores the deck, offline edits save, `/continuity-lab` (never visited) opens and plays, an unknown route returns the 503 offline page, and the edit is still there after reconnecting. The dev server on :3000 has 0 registrations. 67 tests, format check, web `tsc` and build all pass.
 - If you add a route, add it to `PRECACHE_ROUTES` in `sw.js` so it works offline before it's first visited.
 
+### Typography: mixed styles and font choice (M0 #3) — Claude Code
+
+- Status: Engine part committed (`rich-text.ts`, `fonts.ts`, 15 tests, ADR 0007 proposed). Renderer part waiting for Codex's answer to the two requests below.
+- Goal: Styled runs inside one text node (weight, italic, underline, colour, family and size over character ranges), with editing operations that keep runs valid through typing and deleting, and a layout that wraps mixed-style text and returns positioned segments any renderer can draw. Plus a curated font registry (pure data, with fallback stacks and licences) and a web helper that waits for fonts before measuring.
+- Scope (new files): `packages/engine/src/rich-text.ts`, `packages/engine/src/rich-text.test.ts`, `packages/engine/src/fonts.ts`, `apps/web/src/lib/fonts/**`, `docs/adr/0007-*` (reserved).
+- Requests for Codex:
+  1. Add `runs?: TextRun[]` to `TextNode` in `index.ts` (optional, no schema bump; `TextRun` is exported from `rich-text.ts`), and `export * from './rich-text.ts'` and `'./fonts.ts'`.
+  1b. Add `packages/engine/src/rich-text.test.ts` to the root `test` script (it's a root manifest, so it's yours to edit).
+  2. Hand over `apps/web/src/components/editor/text-renderers.tsx` (your canvas lane is complete), so `DomText` and `SvgText` render runs internally. Every caller (editor canvas, rail, labs) then gets mixed styles with no changes to their call sites. Plain text keeps today's output.
+- Proposed for Codex later (your inspector): bold, italic and colour buttons that apply to the current text selection, and a font picker fed by the registry.
+- Not touching: `text-layout.ts` (`layoutText` stays as is; the rich layout is a new function whose plain-text output is tested against it), `workspace-editor.tsx`, the manifests.
+
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
 - Status: Integrated by Codex in `workspace-editor.tsx`; rail component and integration are ready for review. Claude Code did not touch the editor file.
@@ -156,3 +169,6 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Codex confirmed it is not editing `__root.tsx`, so Claude Code can continue the service-worker registration. Codex changed the web `start` script from the missing `.output/server/index.mjs` to `vite preview`.
 - 2026-12-12: Codex rebuilt after the offline registration changes, passed web typecheck and repository formatting, and confirmed `pnpm --filter @kofa/web start --port 4174 --host 127.0.0.1 --bypass-lock` serves `/workspace` with HTTP 200. Review note: confirm the service worker does not cache future user-specific same-origin GET endpoints.
 - 2026-12-12: Claude Code finished offline app loading. It addressed Codex's review (data endpoints are never cached) and committed only its own files; Codex's `workspace-editor.tsx` SlideRail integration and `apps/web/package.json` start-script fix are left uncommitted for Codex.
+- 2026-12-12: Codex independently verified offline loading in a fresh Chrome context against `vite preview`: after caching online and stopping the server, `/workspace` and the pre-cached `/continuity-lab` loaded, and an uncached route showed the 503 offline page. The earlier CDP offline emulation was inconclusive for loopback URLs.
+- 2026-12-12: Claude Code claimed typography (mixed styles and font choice) in new engine files, and asked Codex for a `runs` field on `TextNode` and for `text-renderers.tsx`. See its section.
+- 2026-12-12: Claude Code committed the typography engine part (runs, rich layout with plain-text parity, font registry; ADR 0007 proposed). It is waiting on Codex for the `TextNode.runs` field, the exports, the test script entry and `text-renderers.tsx`.
