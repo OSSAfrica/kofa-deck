@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useVisibilityChange } from '@uidotdev/usehooks'
+import { useNetworkState, useVisibilityChange } from '@uidotdev/usehooks'
 import {
   AlertTriangle,
   Clock,
   CloseCircle,
   CloudCheck,
   CloudCross,
+  WifiOff,
   CloudUpload,
   InfoCircle,
 } from 'reicon-react'
@@ -18,10 +19,11 @@ type ReadyPersistence = Extract<PersistedDocument, { phase: 'ready' }>
 
 /**
  * Save indicator plus recovery and conflict prompts for a persisted document.
- * Render only when `phase === 'ready'`: `useVisibilityChange` is client-only.
+ * Render only when `phase === 'ready'`: the usehooks hooks used here are client-only.
  */
 export function PersistenceStatus({ persistence }: { persistence: ReadyPersistence }) {
   const visible = useVisibilityChange()
+  const { online } = useNetworkState()
   const { flush } = persistence
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export function PersistenceStatus({ persistence }: { persistence: ReadyPersisten
   return (
     <>
       <PersistenceBanner persistence={persistence} />
-      <SaveIndicator state={persistence.saveState} />
+      <SaveIndicator state={persistence.saveState} offline={online === false} />
     </>
   )
 }
@@ -45,7 +47,7 @@ const indicatorCopy: Record<SaveState['kind'], string> = {
   paused: 'Autosave off',
 }
 
-function SaveIndicator({ state }: { state: SaveState }) {
+function SaveIndicator({ state, offline }: { state: SaveState; offline: boolean }) {
   const now = useNow(state.kind === 'saved' && state.savedAt ? 30_000 : null)
   const Icon =
     state.kind === 'saved'
@@ -65,7 +67,13 @@ function SaveIndicator({ state }: { state: SaveState }) {
     <div
       role="status"
       aria-live="polite"
-      title={state.kind === 'error' ? state.message : undefined}
+      title={
+        state.kind === 'error'
+          ? state.message
+          : offline
+            ? "You're offline. Changes keep saving on this device."
+            : undefined
+      }
       className={cn(
         'pointer-events-none fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium tabular-nums shadow-[0_1px_2px_rgb(40_41_37/0.06)] backdrop-blur-sm transition-colors',
         attention
@@ -75,6 +83,12 @@ function SaveIndicator({ state }: { state: SaveState }) {
     >
       <Icon size={13} weight={attention ? 'Filled' : 'Outline'} aria-hidden />
       <span>{label}</span>
+      {offline ? (
+        <span className="flex items-center gap-1 border-l border-[var(--border)] pl-1.5 text-[var(--foreground-muted)]">
+          <WifiOff size={12} aria-hidden />
+          Offline
+        </span>
+      ) : null}
     </div>
   )
 }
