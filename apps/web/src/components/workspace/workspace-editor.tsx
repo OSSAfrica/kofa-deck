@@ -3,7 +3,6 @@
 import {
   ArrowLeft,
   Play,
-  Plus,
   Presentation,
   Redo,
   Shapes3,
@@ -37,8 +36,9 @@ import {
   CanvasRoot,
   CanvasWorld,
 } from '@/components/editor/canvas-behavior'
-import { DomText, SvgText } from '@/components/editor/text-renderers'
+import { DomText } from '@/components/editor/text-renderers'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { SlideRail } from './slide-rail'
 
 export function WorkspaceEditor({
   document,
@@ -365,41 +365,12 @@ export function WorkspaceEditor({
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-[208px_minmax(0,1fr)_276px] max-[1120px]:grid-cols-[180px_minmax(0,1fr)] max-[1120px]:[&>aside:last-of-type]:hidden max-[760px]:grid-cols-1 max-[760px]:[&>aside:first-of-type]:hidden">
-        <aside className="flex min-h-0 flex-col border-r border-[var(--border)] bg-[var(--surface)]">
-          <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border)] px-4">
-            <h2 className="text-xs font-semibold">Slides</h2>
-            <span className="font-mono text-[10px] text-[var(--foreground-faint)]">
-              {String(document.slides.length).padStart(2, '0')}
-            </span>
-          </div>
-          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-            {document.slides.map((item, index) => (
-              <button
-                key={item.id}
-                aria-label={`Select slide ${index + 1}: ${item.title}`}
-                aria-pressed={item.id === slide.id}
-                onClick={() => selectSlide(item.id)}
-                className={`group w-full rounded-md p-1.5 text-left transition-colors ${item.id === slide.id ? 'bg-[var(--surface-muted)]' : 'hover:bg-[var(--surface-muted)]/70'}`}
-              >
-                <SlideThumbnail slide={item} />
-                <span className="mt-1.5 flex items-center gap-2 px-1 text-[10px]">
-                  <span className="font-mono text-[var(--foreground-faint)]">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <span className="truncate text-[var(--foreground-muted)]">
-                    {item.title}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="border-t border-[var(--border)] p-3">
-            <Button variant="outline" size="sm" className="w-full" onClick={addSlide}>
-              <Plus size={15} weight="Outline" />
-              Add slide
-            </Button>
-          </div>
-        </aside>
+        <SlideRail
+          slides={document.slides}
+          selectedSlideId={slide.id}
+          onSelectSlide={selectSlide}
+          onAddSlide={addSlide}
+        />
 
         <section className="flex min-h-0 min-w-0 flex-col" aria-label="Slide editor">
           <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
@@ -646,34 +617,6 @@ export function WorkspaceEditor({
         </aside>
       </div>
     </main>
-  )
-}
-
-function SlideThumbnail({ slide }: { slide: PresentationDocument['slides'][number] }) {
-  return (
-    <svg
-      viewBox="0 0 960 540"
-      aria-hidden="true"
-      className="block aspect-video w-full overflow-hidden rounded-sm border border-[var(--border)]"
-      style={{ background: slide.background }}
-    >
-      {slide.root.map((node) =>
-        node.type === 'text' ? (
-          <SvgText key={node.id} node={node} />
-        ) : (
-          <rect
-            key={node.id}
-            x={node.transform.x}
-            y={node.transform.y}
-            width={node.transform.width}
-            height={node.transform.height}
-            fill={node.fill}
-            opacity={node.transform.opacity}
-            rx={node.style?.borderRadius === '50%' ? node.transform.width / 2 : 0}
-          />
-        ),
-      )}
-    </svg>
   )
 }
 
