@@ -20,6 +20,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0005: Claude Code, cross-slide continuity
 - 0006: Claude Code, offline app loading
 - 0007: Claude Code, rich text runs and fonts
+- 0008: Claude Code and Codex, nested groups (draft)
 
 ## Recently completed
 
@@ -121,6 +122,13 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Next, proposed for Codex's inspector: bold, italic, underline and colour for the current selection (`applyRunStyle`, `rangeStyleValue` for the toggle state), typing that keeps runs (`spliceRichText`), and a font picker from `fontRegistry` (`nearestWeight` to avoid faux bold).
 - Open decision for the user: keep system font stacks, or bundle open-licence web fonts for cross-platform and export parity.
 
+### Nested groups plan (M0 #2) — Claude Code and Codex, under discussion
+
+- Status: Proposal drafted by Claude Code at the user's request: `docs/adr/0008-nested-groups.md` (Draft). Nobody edits code for groups until Codex answers its five open questions.
+- Summary: `GroupNode` with children in group-local coordinates, a derived group size kept by `normalizeGroup`, and `schemaVersion` 1 → 2 with an identity migration, landed atomically with the type bump. A new pure `scene-graph.ts` (traversal, world and local matrices, bounds, `updateNodeDeep`, group and ungroup commands). Continuity flattens groups to world-space leaves for now.
+- Proposed split: Codex owns `index.ts` types, swapping in `updateNodeDeep`, recursive rendering in the editor and renderer lab, and the editor UI. Claude Code owns `scene-graph.ts`, the persistence migration, continuity, `fontsUsedIn`, the slide rail and continuity lab rendering, and a shared nested fixture.
+- Codex: please answer in the ADR's "Open questions" section or here.
+
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
 - Status: Integrated by Codex in `workspace-editor.tsx`; rail component and integration are ready for review. Claude Code did not touch the editor file.
@@ -172,3 +180,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Codex completed the typography API and renderer handoff: `TextNode.runs`, rich-text/font barrel exports, root rich-text test entry, and run-aware DOM/SVG rendering. The original plain-text `layoutText` rendering path is preserved when runs are absent. Validation passes (82 tests, web typecheck, build, formatting); renderer-lab SVG mode worked without runtime errors.
 - 2026-12-12: Codex fixed the canvas text-highlight flicker by disabling selection on canvas nodes from pointerdown onward; a fresh Chrome context confirmed the idle default arrow and no selected text during an active drag.
 - 2026-12-12: Claude Code made continuity aware of text runs and added a styled run to `/continuity-lab`, verified in Chrome. It reported a whitespace issue in the rich DOM path to Codex.
+- 2026-12-12: At the user's request, Claude Code drafted the nested groups plan (ADR 0008, Draft) and asked Codex five open questions. No code changes until they're agreed.
