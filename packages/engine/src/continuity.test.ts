@@ -470,3 +470,99 @@ test('groups are transparent: leaves match across different nesting, in world sp
     'the last frame lands on the world-space leaf',
   )
 })
+
+// ---------------------------------------------------------------------------
+// Authoring
+
+test('duplicateSlide links every element to its copy, so moving one morphs', async () => {
+  const { duplicateSlide } = await import('./continuity.ts')
+  const { groupNodes, findNode } = await import('./scene-graph.ts')
+  let counter = 0
+  const createId = () => `copy-${++counter}`
+  const grouped = groupNodes(rendererFixture, base.id, ['eyebrow', 'headline'], {
+    id: 'title',
+  })
+
+  const { document, slideId } = duplicateSlide(grouped, base.id, createId)
+  assert.deepEqual(
+    document.slides.map((slide) => slide.id),
+    [base.id, slideId],
+  )
+  const [source, copy] = document.slides as [Slide, Slide]
+  const sourceIds = [...source.root].map((node) => node.continuityId)
+  assert.deepEqual(
+    sourceIds,
+    ['panel', 'orb', 'title'],
+    'sources without an id use their node id',
+  )
+  assert.deepEqual(
+    copy.root.map((node) => node.continuityId),
+    sourceIds,
+  )
+  assert.ok(
+    copy.root.every((node) => node.id.startsWith('copy-')),
+    'copies get fresh ids',
+  )
+  const innerCopy = findNode(
+    copy.root,
+    (copy.root[2] as { children: SceneNode[] }).children[1]!.id,
+  )!
+  assert.equal(innerCopy.node.continuityId, 'headline', 'group children are linked too')
+
+  // Reposition the orb on the copy: the transition morphs it and nothing fades.
+  const moved = {
+    ...copy,
+    root: copy.root.map((node) =>
+      node.continuityId === 'orb'
+        ? { ...node, transform: { ...node.transform, x: 40 } }
+        : node,
+    ),
+  }
+  const plan = planContinuity(source, moved)
+  assert.deepEqual(plan.exiting, [])
+  assert.deepEqual(plan.entering, [])
+  assert.equal(
+    plan.matched.length,
+    4,
+    'panel, orb, eyebrow and headline (leaves inside the group)',
+  )
+})
+
+test('duplicateSlide keeps existing continuity ids and ignores unknown slides', async () => {
+  const { duplicateSlide } = await import('./continuity.ts')
+  const tagged = { ...rendererFixture, slides: [slide('s', [tag(panel, 'hero')])] }
+  const { document } = duplicateSlide(tagged, 's', () => 'new')
+  assert.equal(document.slides[1]!.root[0]!.continuityId, 'hero')
+  assert.equal(duplicateSlide(tagged, 'missing', () => 'x').document, tagged)
+})
+
+test('linkContinuity pairs two nodes one-to-one; unlinkContinuity removes the link', async () => {
+  const { linkContinuity, unlinkContinuity } = await import('./continuity.ts')
+  const document = {
+    ...rendererFixture,
+    slides: [
+      slide('a', [headline, circle]),
+      slide('b', [
+        { ...panel, continuityId: 'headline' },
+        { ...circle, id: 'orb-b' },
+      ]),
+    ],
+  }
+  const linked = linkContinuity(document, 'headline', 'orb-b')
+  const [a, b] = linked.slides as [Slide, Slide]
+  assert.equal(a.root[0]!.continuityId, 'headline')
+  assert.equal(b.root[1]!.continuityId, 'headline')
+  assert.equal(
+    b.root[0]!.continuityId,
+    undefined,
+    'the previous holder of that id is unlinked',
+  )
+  assert.deepEqual(
+    planContinuity(a, b).matched.map((pair) => [pair.from.id, pair.to.id]),
+    [['headline', 'orb-b']],
+  )
+  const unlinked = unlinkContinuity(linked, 'orb-b')
+  assert.equal(unlinked.slides[1]!.root[1]!.continuityId, undefined)
+  assert.equal('continuityId' in unlinked.slides[1]!.root[1]!, false)
+  assert.equal(linkContinuity(document, 'headline', 'missing'), document)
+})

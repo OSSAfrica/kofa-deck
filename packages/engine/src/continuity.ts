@@ -1,5 +1,12 @@
-import type { SceneNode, ShapeNode, Slide, TextNode, Transform } from './index.ts'
-import { flattenScene, type LeafNode } from './scene-graph.ts'
+import type {
+  PresentationDocument,
+  SceneNode,
+  ShapeNode,
+  Slide,
+  TextNode,
+  Transform,
+} from './index.ts'
+import { findNodeInDocument, flattenScene, type LeafNode } from './scene-graph.ts'
 import { evaluateAnimationTrack, type Easing } from './motion.ts'
 import { normalizeRuns, type TextRun } from './rich-text.ts'
 
@@ -522,4 +529,115 @@ export function mixColor(from: string, to: string, t: number): string | undefine
   ])
   const alpha = lerp(a[3], b[3], t)
   return `#${hex2(r)}${hex2(g)}${hex2(bl)}${alpha < 1 ? hex2(Math.round(alpha * 255)) : ''}`
+}
+
+// ---------------------------------------------------------------------------
+// Authoring: how elements get matching continuity ids
+
+/**
+ * Duplicates a slide so every element is linked to its copy: the IDEA.MD flow
+ * of "duplicate a slide, reposition its elements, preview the transition".
+ * Source nodes without a `continuityId` get one (their own id, a metadata
+ * change that is invisible on screen); copies get fresh ids from `createId`
+ * and share the source's `continuityId`. Groups are copied recursively. The
+ * copy is inserted right after the source.
+ */
+export function duplicateSlide(
+  document: PresentationDocument,
+  slideId: string,
+  createId: () => string,
+): { document: PresentationDocument; slideId: string } {
+  const index = document.slides.findIndex((slide) => slide.id === slideId)
+  if (index === -1) return { document, slideId }
+  const source = document.slides[index]!
+
+  const link = (node: SceneNode): SceneNode => {
+    const withId = node.continuityId ? node : { ...node, continuityId: node.id }
+    return withId.type === 'group'
+      ? { ...withId, children: withId.children.map(link) }
+      : withId
+  }
+  const copy = (node: SceneNode): SceneNode => {
+    const copied = { ...node, id: createId() }
+    return copied.type === 'group'
+      ? { ...copied, children: copied.children.map(copy) }
+      : copied
+  }
+
+  const linked: Slide = { ...source, root: source.root.map(link) }
+  const duplicate: Slide = { ...linked, id: createId(), root: linked.root.map(copy) }
+  const slides = [...document.slides]
+  slides.splice(index, 1, linked, duplicate)
+  return { document: { ...document, slides }, slideId: duplicate.id }
+}
+
+/**
+ * Links two nodes, usually on different slides, so they morph into each
+ * other. They share `from`'s continuity id (or `from`'s node id). Any other
+ * node on the target's slide that already used that id is unlinked, so a
+ * match stays one-to-one.
+ */
+export function linkContinuity(
+  document: PresentationDocument,
+  fromNodeId: string,
+  toNodeId: string,
+): PresentationDocument {
+  const from = findNodeInDocument(document, fromNodeId)
+  const to = findNodeInDocument(document, toNodeId)
+  if (!from || !to || fromNodeId === toNodeId) return document
+  const shared = from.node.continuityId ?? from.node.id
+  const setId = (slide: Slide, update: (node: SceneNode) => SceneNode): Slide => {
+    const visit = (nodes: SceneNode[]): SceneNode[] =>
+      nodes.map((node) => {
+        const next = update(node)
+        return next.type === 'group'
+          ? { ...next, children: visit(next.children) }
+          : next
+      })
+    return { ...slide, root: visit(slide.root) }
+  }
+  const slides = document.slides.map((slide) => {
+    let next = slide
+    if (slide.id === to.slide.id) {
+      next = setId(next, (node) =>
+        node.id === toNodeId
+          ? { ...node, continuityId: shared }
+          : node.continuityId === shared && node.id !== fromNodeId
+            ? withoutContinuity(node)
+            : node,
+      )
+    }
+    if (slide.id === from.slide.id) {
+      next = setId(next, (node) =>
+        node.id === fromNodeId ? { ...node, continuityId: shared } : node,
+      )
+    }
+    return next
+  })
+  return { ...document, slides }
+}
+
+/** Removes a node's continuity id, so it fades instead of morphing. */
+export function unlinkContinuity(
+  document: PresentationDocument,
+  nodeId: string,
+): PresentationDocument {
+  const found = findNodeInDocument(document, nodeId)
+  if (!found || found.node.continuityId === undefined) return document
+  const visit = (nodes: SceneNode[]): SceneNode[] =>
+    nodes.map((node) => {
+      const next = node.id === nodeId ? withoutContinuity(node) : node
+      return next.type === 'group' ? { ...next, children: visit(next.children) } : next
+    })
+  return {
+    ...document,
+    slides: document.slides.map((slide) =>
+      slide.id === found.slide.id ? { ...slide, root: visit(slide.root) } : slide,
+    ),
+  }
+}
+
+function withoutContinuity(node: SceneNode): SceneNode {
+  const { continuityId: _removed, ...rest } = node
+  return rest as SceneNode
 }

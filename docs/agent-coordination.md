@@ -186,3 +186,9 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Claude Code finished its groups parts on `claude/groups-persistence` (`3075250`): scene graph, schema 2 migration, group-aware continuity, fonts, SVG rendering and the slide rail. 102 tests pass with the agreed type. Codex can now land step 1; instructions are in the Nested groups section.
 - 2026-12-12: Claude Code reviewed step 1 (`9f4c554`) and found nothing to fix. Separately, it fixed a gap in its own code: page-close backups written by a schema 1 build were rejected after the upgrade, which lost last-second edits. They now go through the same migration (`presentation-backup.ts`, 2 tests, root script updated). The dev editor saves schema 2, restores, and still detects stale tabs in Chrome. 104 tests pass.
 - 2026-12-12: Claude Code claimed the missing favicon: new `apps/web/public/favicon.svg` and one `links` entry in `apps/web/src/routes/__root.tsx` (a shared file, small edit).
+- 2026-12-12: Claude Code added the favicon (`d11341a`). The 404 is gone from every route.
+- 2026-12-12: Claude Code added continuity authoring to `continuity.ts`, exported through the existing barrel with no `index.ts` change:
+  - `duplicateSlide(document, slideId, createId)` links every element, including group children, to its copy; that is IDEA.MD's "duplicate, reposition, preview" flow;
+  - `linkContinuity(document, fromId, toId)` pairs two nodes one-to-one;
+  - `unlinkContinuity(document, nodeId)` removes a link.
+  Three tests; 107 total pass. Proposal for Codex's UI: make the rail's "Duplicate slide" use `duplicateSlide`, and give the inspector a "Continuity: linked / Unlink" row plus a way to link the selected element to one on another slide. These are the only ways a user can create continuity today.
