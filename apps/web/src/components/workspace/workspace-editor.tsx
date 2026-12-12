@@ -1,16 +1,32 @@
 'use client'
 
-import { ArrowLeft, Play, Plus, Presentation, Shapes3, TextTool } from 'reicon-react'
 import {
+  ArrowLeft,
+  Play,
+  Plus,
+  Presentation,
+  Redo,
+  Shapes3,
+  TextTool,
+  Undo,
+} from 'reicon-react'
+import {
+  commitHistory,
+  createHistory,
   moveNode,
+  redoHistory,
   rendererFixture,
   resizeNode,
+  undoHistory,
   updateText,
   updateTextStyle,
+  type History,
+  type HistoryCommitOptions,
   type PresentationDocument,
   type SceneNode,
 } from '@kofa/engine'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMeasure } from '@uidotdev/usehooks'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -39,12 +55,109 @@ export function WorkspaceEditor({
   const selectSlide = useWorkspaceStore((state) => state.selectSlide)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
   const setViewport = useWorkspaceStore((state) => state.setViewport)
-  const [canvasWidth, setCanvasWidth] = useState(640)
-  const stageRef = useRef<HTMLDivElement>(null)
+  const [stageRef, stageSize] = useMeasure<HTMLDivElement>()
+  const [history, setHistory] = useState(() => createHistory(document))
+  const historyRef = useRef(history)
+  const documentRef = useRef(document)
+  const editGroup = useRef(false)
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
   const nodes = slide.root
   const selectedNode = nodes.find((node) => node.id === selectedNodeId)
+  const stageWidth = stageSize.width ?? 640
+  const stageHeight = stageSize.height ?? 360
+  const widthForHeight = stageHeight * (document.format.width / document.format.height)
+  const canvasWidth = Math.floor(
+    Math.max(0, Math.min(document.format.width, stageWidth, widthForHeight)),
+  )
+  const commitDocument = useCallback(
+    (
+      update: (current: PresentationDocument) => PresentationDocument,
+      options: HistoryCommitOptions = {},
+    ) => {
+      const current = documentRef.current
+      const next = update(current)
+      if (next === current) return false
+
+      documentRef.current = next
+      const nextHistory = commitHistory(historyRef.current, next, options)
+      historyRef.current = nextHistory
+      setHistory(nextHistory)
+      setDocument(() => next)
+      return true
+    },
+    [setDocument],
+  )
+  const commitEdit = useCallback(
+    (update: (current: PresentationDocument) => PresentationDocument) => {
+      const committed = commitDocument(update, {
+        mode: editGroup.current ? 'replace' : 'push',
+      })
+      if (committed) editGroup.current = true
+    },
+    [commitDocument],
+  )
+
+  const restoreHistory = useCallback(
+    (
+      transition: (
+        value: History<PresentationDocument>,
+      ) => History<PresentationDocument>,
+    ) => {
+      const nextHistory = transition(historyRef.current)
+      if (nextHistory === historyRef.current) return
+
+      historyRef.current = nextHistory
+      documentRef.current = nextHistory.present
+      setHistory(nextHistory)
+      setDocument(() => nextHistory.present)
+
+      if (!nextHistory.present.slides.some((item) => item.id === selectedSlideId)) {
+        selectSlide(nextHistory.present.slides[0]!.id)
+      } else if (
+        selectedNodeId &&
+        !nextHistory.present.slides
+          .find((item) => item.id === selectedSlideId)
+          ?.root.some((node) => node.id === selectedNodeId)
+      ) {
+        selectNode(null)
+      }
+    },
+    [selectNode, selectSlide, selectedNodeId, selectedSlideId, setDocument],
+  )
+  const undo = useCallback(() => restoreHistory(undoHistory), [restoreHistory])
+  const redo = useCallback(() => restoreHistory(redoHistory), [restoreHistory])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement)
+      ) {
+        return
+      }
+
+      const key = event.key.toLowerCase()
+      if (key === 'z' && event.shiftKey) {
+        event.preventDefault()
+        redo()
+      } else if (key === 'z') {
+        event.preventDefault()
+        undo()
+      } else if (key === 'y') {
+        event.preventDefault()
+        redo()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [redo, undo])
+
   const boxes = useMemo(
     () =>
       Object.fromEntries(
@@ -62,22 +175,8 @@ export function WorkspaceEditor({
   )
 
   useEffect(() => {
-    const stage = stageRef.current
-    if (!stage) return
-
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry!.contentRect
-      const widthForHeight = height * (document.format.width / document.format.height)
-      const nextWidth = Math.floor(
-        Math.max(0, Math.min(document.format.width, width, widthForHeight)),
-      )
-      setCanvasWidth((current) => (current === nextWidth ? current : nextWidth))
-      setViewport({ x: 0, y: 0, zoom: nextWidth / document.format.width })
-    })
-
-    observer.observe(stage)
-    return () => observer.disconnect()
-  }, [document.format.height, document.format.width, setViewport])
+    setViewport({ x: 0, y: 0, zoom: canvasWidth / document.format.width })
+  }, [canvasWidth, document.format.width, setViewport])
 
   const addSlide = () => {
     const nextSlide = {
@@ -86,7 +185,10 @@ export function WorkspaceEditor({
       background: '#fbfaf7',
       root: [] as SceneNode[],
     }
-    setDocument((current) => ({ ...current, slides: [...current.slides, nextSlide] }))
+    commitDocument((current) => ({
+      ...current,
+      slides: [...current.slides, nextSlide],
+    }))
     selectSlide(nextSlide.id)
   }
 
@@ -139,7 +241,7 @@ export function WorkspaceEditor({
             },
           }
 
-    setDocument((current) => ({
+    commitDocument((current) => ({
       ...current,
       slides: current.slides.map((item) =>
         item.id === slide.id ? { ...item, root: [...item.root, node] } : item,
@@ -151,7 +253,7 @@ export function WorkspaceEditor({
   const updateGeometry = (key: 'x' | 'y' | 'width' | 'height', value: number) => {
     if (!selectedNode || !Number.isFinite(value)) return
 
-    setDocument((current) =>
+    commitEdit((current) =>
       key === 'x' || key === 'y'
         ? moveNode(current, selectedNode.id, {
             x: key === 'x' ? value : selectedNode.transform.x,
@@ -178,7 +280,7 @@ export function WorkspaceEditor({
     if (!changedNode) return
 
     const next = nextBoxes[changedNode.id]!
-    setDocument((current) =>
+    commitDocument((current) =>
       resizeNode(
         moveNode(current, changedNode.id, { x: next.x, y: next.y }),
         changedNode.id,
@@ -203,8 +305,14 @@ export function WorkspaceEditor({
             aria-label="Presentation title"
             className="h-8 min-w-24 max-w-56 border-transparent bg-transparent px-2 text-sm shadow-none hover:border-[var(--border)] focus-visible:border-[var(--border)]"
             value={document.title}
+            onFocus={() => {
+              editGroup.current = false
+            }}
+            onBlur={() => {
+              editGroup.current = false
+            }}
             onChange={(event) =>
-              setDocument((current) => ({ ...current, title: event.target.value }))
+              commitEdit((current) => ({ ...current, title: event.target.value }))
             }
           />
           <span className="hidden rounded-full border border-[var(--border)] px-2 py-1 font-mono text-[9px] text-[var(--foreground-faint)] xl:inline-flex">
@@ -226,17 +334,31 @@ export function WorkspaceEditor({
           </Button>
         </nav>
 
-        <div className="flex min-w-0 justify-end">
+        <div className="flex min-w-0 items-center justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={history.past.length === 0}
+            aria-label="Undo"
+            title="Undo (Ctrl/⌘ Z)"
+            onClick={undo}
+          >
+            <Undo size={16} weight="Outline" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={history.future.length === 0}
+            aria-label="Redo"
+            title="Redo (Ctrl/⌘ Shift Z)"
+            onClick={redo}
+          >
+            <Redo size={16} weight="Outline" />
+          </Button>
           <Button asChild variant="outline" size="sm">
             <a href="/renderer-lab">Engine lab</a>
           </Button>
-          <Button
-            className="ml-2"
-            variant="outline"
-            size="icon"
-            disabled
-            aria-label="Present"
-          >
+          <Button variant="outline" size="icon" disabled aria-label="Present">
             <Play size={15} weight="Filled" />
           </Button>
         </div>
@@ -297,68 +419,67 @@ export function WorkspaceEditor({
             onBoxesChange={updateNodeBoxes}
             onViewportChange={setViewport}
           >
-            <div
-              ref={stageRef}
-              className="relative grid min-h-0 flex-1 place-items-center overflow-hidden bg-[var(--surface-muted)] p-8"
-            >
-              <CanvasFrame
-                className="aspect-video max-w-full border border-black/5 shadow-sm"
-                style={{ width: canvasWidth, background: slide.background }}
-                onClick={(event) => {
-                  if (event.target === event.currentTarget) selectNode(null)
-                }}
-              >
-                <CanvasWorld
-                  className="h-[540px] w-[960px] origin-top-left"
+            <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]">
+              <div ref={stageRef} className="absolute inset-8 grid place-items-center">
+                <CanvasFrame
+                  className="aspect-video max-w-full border border-black/5 shadow-sm"
+                  style={{ width: canvasWidth, background: slide.background }}
                   onClick={(event) => {
                     if (event.target === event.currentTarget) selectNode(null)
                   }}
                 >
-                  {nodes
-                    .filter((node) => node.visible)
-                    .map((node) => (
-                      <CanvasBox
-                        key={node.id}
-                        id={node.id}
-                        style={{
-                          zIndex: node.transform.zIndex,
-                          opacity: node.transform.opacity,
-                        }}
-                        className={
-                          selectedNodeId === node.id
-                            ? 'cursor-move outline outline-1 outline-[var(--accent)]'
-                            : 'cursor-default'
-                        }
-                      >
-                        <div
-                          className="h-full w-full"
-                          onPointerDown={() => selectNode(node.id)}
+                  <CanvasWorld
+                    className="h-[540px] w-[960px] origin-top-left"
+                    onClick={(event) => {
+                      if (event.target === event.currentTarget) selectNode(null)
+                    }}
+                  >
+                    {nodes
+                      .filter((node) => node.visible)
+                      .map((node) => (
+                        <CanvasBox
+                          key={node.id}
+                          id={node.id}
+                          style={{
+                            zIndex: node.transform.zIndex,
+                            opacity: node.transform.opacity,
+                          }}
+                          className={
+                            selectedNodeId === node.id
+                              ? 'cursor-move outline outline-1 outline-[var(--accent)]'
+                              : 'cursor-default'
+                          }
                         >
-                          {node.type === 'text' ? (
-                            <DomText node={node} />
-                          ) : (
-                            <div
-                              className="h-full w-full"
-                              style={{
-                                background: node.fill,
-                                borderRadius: node.style?.borderRadius ?? 0,
-                              }}
+                          <div
+                            className="h-full w-full"
+                            onPointerDown={() => selectNode(node.id)}
+                          >
+                            {node.type === 'text' ? (
+                              <DomText node={node} />
+                            ) : (
+                              <div
+                                className="h-full w-full"
+                                style={{
+                                  background: node.fill,
+                                  borderRadius: node.style?.borderRadius ?? 0,
+                                }}
+                              />
+                            )}
+                          </div>
+                          {selectedNodeId === node.id && (
+                            <CanvasHandle
+                              id={node.id}
+                              edge="se"
+                              aria-label={`Resize ${node.name} from the bottom right`}
+                              onPointerDown={(event) => event.stopPropagation()}
+                              className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-[var(--accent)] shadow"
                             />
                           )}
-                        </div>
-                        {selectedNodeId === node.id && (
-                          <CanvasHandle
-                            id={node.id}
-                            edge="se"
-                            aria-label={`Resize ${node.name} from the bottom right`}
-                            onPointerDown={(event) => event.stopPropagation()}
-                            className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-[var(--accent)] shadow"
-                          />
-                        )}
-                      </CanvasBox>
-                    ))}
-                </CanvasWorld>
-              </CanvasFrame>
+                        </CanvasBox>
+                      ))}
+                  </CanvasWorld>
+                </CanvasFrame>
+              </div>
             </div>
           </CanvasRoot>
         </section>
@@ -392,6 +513,12 @@ export function WorkspaceEditor({
                           type="number"
                           min={key === 'width' || key === 'height' ? 1 : undefined}
                           value={Math.round(selectedNode.transform[key])}
+                          onFocus={() => {
+                            editGroup.current = false
+                          }}
+                          onBlur={() => {
+                            editGroup.current = false
+                          }}
                           onChange={(event) =>
                             updateGeometry(key, Number(event.target.value))
                           }
@@ -416,8 +543,14 @@ export function WorkspaceEditor({
                       <span>Content</span>
                       <Textarea
                         value={selectedNode.text}
+                        onFocus={() => {
+                          editGroup.current = false
+                        }}
+                        onBlur={() => {
+                          editGroup.current = false
+                        }}
                         onChange={(event) =>
-                          setDocument((current) =>
+                          commitEdit((current) =>
                             updateText(current, selectedNode.id, event.target.value),
                           )
                         }
@@ -429,8 +562,14 @@ export function WorkspaceEditor({
                         type="number"
                         min={1}
                         value={selectedNode.typography.fontSize}
+                        onFocus={() => {
+                          editGroup.current = false
+                        }}
+                        onBlur={() => {
+                          editGroup.current = false
+                        }}
                         onChange={(event) =>
-                          setDocument((current) =>
+                          commitEdit((current) =>
                             updateTextStyle(current, selectedNode.id, {
                               fontSize: Number(event.target.value),
                             }),
@@ -456,8 +595,14 @@ export function WorkspaceEditor({
                     type="color"
                     className="h-9 w-12 cursor-pointer p-1"
                     value={slide.background}
+                    onFocus={() => {
+                      editGroup.current = false
+                    }}
+                    onBlur={() => {
+                      editGroup.current = false
+                    }}
                     onChange={(event) =>
-                      setDocument((current) => ({
+                      commitEdit((current) => ({
                         ...current,
                         slides: current.slides.map((item) =>
                           item.id === slide.id
@@ -497,9 +642,6 @@ export function WorkspaceEditor({
                 )}
               </div>
             </section>
-          </div>
-          <div className="border-t border-[var(--border)] px-4 py-3 text-[9px] leading-4 text-[var(--foreground-faint)]">
-            This workspace is a local prototype. Changes are not saved yet.
           </div>
         </aside>
       </div>

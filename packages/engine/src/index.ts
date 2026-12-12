@@ -13,6 +13,7 @@ export type TextStyle = {
 }
 export type BaseSceneNode = {
   id: string
+  continuityId?: string
   name: string
   visible: boolean
   locked: boolean
@@ -237,3 +238,12 @@ export type {
   TimelineSchedule,
 } from './motion.ts'
 export { resolveTimelineStartTimes } from './motion.ts'
+export {
+  commitHistory,
+  createHistory,
+  redoHistory,
+  resetHistory,
+  undoHistory,
+} from './history.ts'
+export type { History, HistoryCommitOptions } from './history.ts'
+export * from './continuity.ts'
