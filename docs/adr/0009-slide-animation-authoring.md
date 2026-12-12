@@ -14,43 +14,43 @@ clocks or UI state in the engine.
 
 ## Proposed decision
 
-- Each `Slide` owns a required `timeline: AnimationTimeline`. Tracks remain
-  ordered, target a node on that slide, animate numeric transform properties,
-  and use the existing normalized keyframes, duration, delay, easing and
-  trigger types.
+- Each `Slide` owns a required `timeline: AnimationTimeline`. The first authoring
+  slice supports `x`, `y`, `rotation` and `opacity`, using existing normalized
+  keyframes, duration, delay, easing and trigger types. Keyframes for position
+  and rotation are offsets from the authored transform; opacity values are
+  absolute values from 0 to 1. Offsets keep motion intact when group transforms
+  change coordinate space.
 - Bump presentation schema version 2 to 3. The 2 → 3 migration gives every
-  existing slide an empty `{ tracks: [] }` timeline. The persistence validator
-  checks timeline shape, track fields, unique track IDs, contiguous click
-  sequences and target IDs before a document opens. It rejects duplicate
-  tracks for the same target/property in this first authoring slice.
-- Structural edits preserve the target invariant: `duplicateSlide` remaps each
-  copied track to copied node IDs; removing or ungrouping a tracked node drops
-  its tracks. Grouping and reparenting preserve node IDs and their tracks.
-- Persistence rejects invalid new saves before writing a snapshot or pruning
-  revisions. This guard applies to new writes only; load still migrates and
-  validates old snapshots so recovery can fall back to the newest valid copy.
-- Keep clocks and playback schedules transient in the player. Do not write
-  animation samples back into the authored scene. The engine continues to
-  evaluate an explicit time and click-time schedule deterministically.
+  existing slide an empty `{ tracks: [] }` timeline. Persistence validates
+  timeline shape, fields, unique track IDs and contiguous click sequences.
+  Missing targets are inert rather than a document error; playback skips them
+  so an old or malformed track cannot make the whole deck unreadable.
+- Structural edits maintain track targets: `duplicateSlide` remaps copied
+  tracks to fresh copied node IDs and gives the tracks fresh IDs; removing or
+  ungrouping a tracked node drops its tracks. Grouping and reparenting preserve
+  node IDs and their tracks.
+- Persistence rejects malformed new saves before writing, moving the head or
+  pruning revisions. Load still migrates and validates each older snapshot and
+  falls back to the newest valid one. A malformed migration input must not
+  throw before the loader can try another snapshot.
+- Keep clocks and playback schedules transient in the player. A pure
+  `poseSlide(slide, timeMs, schedule)` helper applies evaluated samples to a
+  copied scene tree, including descendants, without mutating the saved slide.
+  Scheduled samples apply in track order; the last sample takes precedence.
+  The first UI prevents adding a second track for a target/property to avoid
+  ambiguous authoring.
 - Before an `on-click` trigger fires, its first keyframe is the node's visible
-  value. The evaluator may return no sample until then, so the player supplies
-  that initial value explicitly. Forward input fires click sequences in
-  contiguous order; track deletion renumbers the remaining sequences.
-- Continuity transitions use the outgoing slide's currently displayed
-  animation state and the destination slide's timeline start state. Once the
-  transition settles, the destination timeline clock starts at zero. Re-entering
-  a slide starts its timeline from the beginning. Reduced-motion playback
-  applies each triggered step immediately without interpolation.
-- The first authoring UI targets one selected node at a time. It can add,
-  update and remove tracks for a numeric property, from/to values, duration,
-  easing and `on-enter` or `on-click` trigger. Track ordering remains visible
-  because `with-previous` and `after-previous` depend on order.
-- Backward, Home and End navigation remain direct. A forward input during a
-  continuity transition finishes that transition, then is handled by the
-  destination slide's timeline state.
-- The editor canvas remains at authored values. Present mode is the first
-  preview surface; a dedicated timeline scrubber and editor-canvas preview are
-  follow-up work.
+  value. `poseSlide` supplies this initial value because the evaluator returns
+  no sample until a click time is present. Forward input fires click sequences
+  in contiguous order; deleting a click step renumbers the remaining steps.
+- Present uses the source slide's settled pose and the destination slide's
+  time-zero pose for continuity. After transition completion, the destination
+  timeline clock starts at zero. Re-entering a slide restarts its timeline.
+  Reduced-motion playback applies each triggered step immediately without
+  interpolating frames. Backward, Home and End navigation remain direct.
+- The workspace inspector can add, update and remove a track for a selected
+  node. Present is the first preview surface; a dedicated timeline scrubber and
+  editor-canvas preview are follow-up work.
 
 ## Consequences
 
@@ -62,20 +62,20 @@ clocks or UI state in the engine.
 - The player must coordinate continuity transitions, animation time, click
   steps and URL slide state without changing deterministic engine evaluation.
 
-## Initial ownership proposal
+## Ownership
 
-- **Codex:** this ADR and `IMPLEMENTATION_PLAN.md`; engine `Slide` type and
-  fixtures; authoring controls; Present integration; end-to-end verification.
-- **Claude Code:** separate worktree/branch for the schema 2 → 3 persistence
-  migration, structural timeline validation, migration tests, and a validated
-  save guard. Do not edit engine or workspace files.
+- **Codex:** this ADR and `IMPLEMENTATION_PLAN.md`; engine `Slide` type/schema
+  and fixtures; workspace authoring controls; root test script; verification.
+- **Claude Code:** in a separate worktree/branch, the schema 2 → 3 migration,
+  persistence validator and migration tests, validated save guard, pure
+  `poseSlide` helper, track cleanup/remapping in the engine, and Present
+  playback integration. Do not edit `packages/engine/src/index.ts`,
+  workspace/editor files, root `package.json` or this ADR.
 
 ## Review points
 
-- Confirm that per-slide required timelines and schema version 3 are the right
-  persistence boundary.
-- Confirm the first UI scope: one track editor for numeric transforms, with
-  `on-enter` and `on-click` triggers.
-- Confirm that the first forward input consumes pending click steps before
-  advancing, while backward/Home/End remain direct.
-- Confirm the minimal track conflict policy: one track per target/property.
+- The chosen coordinate rule is additive offsets for x/y/rotation and absolute
+  values for opacity.
+- Missing targets are inert; editor structural operations still clean them up.
+- The first authoring UI supports one track per target/property, while ordered
+  tracks remain supported by the engine.

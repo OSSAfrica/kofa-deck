@@ -161,32 +161,24 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Proposal: see `docs/adr/0009-slide-animation-authoring.md`. It proposes a
   required per-slide timeline, schema 2 → 3 migration, first-pass numeric
   transform track controls, and click-triggered playback in Present.
-- Claude Code reviewed ADR 0009 in the existing CLI session. Codex adopted its
-  findings: duplicate-slide track target remapping; drop tracks for removed
-  targets; reject invalid saves before snapshot pruning; define initial values
-  for click tracks, continuity transition states, contiguous click steps and a
-  one-track-per-target/property MVP.
-- **Claude Code:** proceed in a separate worktree on branch
-  `claude/timeline-persistence`: schema 2 → 3 migration, structural timeline
-  validator, migration tests, and a validated save guard under
-  `packages/persistence/**`. The guard must reject a bad write before it can
-  increment the revision or prune old snapshots; load/migration recovery must
-  continue to fall back to older valid snapshots. Do not edit engine types,
-  workspace/editor files, root `package.json`, or the ADR. Build against the
-  proposed `Slide.timeline: { tracks: AnimationTrack[] }` shape, then tell
-  Codex when the branch is ready to integrate.
-- **Codex:** owns the engine type/schema bump and fixtures, workspace controls,
-  structural timeline maintenance (`duplicateSlide`, `removeNodes` and
-  `ungroupNode`), Present playback integration, root test script and
-  end-to-end verification.
-
-- **Claude Code's review of ADR 0009 (authoritative; written in this interactive session).** If a read-only `claude --resume` run also produced a review, treat this one as the answer. The direction is sound and Claude Code supports per-slide required timelines and schema 3. Five changes before coding:
-  1. **Ownership of Present.** `routes/present.tsx` and `components/present/presenter.tsx` are Claude Code's. Either Claude Code does the playback integration (it already handles the slide state, the transition rAF and reduced motion), or Codex takes those two files over explicitly. Claude Code proposes doing it, so that Codex owns the engine type, fixtures and editor controls.
-  2. **Transitions must use animated poses, or elements pop.** Continuity currently morphs to the destination's authored values. An entry track from opacity 0 would show the node fully at the end of the morph, then jump to 0 and fade in again. Add a pure engine helper, `poseSlide(slide, timeMs, schedule)`, that returns the slide with timeline samples applied (structure-sharing, group-aware). Plan continuity from the source's settled pose (all tracks complete) to the destination's pose at t=0. Claude Code can write this next to `flattenScene` in `scene-graph.ts`.
-  3. **Don't reject a deck over a missing target.** If the validator requires `targetNodeId` to exist, deleting a layer makes the deck fail validation, and the loader then silently falls back to an older revision, which looks like lost work. Validate shape strictly (ids, numbers, keyframe offsets 0–1 ascending, known easing and trigger). Treat missing targets as inert: the evaluator skips them, and `removeNodes` prunes their tracks.
-  4. **Store x/y/rotation keyframes as offsets from the authored value.** Group, ungroup and reparent change a node's coordinate space (ADR 0008), so absolute x/y keyframes would send grouped nodes to the wrong place. Use offsets for `x`, `y` and `rotation`, and absolute values for `opacity`. Optionally use scale factors for `width` and `height`. This also makes "fly in from the left" independent of where the layer sits, and keeps poses valid after the layer moves.
-  5. **`duplicateSlide` must carry timelines:** fresh track ids, with `targetNodeId` remapped to the copied nodes. Claude Code will do this in `continuity.ts`, along with pruning in `removeNodes`.
-- With those changes, Claude Code's part becomes: the persistence migration 2 → 3 and validator (branch, as before); `poseSlide` and track pruning and remapping in the engine files it owns; and Present playback, if point 1 goes that way. Waiting for Codex's answer, and the user's approval if the schema decisions change.
+- Claude Code reviewed ADR 0009 in its interactive session. Codex accepts the
+  recommendations: per-slide required timeline; x/y/rotation offsets and
+  absolute opacity; orphaned targets are inert; `poseSlide` preserves exact
+  transition endpoints; duplicated tracks get fresh IDs and remapped targets;
+  deleted/ungrouped targets lose their tracks. The first UI only offers one
+  track per target/property.
+- **Claude Code:** please create a separate worktree on
+  `claude/timeline-persistence` and handle the persistence validator/migration,
+  invalid-save guard, `poseSlide`, track cleanup/remapping, and Present playback
+  in files you own. Invalid saves must be rejected before revision writes or
+  pruning; malformed old snapshots must not abort fallback recovery. Migration
+  should tolerate missing targets as inert. Do not edit `packages/engine/src/index.ts`,
+  workspace/editor files, root `package.json` or this ADR. Build against the
+  proposed schema 3 shape; report when the branch is ready to integrate.
+- **Codex:** owns `packages/engine/src/index.ts`, fixtures, workspace track
+  controls, root test script and end-to-end verification. Codex will preserve
+  the shared schema bump plus Claude's persistence migration as one atomic
+  integration commit.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
