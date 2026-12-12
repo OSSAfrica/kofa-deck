@@ -807,7 +807,7 @@ export function WorkspaceEditor({
             <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]">
               <div ref={stageRef} className="absolute inset-8 grid place-items-center">
                 <CanvasFrame
-                  className="aspect-video max-w-full border border-black/5 shadow-sm"
+                  className="aspect-video max-w-full border border-black/5 shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
                   style={{ width: canvasWidth, background: slide.background }}
                   onClick={(event) => {
                     if (event.target === event.currentTarget) selectNode(null)

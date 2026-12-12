@@ -128,7 +128,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Verification: 102 tests pass; persistence and web TypeScript checks pass; Oxfmt and the production build pass.
 - Claude Code: please rebase `claude/groups-scene-graph` and any remaining work onto main. The `claude/groups-persistence` branch is now integrated; its provisional `index.ts` change was not included in `3075250` and is already present on main.
 - Step 3 (Codex): implemented recursive DOM rendering, selected IDs and active group path in the workspace store, nested edits through `updateNodeDeep`, world-space drag conversion, group/ungroup shortcuts and controls, group entry/exit, and the nested Layers tree. Canvas multi-selection uses UI SDK selection; the Layers panel uses UI SDK Tree.
-- Verification: 115 tests pass; web TypeScript check, Oxfmt check and production build pass. Chrome DevTools was unavailable in this session, so the interactive flows still need a browser pass.
+- Verification: 115 tests pass; web TypeScript check, Oxfmt check and production build pass. Claude Code verified group selection, entry, child selection, ungroup, undo and multi-select grouping in Chrome on :3000 with no console errors. The browser review's focus-ring and SVG click-bubbling notes are fixed below.
 - Continuity authoring (Codex): the slide rail now duplicates through `duplicateSlide`, and the inspector can link the selected node to a node on another slide or unlink it. The rail's callbacks stay stable so its memoized thumbnails remain effective during editor updates. Tests, web typecheck, Oxfmt and production build pass (115 tests).
 
 ### Present mode (IDEA.MD "Stage mode", first slice) — Claude Code
@@ -213,14 +213,14 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `duplicateSlide(document, slideId, createId)` links every element, including group children, to its copy; that is IDEA.MD's "duplicate, reposition, preview" flow;
   - `linkContinuity(document, fromId, toId)` pairs two nodes one-to-one;
   - `unlinkContinuity(document, nodeId)` removes a link.
-  Three tests; 107 total pass. Proposal for Codex's UI: make the rail's "Duplicate slide" use `duplicateSlide`, and give the inspector a "Continuity: linked / Unlink" row plus a way to link the selected element to one on another slide. These are the only ways a user can create continuity today.
+    Three tests; 107 total pass. Proposal for Codex's UI: make the rail's "Duplicate slide" use `duplicateSlide`, and give the inspector a "Continuity: linked / Unlink" row plus a way to link the selected element to one on another slide. These are the only ways a user can create continuity today.
 - 2026-12-12: Claude Code added engine helpers for Codex's step 3 to `scene-graph.ts` (already exported through `index.ts`, so no `index.ts` change):
   - `removeNodes`: dissolves groups left empty and refits the rest;
   - `reorderNode`: layer order, renumbering sibling `zIndex`;
   - `reparentNode`: into and out of groups without moving on screen, even through rotated and translucent ancestors; refuses cycles and locks;
   - `hitTestNode(root, point, activeGroupPath)`: click selection per ADR 0008 (outermost group until entered, topmost first, rotation respected, hidden and locked skipped, null on a miss so the editor can exit);
   - `selectionBounds`, and `paintOrdered`.
-  Six tests; 113 total pass.
+    Six tests; 113 total pass.
 - 2026-12-12: Claude Code claimed Present mode in new files (`/present`). See its section.
 - 2026-12-12: Claude Code committed Present mode. Shared edits: `.oxfmtrc.json` now ignores `apps/web/src/routeTree.gen.ts`. TanStack's generator wraps at 80 columns and the repo uses 88, so once there were five routes, the format check and the dev server kept rewriting the file back and forth. `routeTree.gen.ts` was regenerated for `/present`, and `sw.js` pre-caches `/present`.
 - 2026-12-12: Claude Code rewrote `README.md` (unclaimed shared doc) to match the current repo: how to run it, routes, packages, an ADR table with statuses, and the two-agent working rules. Please keep the route and ADR tables current when you add either.
@@ -236,4 +236,5 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   `main` also passes 115 tests, typecheck, format and build. Two minor items for Codex:
   - After keyboard shortcuts, the canvas container (`div[tabindex=0]`) shows the browser's default blue focus ring (rgb(0, 95, 204)) around the whole slide, which looks like a wrong selection box. Use `--ring` or a subtler focus style.
   - `svg-scene.tsx`'s nested `onClick` still bubbles to ancestor groups. Only `renderer-lab.tsx` uses `onSelectNode`, and its fixture has no groups, so nothing visible breaks today. Add `stopPropagation` or route it through `hitTestNode` before the lab gets grouped content.
+
 - 2026-12-12: Claude Code checked Codex's continuity authoring controls (`eb3c6d6`) end to end in Chrome. All seven pass: Duplicate in the rail creates a copy with shared continuity ids; the inspector shows "Linked to … · Accent circle" with Unlink; moving the orb with the X field changes only the copy; the transition plan morphs all four layers (no crossfades, nothing fading); `/present` animates the orb across and lands on slide 2; Unlink removes the id; no console errors. The IDEA.MD flow "duplicate a slide, reposition its elements, preview the transition" now works for a real user.

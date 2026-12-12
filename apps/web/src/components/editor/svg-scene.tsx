@@ -44,7 +44,14 @@ export const SvgSceneNode = memo(function SvgSceneNode({
       <g
         transform={local}
         opacity={opacity}
-        onClick={onSelectNode ? () => onSelectNode(node.id) : undefined}
+        onClick={
+          onSelectNode
+            ? (event) => {
+                event.stopPropagation()
+                onSelectNode(node.id)
+              }
+            : undefined
+        }
         className={onSelectNode ? 'cursor-pointer' : undefined}
       >
         <SvgScene nodes={node.children} onSelectNode={onSelectNode} />
@@ -57,7 +64,14 @@ export const SvgSceneNode = memo(function SvgSceneNode({
       <g
         transform={rotate}
         opacity={opacity === 1 ? undefined : opacity}
-        onClick={onSelectNode ? () => onSelectNode(node.id) : undefined}
+        onClick={
+          onSelectNode
+            ? (event) => {
+                event.stopPropagation()
+                onSelectNode(node.id)
+              }
+            : undefined
+        }
         className={onSelectNode ? 'cursor-pointer' : undefined}
       >
         <SvgText node={node} />
@@ -75,7 +89,14 @@ export const SvgSceneNode = memo(function SvgSceneNode({
       opacity={opacity}
       transform={rotate}
       rx={radiusPx(node.style?.borderRadius, width, height)}
-      onClick={onSelectNode ? () => onSelectNode(node.id) : undefined}
+      onClick={
+        onSelectNode
+          ? (event) => {
+              event.stopPropagation()
+              onSelectNode(node.id)
+            }
+          : undefined
+      }
       className={onSelectNode ? 'cursor-pointer' : undefined}
     />
   )

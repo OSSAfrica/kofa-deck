@@ -122,7 +122,7 @@ function RendererLab() {
               onViewportChange={setViewport}
             >
               <CanvasFrame
-                className="mx-auto aspect-video w-full max-w-[960px] bg-[var(--surface)] shadow-sm"
+                className="mx-auto aspect-video w-full max-w-[960px] bg-[var(--surface)] shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
                 style={{ background: document.slides[0]!.background }}
               >
                 <CanvasWorld
