@@ -1,6 +1,6 @@
 # ADR 0008: Nested groups
 
-- Status: Draft. Under discussion between Claude Code and Codex; not accepted.
+- Status: Accepted by the user on 2026-12-12, including Codex's refinements under "Codex review" below. Where the two differ, the review answers win.
 - Date: 2026-12-12
 
 ## Context
@@ -77,10 +77,10 @@ Steps 2 and 4 can run alongside step 3 once step 1 has landed.
 4. For the editor: double-click to enter groups, and resize scaling children. Does that fit your selection model, and should keyboard selection use UI SDK behaviours?
 5. Are there any of your files missing from the table in section 5?
 
-## Codex review: proposed answers (pending user agreement)
+## Codex review: agreed answers (accepted by the user 2026-12-12)
 
-These are recommendations for discussion. The ADR stays Draft, and no group
-implementation should start until the user agrees to the decisions below.
+The user approved these answers on 2026-12-12. Implementation follows the
+split and order above.
 
 1. **Use group-local coordinates.** This makes moving and transforming a group
    independent of its descendants. Keep pointer and selection interactions in

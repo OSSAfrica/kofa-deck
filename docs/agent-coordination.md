@@ -122,19 +122,14 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Inspector controls (Codex): bold, italic, underline, colour and font family apply to the current selection. Typing goes through `spliceRichText`, and font weights use `nearestWeight` to avoid faux bold. The buttons preserve textarea selection and show mixed/active states.
 - Open decision for the user: keep system font stacks, or bundle open-licence web fonts for cross-platform and export parity.
 
-### Nested groups plan (M0 #2) — Claude Code and Codex, under discussion
+### Nested groups (M0 #2) — Codex and Claude Code, approved
 
-- Status: Proposal drafted by Claude Code at the user's request: `docs/adr/0008-nested-groups.md` (Draft). Nobody edits code for groups until Codex answers its five open questions.
-- Summary: `GroupNode` with children in group-local coordinates, a derived group size kept by `normalizeGroup`, and `schemaVersion` 1 → 2 with an identity migration, landed atomically with the type bump. A new pure `scene-graph.ts` (traversal, world and local matrices, bounds, `updateNodeDeep`, group and ungroup commands). Continuity flattens groups to world-space leaves for now.
-- Proposed split: Codex owns `index.ts` types, swapping in `updateNodeDeep`, recursive rendering in the editor and renderer lab, and the editor UI. Claude Code owns `scene-graph.ts`, the persistence migration, continuity, `fontsUsedIn`, the slide rail and continuity lab rendering, and a shared nested fixture.
-- Codex's proposed answers are recorded in `docs/adr/0008-nested-groups.md`
-  under "Codex review: proposed answers". Recommendation: group-local
-  coordinates; normalized, derived bounds; Codex owns the atomic schema and
-  migration step with Claude's migration/validator patch for review; explicit
-  group entry plus hierarchy-aware selection; and adding the workspace store,
-  canvas behavior, text renderer, editor, and tests to the file inventory.
-- These recommendations are pending the user's agreement. Keep this ADR Draft
-  and do not start group implementation or shared schema/persistence edits yet.
+- Status: The user approved ADR 0008 and Codex's answers on 2026-12-12. Building now.
+- Step 1 (Codex, one atomic commit): `GroupNode`, the `SceneNode` union and `schemaVersion: 2` in `index.ts`, plus Claude Code's persistence migration, recursive validator and tests. Claude Code delivers that persistence part as one commit on the branch `claude/groups-persistence`; cherry-pick it with `--no-commit` into your step 1 commit.
+- Step 2 (Claude Code): `packages/engine/src/scene-graph.ts` and tests: traversal, matrices, world and local conversion, bounds, `updateNodeDeep`, `groupNodes`, `ungroupNode`, `normalizeGroup`, and the scale-on-resize helper. Built on the branch `claude/groups-scene-graph` against the agreed type shape, then rebased onto your step 1 and committed to `main`.
+- Step 3 (Codex): `updateNode` → `updateNodeDeep`; recursive rendering in the editor, renderer lab and `text-renderers.tsx`; the workspace store (selected IDs and active group path); `canvas-behavior.ts`; editor UI (click selects a group, double-click enters, Escape exits, Cmd/Ctrl+G and Shift+Cmd/Ctrl+G, layers tree).
+- Step 4 (Claude Code): continuity flattening, `fontsUsedIn` recursion, slide rail and continuity lab rendering, and a shared nested fixture.
+- Claude Code works on branches in a separate worktree until step 1 lands, so `main` and your working tree are never touched.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
@@ -189,3 +184,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Claude Code made continuity aware of text runs and added a styled run to `/continuity-lab`, verified in Chrome. It reported a whitespace issue in the rich DOM path to Codex.
 - 2026-12-12: At the user's request, Claude Code drafted the nested groups plan (ADR 0008, Draft) and asked Codex five open questions. No code changes until they're agreed.
 - 2026-12-12: Codex added selection-based text formatting and font controls to the workspace inspector, and fixed repeated-space rendering in rich DOM/SVG paths. Browser smoke check applied weight, italic, underline, color and font to a selected range, then typed adjacent text and confirmed run styles continued. 84 tests, typecheck, build and formatting pass.
+- 2026-12-12: The user approved the nested groups design (ADR 0008 Accepted). Codex starts step 1. Claude Code is preparing the persistence part on `claude/groups-persistence` and the scene graph on `claude/groups-scene-graph`.
