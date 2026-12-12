@@ -400,3 +400,199 @@ test('walkNodes visits every node depth-first with its parents and path', () => 
     ],
   )
 })
+
+// ---------------------------------------------------------------------------
+// Structure editing and selection
+
+test('removeNodes dissolves groups left empty and refits the rest', async () => {
+  const { removeNodes } = await import('./scene-graph.ts')
+  const before = doc([
+    box('x'),
+    group('g', [box('a'), box('b', { x: 200, y: 100 })], { x: 50, y: 50 }),
+    group('solo', [box('c')], { y: 400 }),
+  ])
+  const after = removeNodes(before, ['b', 'c'])
+  const root = after.slides[0]!.root
+  assert.deepEqual(
+    root.map((node) => node.id),
+    ['x', 'g'],
+    "'solo' lost its only child and is gone",
+  )
+  const g = root[1] as GroupNode
+  assert.deepEqual(
+    [g.transform.width, g.transform.height],
+    [100, 50],
+    'g refitted to a',
+  )
+  assertSameOnScreen(before, after, ['a'])
+  assert.equal(
+    root[0],
+    before.slides[0]!.root[0],
+    'untouched nodes keep their identity',
+  )
+  const locked = doc([{ ...box('a'), locked: true }])
+  assert.equal(removeNodes(locked, ['a']), locked)
+})
+
+test('reorderNode moves a layer and renumbers stacking to match', async () => {
+  const { reorderNode, paintOrdered } = await import('./scene-graph.ts')
+  const before = doc([
+    box('a', { zIndex: 0 }),
+    box('b', { zIndex: 1 }),
+    box('c', { zIndex: 2 }),
+  ])
+  const after = reorderNode(before, 'a', 2)
+  assert.deepEqual(
+    paintOrdered(after.slides[0]!.root).map((node) => [node.id, node.transform.zIndex]),
+    [
+      ['b', 0],
+      ['c', 1],
+      ['a', 2],
+    ],
+  )
+  const nested = doc([
+    group('g', [box('p', { zIndex: 0 }), box('q', { x: 120, zIndex: 1 })]),
+  ])
+  const front = reorderNode(nested, 'q', 0)
+  assert.deepEqual(
+    paintOrdered((front.slides[0]!.root[0] as GroupNode).children).map(
+      (node) => node.id,
+    ),
+    ['q', 'p'],
+  )
+})
+
+test('reparentNode moves into and out of rotated, translucent groups without moving on screen', async () => {
+  const { reparentNode } = await import('./scene-graph.ts')
+  const before = doc([
+    box('loose', { x: 600, y: 300, rotation: 15, opacity: 0.6 }),
+    group(
+      'g',
+      [
+        box('a'),
+        group('inner', [box('b'), box('c', { x: 90, y: 90 })], {
+          x: 120,
+          y: 40,
+          rotation: -30,
+        }),
+      ],
+      {
+        x: 200,
+        y: 100,
+        rotation: 40,
+        opacity: 0.8,
+      },
+    ),
+  ])
+  const into = reparentNode(before, 'loose', 'inner')
+  assert.ok(
+    findNode(into.slides[0]!.root, 'loose')?.parents.some(
+      (parent) => parent.id === 'inner',
+    ),
+  )
+  assertSameOnScreen(before, into, ['loose', 'a', 'b', 'c'])
+  const moved = findNode(into.slides[0]!.root, 'loose')!.node
+  assert.ok(
+    (findNode(into.slides[0]!.root, 'inner')!.node as GroupNode).children.every(
+      (child) =>
+        child.id === 'loose' || child.transform.zIndex < moved.transform.zIndex,
+    ),
+    'lands on top of its new siblings',
+  )
+
+  const out = reparentNode(into, 'b', null)
+  assert.equal(findNode(out.slides[0]!.root, 'b')?.parents.length, 0)
+  assertSameOnScreen(before, out, ['loose', 'a', 'b', 'c'])
+})
+
+test('reparentNode refuses cycles, locks and missing targets', async () => {
+  const { reparentNode } = await import('./scene-graph.ts')
+  const before = doc([
+    group('g', [box('a'), group('inner', [box('b')], { x: 200 })]),
+    box('x', { y: 300 }),
+  ])
+  assert.equal(
+    reparentNode(before, 'g', 'inner'),
+    before,
+    'a group cannot move into its own descendant',
+  )
+  assert.equal(reparentNode(before, 'g', 'g'), before)
+  assert.equal(reparentNode(before, 'x', 'missing'), before)
+  assert.equal(reparentNode(before, 'x', 'b'), before, 'only groups can be parents')
+  const locked = doc([
+    { ...group('g', [box('a')]), locked: true },
+    box('x', { y: 300 }),
+  ])
+  assert.equal(reparentNode(locked, 'x', 'g'), locked)
+})
+
+test('hitTestNode selects the outermost group until it is entered, respecting rotation and stacking', async () => {
+  const { hitTestNode } = await import('./scene-graph.ts')
+  const root = doc([
+    box('back', { width: 960, height: 540, zIndex: 0 }),
+    group(
+      'g',
+      [
+        box('a', { width: 100, height: 100 }),
+        group('inner', [box('b', { width: 100, height: 100 })], { x: 150 }),
+      ],
+      {
+        x: 200,
+        y: 200,
+        zIndex: 1,
+      },
+    ),
+    { ...box('hidden', { x: 200, y: 200, zIndex: 9 }), visible: false },
+  ]).slides[0]!.root
+  assert.equal(
+    hitTestNode(root, { x: 250, y: 250 }),
+    'g',
+    'outside the group, its children select the group',
+  )
+  assert.equal(hitTestNode(root, { x: 10, y: 10 }), 'back')
+  assert.equal(
+    hitTestNode(root, { x: 320, y: 250 }),
+    'back',
+    'the gap between children belongs to what is behind',
+  )
+  assert.equal(
+    hitTestNode(root, { x: 250, y: 250 }, ['g']),
+    'a',
+    'entered: children are selectable',
+  )
+  assert.equal(hitTestNode(root, { x: 400, y: 250 }, ['g']), 'inner')
+  assert.equal(hitTestNode(root, { x: 400, y: 250 }, ['g', 'inner']), 'b')
+  assert.equal(
+    hitTestNode(root, { x: 10, y: 10 }, ['g']),
+    null,
+    'a miss inside an entered group lets the editor step out',
+  )
+
+  const rotated = doc([
+    box('r', { x: 100, y: 100, width: 200, height: 20, rotation: 90 }),
+  ]).slides[0]!.root
+  assert.equal(
+    hitTestNode(rotated, { x: 200, y: 30 }),
+    'r',
+    'the rotated box now stands upright',
+  )
+  assert.equal(hitTestNode(rotated, { x: 120, y: 110 }), null)
+  const locked = doc([{ ...box('l'), locked: true }]).slides[0]!.root
+  assert.equal(hitTestNode(locked, { x: 10, y: 10 }), null)
+  assert.equal(hitTestNode(locked, { x: 10, y: 10 }, [], { includeLocked: true }), 'l')
+})
+
+test('selectionBounds wraps several nodes in world space', async () => {
+  const { selectionBounds } = await import('./scene-graph.ts')
+  const root = doc([
+    box('a', { x: 10, y: 20 }),
+    group('g', [box('b')], { x: 300, y: 200 }),
+  ]).slides[0]!.root
+  assert.deepEqual(selectionBounds(root, ['a', 'b']), {
+    x: 10,
+    y: 20,
+    width: 390,
+    height: 230,
+  })
+  assert.equal(selectionBounds(root, ['missing']), null)
+})

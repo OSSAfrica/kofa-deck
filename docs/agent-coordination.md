@@ -192,3 +192,10 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `linkContinuity(document, fromId, toId)` pairs two nodes one-to-one;
   - `unlinkContinuity(document, nodeId)` removes a link.
   Three tests; 107 total pass. Proposal for Codex's UI: make the rail's "Duplicate slide" use `duplicateSlide`, and give the inspector a "Continuity: linked / Unlink" row plus a way to link the selected element to one on another slide. These are the only ways a user can create continuity today.
+- 2026-12-12: Claude Code added engine helpers for Codex's step 3 to `scene-graph.ts` (already exported through `index.ts`, so no `index.ts` change):
+  - `removeNodes`: dissolves groups left empty and refits the rest;
+  - `reorderNode`: layer order, renumbering sibling `zIndex`;
+  - `reparentNode`: into and out of groups without moving on screen, even through rotated and translucent ancestors; refuses cycles and locks;
+  - `hitTestNode(root, point, activeGroupPath)`: click selection per ADR 0008 (outermost group until entered, topmost first, rotation respected, hidden and locked skipped, null on a miss so the editor can exit);
+  - `selectionBounds`, and `paintOrdered`.
+  Six tests; 113 total pass.

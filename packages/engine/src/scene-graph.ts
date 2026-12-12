@@ -598,3 +598,220 @@ function flattenGroup(group: GroupNode): LeafNode[] {
     return isGroup(baked) ? flattenGroup(baked) : [baked as LeafNode]
   })
 }
+
+// ---------------------------------------------------------------------------
+// Structure editing (layers panel, delete, drag in and out of groups)
+
+/**
+ * Removes nodes anywhere in the tree. A group left empty is removed too
+ * (ADR 0008 allows no empty groups); other ancestors are refitted. Locked
+ * nodes, and nodes inside locked groups, are kept.
+ */
+export function removeNodes(
+  document: PresentationDocument,
+  ids: readonly string[],
+): PresentationDocument {
+  const doomed = new Set(ids)
+  const visit = (nodes: SceneNode[]): SceneNode[] => {
+    let changed = false
+    const next: SceneNode[] = []
+    for (const node of nodes) {
+      if (doomed.has(node.id) && !node.locked) {
+        changed = true
+        continue
+      }
+      if (isGroup(node) && !node.locked) {
+        const children = visit(node.children)
+        if (children !== node.children) {
+          changed = true
+          if (children.length > 0) next.push(normalizeGroup({ ...node, children }))
+          continue
+        }
+      }
+      next.push(node)
+    }
+    return changed ? next : nodes
+  }
+  return updateSlideRoots(document, (slide) => visit(slide.root))
+}
+
+/**
+ * Moves a node to `toIndex` among its siblings (0 = back) and renumbers the
+ * siblings' `zIndex` to match, since stacking follows `zIndex` first.
+ */
+export function reorderNode(
+  document: PresentationDocument,
+  id: string,
+  toIndex: number,
+): PresentationDocument {
+  const found = findNodeInDocument(document, id)
+  if (!found || isEffectivelyLocked(found)) return document
+  return updateChildren(
+    document,
+    found.slide.id,
+    found.parents.at(-1)?.id ?? null,
+    (siblings) => {
+      const ordered = paintOrdered(siblings)
+      const from = ordered.findIndex((node) => node.id === id)
+      const to = Math.max(0, Math.min(ordered.length - 1, Math.round(toIndex)))
+      if (
+        from === to &&
+        ordered.every((node, index) => node.transform.zIndex === index)
+      )
+        return siblings
+      const moved = [...ordered]
+      const [node] = moved.splice(from, 1)
+      moved.splice(to, 0, node!)
+      return moved.map((item, index) =>
+        item.transform.zIndex === index
+          ? item
+          : { ...item, transform: { ...item.transform, zIndex: index } },
+      )
+    },
+  )
+}
+
+/** Siblings back to front: by `zIndex`, then document order. */
+export function paintOrdered<T extends SceneNode>(nodes: readonly T[]): T[] {
+  return nodes
+    .map((node, index) => ({ node, index }))
+    .sort(
+      (a, b) => a.node.transform.zIndex - b.node.transform.zIndex || a.index - b.index,
+    )
+    .map(({ node }) => node)
+}
+
+/**
+ * Moves a node into another group (or to the slide root with `null`) on the
+ * same slide, without moving it on screen. Position and rotation are
+ * re-expressed in the new parent's space; opacity is divided by the new
+ * ancestors' opacity so the result looks the same (capped at 1). The node
+ * lands on top of its new siblings. Refuses locked nodes or targets, other
+ * slides, and moving a group into itself or its own descendant.
+ */
+export function reparentNode(
+  document: PresentationDocument,
+  id: string,
+  newParentId: string | null,
+): PresentationDocument {
+  const found = findNodeInDocument(document, id)
+  if (!found || isEffectivelyLocked(found)) return document
+  if ((found.parents.at(-1)?.id ?? null) === newParentId) return document
+  if (newParentId !== null) {
+    const target = findNode(found.slide.root, newParentId)
+    if (!target || !isGroup(target.node) || isEffectivelyLocked(target)) return document
+    if (newParentId === id || target.parents.some((parent) => parent.id === id))
+      return document
+  }
+
+  const world = worldMatrix(found)
+  const worldAlpha = worldOpacity(found)
+  const { width, height } = found.node.transform
+  const worldCentre = applyToPoint(world, { x: width / 2, y: height / 2 })
+  const worldRotation = (Math.atan2(world[1], world[0]) * 180) / Math.PI
+
+  const removed = removeNodes(document, [id])
+  const slide = removed.slides.find((item) => item.id === found.slide.id)!
+  const parentEntry = newParentId === null ? null : findNode(slide.root, newParentId)
+  if (newParentId !== null && !parentEntry) return document // the target dissolved when emptied
+  const toParent = parentEntry ? worldMatrix(parentEntry) : IDENTITY
+  const parentAlpha = parentEntry ? worldOpacity(parentEntry) : 1
+  const parentRotation = (Math.atan2(toParent[1], toParent[0]) * 180) / Math.PI
+  const centre = applyToPoint(invert(toParent), worldCentre)
+
+  return updateChildren(removed, slide.id, newParentId, (siblings) => [
+    ...siblings,
+    {
+      ...found.node,
+      transform: {
+        ...found.node.transform,
+        x: centre.x - width / 2,
+        y: centre.y - height / 2,
+        rotation: worldRotation - parentRotation,
+        opacity:
+          parentAlpha === 0
+            ? found.node.transform.opacity
+            : Math.min(1, worldAlpha / parentAlpha),
+        zIndex: Math.max(-1, ...siblings.map((node) => node.transform.zIndex)) + 1,
+      },
+    },
+  ])
+}
+
+// ---------------------------------------------------------------------------
+// Selection
+
+function containsPoint(entry: NodeEntry, point: Point): boolean {
+  const local = applyToPoint(invert(worldMatrix(entry)), point)
+  const { width, height } = entry.node.transform
+  return local.x >= 0 && local.y >= 0 && local.x <= width && local.y <= height
+}
+
+/** True if any visible leaf under (or at) `entry` contains the point; groups have no surface of their own. */
+function hitsVisibleLeaf(entry: NodeEntry, point: Point): boolean {
+  if (!entry.node.visible) return false
+  if (!isGroup(entry.node)) return containsPoint(entry, point)
+  const parents = [...entry.parents, entry.node]
+  return entry.node.children.some((child, index) =>
+    hitsVisibleLeaf({ node: child, parents, path: [...entry.path, index] }, point),
+  )
+}
+
+/**
+ * What a click at `point` (slide coordinates) selects, following ADR 0008:
+ * outside any group, a click on a grouped element selects the outermost
+ * group; after entering groups (`activeGroupPath`, outermost first), it
+ * selects among the innermost group's children. Rotation is respected, the
+ * topmost hit wins, hidden nodes are skipped, and locked nodes are skipped
+ * unless `includeLocked`. Returns null when nothing at that level was hit, so
+ * the editor can step out of the group.
+ */
+export function hitTestNode(
+  root: readonly SceneNode[],
+  point: Point,
+  activeGroupPath: readonly string[] = [],
+  options: { includeLocked?: boolean } = {},
+): string | null {
+  let level: readonly SceneNode[] = root
+  let parents: GroupNode[] = []
+  let path: number[] = []
+  for (const groupId of activeGroupPath) {
+    const index = level.findIndex((node) => node.id === groupId)
+    const group = level[index]
+    if (!group || !isGroup(group)) break
+    parents = [...parents, group]
+    path = [...path, index]
+    level = group.children
+  }
+  const candidates = paintOrdered(
+    level.map((node, index) => ({ ...node, __index: index })),
+  )
+  for (let i = candidates.length - 1; i >= 0; i -= 1) {
+    const { __index, ...node } = candidates[i] as SceneNode & { __index: number }
+    const entry: NodeEntry = {
+      node: node as SceneNode,
+      parents,
+      path: [...path, __index],
+    }
+    if (!options.includeLocked && isEffectivelyLocked(entry)) continue
+    if (hitsVisibleLeaf(entry, point)) return node.id
+  }
+  return null
+}
+
+/** The world-space box around several nodes, for a multi-selection outline. */
+export function selectionBounds(
+  root: readonly SceneNode[],
+  ids: readonly string[],
+): Rect | null {
+  const corners = ids.flatMap((id) => {
+    const entry = findNode(root, id)
+    if (!entry) return []
+    const b = worldBounds(entry)
+    return [
+      { x: b.x, y: b.y },
+      { x: b.x + b.width, y: b.y + b.height },
+    ]
+  })
+  return corners.length ? boundsOfPoints(corners) : null
+}
