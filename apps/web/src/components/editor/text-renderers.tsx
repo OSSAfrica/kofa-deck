@@ -1,7 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { layoutText, type TextNode } from '@kofa/engine'
+import {
+  cssFont,
+  layoutRichText,
+  type ResolvedTextStyle,
+  type TextNode,
+} from '@kofa/engine'
 
 export function useTextLayout(node: TextNode) {
   const [browserReady, setBrowserReady] = useState(false)
@@ -21,30 +26,37 @@ export function useTextLayout(node: TextNode) {
   }, [])
 
   return useMemo(() => {
-    const fallbackMeasure = (text: string) =>
-      Array.from(text).length * typography.fontSize * 0.56
-
     const context = browserReady
       ? document.createElement('canvas').getContext('2d')
       : null
-    let metrics = {
-      ascent: typography.fontSize * 0.8,
-      descent: typography.fontSize * 0.2,
-    }
-    if (context) {
-      context.font = `${typography.fontWeight} ${typography.fontSize}px ${typography.fontFamily}`
-      const fontMetrics = context.measureText('Hg')
-      metrics = {
-        ascent: fontMetrics.fontBoundingBoxAscent,
-        descent: fontMetrics.fontBoundingBoxDescent,
-      }
-    }
     const measure = context
-      ? (text: string) => context.measureText(text).width
-      : fallbackMeasure
+      ? (text: string, style: ResolvedTextStyle) => {
+          context.font = cssFont(style)
+          return context.measureText(text).width
+        }
+      : (text: string, style: ResolvedTextStyle) =>
+          Array.from(text).length * style.fontSize * 0.56
+    const metrics = context
+      ? (style: ResolvedTextStyle) => {
+          context.font = cssFont(style)
+          const measured = context.measureText('Hg')
+          return {
+            ascent: measured.fontBoundingBoxAscent,
+            descent: measured.fontBoundingBoxDescent,
+          }
+        }
+      : undefined
 
-    return layoutText(node.text, width, height, typography, measure, metrics)
-  }, [browserReady, height, node.text, typography, width])
+    return layoutRichText(
+      node.text,
+      node.runs ?? [],
+      { width, height },
+      typography,
+      node.fill,
+      measure,
+      metrics,
+    )
+  }, [browserReady, height, node.fill, node.runs, node.text, typography, width])
 }
 
 export function DomText({ node }: { node: TextNode }) {
@@ -58,13 +70,25 @@ export function DomText({ node }: { node: TextNode }) {
         fontSize: `${node.typography.fontSize}px`,
         fontWeight: node.typography.fontWeight,
         letterSpacing: `${node.typography.letterSpacing}px`,
-        lineHeight: `${layout.lineHeight}px`,
+        lineHeight: `${node.typography.fontSize * node.typography.lineHeight}px`,
         textAlign: node.typography.textAlign,
       }}
     >
       {layout.lines.map((line, index) => (
-        <div key={index} style={{ height: `${layout.lineHeight}px` }}>
-          {line || '\u00a0'}
+        <div
+          key={index}
+          style={{ height: `${line.lineHeight}px`, whiteSpace: 'nowrap' }}
+        >
+          {line.segments.length > 0
+            ? line.segments.map((segment, segmentIndex) => (
+                <span
+                  key={segmentIndex}
+                  style={domStyle(segment.style, line.lineHeight)}
+                >
+                  {segment.text}
+                </span>
+              ))
+            : '\u00a0'}
         </div>
       ))}
     </div>
@@ -73,38 +97,60 @@ export function DomText({ node }: { node: TextNode }) {
 
 export function SvgText({ node }: { node: TextNode }) {
   const layout = useTextLayout(node)
-  const anchors = {
-    left: 'start',
-    center: 'middle',
-    right: 'end',
-  } as const
-  const positions = {
-    left: node.transform.x,
-    center: node.transform.x + node.transform.width / 2,
-    right: node.transform.x + node.transform.width,
-  }
-  const anchor = anchors[node.typography.textAlign]
-  const x = positions[node.typography.textAlign]
 
   return (
-    <text
-      x={x}
-      y={node.transform.y + layout.baselineOffset}
-      fill={node.fill}
-      fontFamily={node.typography.fontFamily}
-      fontSize={node.typography.fontSize}
-      fontWeight={node.typography.fontWeight}
-      letterSpacing={`${node.typography.letterSpacing}px`}
-      dominantBaseline="alphabetic"
-      textAnchor={anchor}
-    >
+    <g>
       {layout.lines.map((line, index) => (
-        <tspan key={index} x={x} dy={index === 0 ? 0 : layout.lineHeight}>
-          {line || '\u00a0'}
-        </tspan>
+        <text
+          key={index}
+          y={node.transform.y + line.baseline}
+          dominantBaseline="alphabetic"
+        >
+          {line.segments.length > 0 ? (
+            line.segments.map((segment, segmentIndex) => (
+              <tspan
+                key={segmentIndex}
+                x={node.transform.x + segment.x}
+                fill={segment.style.fill}
+                fontFamily={segment.style.fontFamily}
+                fontSize={segment.style.fontSize}
+                fontWeight={segment.style.fontWeight}
+                fontStyle={segment.style.fontStyle}
+                letterSpacing={`${segment.style.letterSpacing}px`}
+                textDecoration={segment.style.underline ? 'underline' : 'none'}
+              >
+                {segment.text}
+              </tspan>
+            ))
+          ) : (
+            <tspan
+              x={node.transform.x + line.x}
+              fill={node.fill}
+              fontFamily={node.typography.fontFamily}
+              fontSize={node.typography.fontSize}
+              fontWeight={node.typography.fontWeight}
+              letterSpacing={`${node.typography.letterSpacing}px`}
+            >
+              {'\u00a0'}
+            </tspan>
+          )}
+        </text>
       ))}
-    </text>
+    </g>
   )
+}
+
+function domStyle(style: ResolvedTextStyle, lineHeight: number) {
+  return {
+    color: style.fill,
+    fontFamily: style.fontFamily,
+    fontSize: `${style.fontSize}px`,
+    fontWeight: style.fontWeight,
+    fontStyle: style.fontStyle,
+    letterSpacing: `${style.letterSpacing}px`,
+    lineHeight: `${lineHeight}px`,
+    textDecoration: style.underline ? 'underline' : 'none',
+  } as const
 }
 
 export function TextLayoutSummary({ node }: { node: TextNode }) {

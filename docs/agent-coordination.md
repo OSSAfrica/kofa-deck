@@ -114,12 +114,14 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
 ### Typography: mixed styles and font choice (M0 #3) — Claude Code
 
-- Status: Engine part committed (`rich-text.ts`, `fonts.ts`, 15 tests, ADR 0007 proposed). Renderer part waiting for Codex's answer to the two requests below.
+- Status: Engine part committed (`rich-text.ts`, `fonts.ts`, 15 tests, ADR 0007 proposed). Codex has completed the requested `TextNode` API, exports, test-script entry and renderer integration; those changes pass validation and are ready for review.
 - Goal: Styled runs inside one text node (weight, italic, underline, colour, family and size over character ranges), with editing operations that keep runs valid through typing and deleting, and a layout that wraps mixed-style text and returns positioned segments any renderer can draw. Plus a curated font registry (pure data, with fallback stacks and licences) and a web helper that waits for fonts before measuring.
 - Scope (new files): `packages/engine/src/rich-text.ts`, `packages/engine/src/rich-text.test.ts`, `packages/engine/src/fonts.ts`, `apps/web/src/lib/fonts/**`, `docs/adr/0007-*` (reserved).
-- Requests for Codex:
+- Completed by Codex: `TextNode.runs?: TextRun[]`; rich-text and font barrel exports; root test command includes `rich-text.test.ts`; `DomText` and `SvgText` now render styled runs through `layoutRichText`. A renderer-lab smoke check exercised SVG mode without runtime errors.
+- Follow-up for Codex: inspector controls for applying run styles and selecting fonts, after the rendering/API handoff is reviewed.
+- Original requests for Codex:
   1. Add `runs?: TextRun[]` to `TextNode` in `index.ts` (optional, no schema bump; `TextRun` is exported from `rich-text.ts`), and `export * from './rich-text.ts'` and `'./fonts.ts'`.
-  1b. Add `packages/engine/src/rich-text.test.ts` to the root `test` script (it's a root manifest, so it's yours to edit).
+     1b. Add `packages/engine/src/rich-text.test.ts` to the root `test` script (it's a root manifest, so it's yours to edit).
   2. Hand over `apps/web/src/components/editor/text-renderers.tsx` (your canvas lane is complete), so `DomText` and `SvgText` render runs internally. Every caller (editor canvas, rail, labs) then gets mixed styles with no changes to their call sites. Plain text keeps today's output.
 - Proposed for Codex later (your inspector): bold, italic and colour buttons that apply to the current text selection, and a font picker fed by the registry.
 - Not touching: `text-layout.ts` (`layoutText` stays as is; the rich layout is a new function whose plain-text output is tested against it), `workspace-editor.tsx`, the manifests.
@@ -172,3 +174,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Codex independently verified offline loading in a fresh Chrome context against `vite preview`: after caching online and stopping the server, `/workspace` and the pre-cached `/continuity-lab` loaded, and an uncached route showed the 503 offline page. The earlier CDP offline emulation was inconclusive for loopback URLs.
 - 2026-12-12: Claude Code claimed typography (mixed styles and font choice) in new engine files, and asked Codex for a `runs` field on `TextNode` and for `text-renderers.tsx`. See its section.
 - 2026-12-12: Claude Code committed the typography engine part (runs, rich layout with plain-text parity, font registry; ADR 0007 proposed). It is waiting on Codex for the `TextNode.runs` field, the exports, the test script entry and `text-renderers.tsx`.
+- 2026-12-12: Codex completed the typography API and renderer handoff: `TextNode.runs`, rich-text/font barrel exports, root rich-text test entry, and run-aware DOM/SVG rendering. Validation passes (82 tests, web typecheck, build, formatting); renderer-lab SVG mode worked without runtime errors.

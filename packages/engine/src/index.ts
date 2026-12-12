@@ -1,3 +1,5 @@
+import type { TextRun } from './rich-text.ts'
+
 export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
 export type Transform = Point &
@@ -24,6 +26,7 @@ export type TextNode = BaseSceneNode & {
   text: string
   fill: string
   typography: TextStyle
+  runs?: TextRun[]
 }
 export type ShapeNode = BaseSceneNode & {
   type: 'shape'
@@ -247,3 +250,5 @@ export {
 } from './history.ts'
 export type { History, HistoryCommitOptions } from './history.ts'
 export * from './continuity.ts'
+export * from './rich-text.ts'
+export * from './fonts.ts'
