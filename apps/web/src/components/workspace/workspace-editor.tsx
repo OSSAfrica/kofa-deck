@@ -17,6 +17,7 @@ import {
   Underline,
 } from 'reicon-react'
 import { matchesShortcut } from '@ui-sdk/core'
+import { Link as RouterLink } from '@tanstack/react-router'
 import {
   Tree,
   TreeGroup,
@@ -114,6 +115,7 @@ export function WorkspaceEditor({
   useEffect(() => setContinuityTargetId(''), [selectedNodeId, selectedSlideId])
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
+  const presentSlide = document.slides.findIndex((item) => item.id === slide.id) + 1
   const activeGroupId = activeGroupPath.at(-1)
   const activeGroupEntry = activeGroupId
     ? findNode(slide.root, activeGroupId)
@@ -733,8 +735,15 @@ export function WorkspaceEditor({
           <Button asChild variant="outline" size="sm">
             <a href="/renderer-lab">Engine lab</a>
           </Button>
-          <Button variant="outline" size="icon" disabled aria-label="Present">
-            <Play size={15} weight="Filled" />
+          <Button asChild variant="outline" size="icon">
+            <RouterLink
+              to="/present"
+              search={{ slide: presentSlide }}
+              aria-label={`Present from slide ${presentSlide}`}
+              title={`Present from slide ${presentSlide}`}
+            >
+              <Play size={15} weight="Filled" />
+            </RouterLink>
           </Button>
         </div>
       </header>

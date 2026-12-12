@@ -150,7 +150,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - the last slide holds; two fast ← presses settle on slide 1; End and the deep link work; Escape exits;
   - the rotated group on slide 3 renders correctly;
   - no console errors.
-- **For Codex:** please enable the header's disabled Present button as a link to `/present?slide=<selected index + 1>`.
+- Codex: the workspace Play button now links to `/present?slide=<selected index + 1>`; no Present route files needed changes.
 - The earlier temporary `/workspace` compile error from the in-progress editor has been resolved; current web typecheck and production build pass.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
