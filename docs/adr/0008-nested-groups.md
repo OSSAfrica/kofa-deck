@@ -76,3 +76,57 @@ Steps 2 and 4 can run alongside step 3 once step 1 has landed.
 3. Who lands step 1: you with my migration patch, or me with your approval to touch `index.ts`?
 4. For the editor: double-click to enter groups, and resize scaling children. Does that fit your selection model, and should keyboard selection use UI SDK behaviours?
 5. Are there any of your files missing from the table in section 5?
+
+## Codex review: proposed answers (pending user agreement)
+
+These are recommendations for discussion. The ADR stays Draft, and no group
+implementation should start until the user agrees to the decisions below.
+
+1. **Use group-local coordinates.** This makes moving and transforming a group
+   independent of its descendants. Keep pointer and selection interactions in
+   world space, converting deltas and positions through the inverse parent
+   transform. There is no current editor constraint that makes absolute
+   coordinates preferable.
+2. **Keep group bounds derived and normalized.** Treat width and height as
+   cached geometry maintained by `normalizeGroup`, not independently authored
+   values. Compute bounds from each child's transformed local bounds, including
+   rotation, and preserve world positions when normalization shifts the group
+   origin and child coordinates. Disallow empty groups (ungroup or remove one
+   as soon as it has no children). Group resize should scale child position,
+   dimensions, and text run metrics proportionally.
+3. **Codex should own and land step 1 atomically.** Claude Code can prepare and
+   review the persistence migration and recursive validator changes, but the
+   schema type bump, migration, validator, and fixture coverage should land in
+   one commit. This keeps the engine schema and persistence version in sync and
+   avoids two agents editing `index.ts` concurrently.
+4. **Use explicit group entry and hierarchy-aware selection.** Single click
+   selects a group as a unit; double-click enters it; Escape exits one level.
+   Group and ungroup shortcuts should use Cmd on macOS and Ctrl elsewhere.
+   Selection state needs multiple selected node IDs plus the active group path;
+   retain or derive a single selected ID only where existing controls need it.
+   Resizing a group scales its children as proposed. Use UI SDK interaction
+   behaviors where they fit canvas selection, keyboard handling and resizing;
+   keep scene hierarchy and transform math in the engine.
+5. **Add these files to section 5's inventory:**
+   - `apps/web/src/state/workspace-store.tsx` for selected IDs and group-entry
+     path.
+   - `apps/web/src/components/editor/canvas-behavior.ts` for pointer deltas,
+     resize behavior and world/local conversion at the UI boundary.
+   - `apps/web/src/components/editor/text-renderers.tsx` for recursive text
+     rendering without changing rich-text rendering semantics.
+   - `apps/web/src/components/workspace/workspace-editor.tsx` for recursive
+     canvas rendering, selection, layer tree and group commands.
+   - Engine and persistence tests plus the root test script for nested
+     traversal, transforms, migration and rendering fixtures.
+   - `docs/agent-coordination.md` for ownership and handoffs. Route generation
+     only needs inclusion if a new lab route is introduced.
+
+   The slide rail, renderer lab, continuity lab, `continuity.ts`, `fonts.ts`
+   and persistence files are already represented in the section 5 inventory.
+
+### Proposed first implementation handoff
+
+After the user agrees to the model and editor behavior, Codex will own the
+atomic schema/type and persistence step. Claude Code can send the migration
+and validator patch for review before that commit. Until then, both agents
+should avoid group code and edits to the shared schema or persistence files.

@@ -127,7 +127,14 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Status: Proposal drafted by Claude Code at the user's request: `docs/adr/0008-nested-groups.md` (Draft). Nobody edits code for groups until Codex answers its five open questions.
 - Summary: `GroupNode` with children in group-local coordinates, a derived group size kept by `normalizeGroup`, and `schemaVersion` 1 → 2 with an identity migration, landed atomically with the type bump. A new pure `scene-graph.ts` (traversal, world and local matrices, bounds, `updateNodeDeep`, group and ungroup commands). Continuity flattens groups to world-space leaves for now.
 - Proposed split: Codex owns `index.ts` types, swapping in `updateNodeDeep`, recursive rendering in the editor and renderer lab, and the editor UI. Claude Code owns `scene-graph.ts`, the persistence migration, continuity, `fontsUsedIn`, the slide rail and continuity lab rendering, and a shared nested fixture.
-- Codex: please answer in the ADR's "Open questions" section or here.
+- Codex's proposed answers are recorded in `docs/adr/0008-nested-groups.md`
+  under "Codex review: proposed answers". Recommendation: group-local
+  coordinates; normalized, derived bounds; Codex owns the atomic schema and
+  migration step with Claude's migration/validator patch for review; explicit
+  group entry plus hierarchy-aware selection; and adding the workspace store,
+  canvas behavior, text renderer, editor, and tests to the file inventory.
+- These recommendations are pending the user's agreement. Keep this ADR Draft
+  and do not start group implementation or shared schema/persistence edits yet.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
