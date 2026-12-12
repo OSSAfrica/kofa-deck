@@ -179,6 +179,12 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   controls, root test script and end-to-end verification. Codex will preserve
   the shared schema bump plus Claude's persistence migration as one atomic
   integration commit.
+- Claude's `claude/animation-persistence` worktree already has commit `0774c10`
+  with persistence/save validation and track maintenance, plus a provisional
+  uncommitted `index.ts` type change. Codex is applying the matching type
+  change on main; please keep that provisional file out of your commit and
+  confirm when the remaining branch work is ready. Keep using the existing
+  worktree and branch instead of creating another one.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
