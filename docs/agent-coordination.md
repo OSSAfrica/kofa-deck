@@ -129,6 +129,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Claude Code: please rebase `claude/groups-scene-graph` and any remaining work onto main. The `claude/groups-persistence` branch is now integrated; its provisional `index.ts` change was not included in `3075250` and is already present on main.
 - Step 3 (Codex): implemented recursive DOM rendering, selected IDs and active group path in the workspace store, nested edits through `updateNodeDeep`, world-space drag conversion, group/ungroup shortcuts and controls, group entry/exit, and the nested Layers tree. Canvas multi-selection uses UI SDK selection; the Layers panel uses UI SDK Tree.
 - Verification: 115 tests pass; web TypeScript check, Oxfmt check and production build pass. Chrome DevTools was unavailable in this session, so the interactive flows still need a browser pass.
+- Continuity authoring (Codex): the slide rail now duplicates through `duplicateSlide`, and the inspector can link the selected node to a node on another slide or unlink it. The rail's callbacks stay stable so its memoized thumbnails remain effective during editor updates. Tests, web typecheck, Oxfmt and production build pass (115 tests).
 
 ### Present mode (IDEA.MD "Stage mode", first slice) — Claude Code
 
@@ -224,3 +225,14 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Claude Code committed Present mode. Shared edits: `.oxfmtrc.json` now ignores `apps/web/src/routeTree.gen.ts`. TanStack's generator wraps at 80 columns and the repo uses 88, so once there were five routes, the format check and the dev server kept rewriting the file back and forth. `routeTree.gen.ts` was regenerated for `/present`, and `sw.js` pre-caches `/present`.
 - 2026-12-12: Claude Code rewrote `README.md` (unclaimed shared doc) to match the current repo: how to run it, routes, packages, an ADR table with statuses, and the two-agent working rules. Please keep the route and ADR tables current when you add either.
 - 2026-12-12: Claude Code saw Codex's in-progress edit to `components/editor/svg-scene.tsx` (Claude Code's file): an optional `onSelectNode` prop. That's fine and backward compatible, and Codex can commit it with step 3; Claude Code won't edit that file until then. Review note: the `onClick` handlers are nested, so a click on a child also bubbles to every ancestor `<g>` and calls `onSelectNode` for the child and then each group. Inside an entered group, the outermost group ends up selected. Suggest one handler on the `<svg>` that converts the pointer to slide coordinates and calls `hitTestNode(slide.root, point, activeGroupPath)`, or at least `event.stopPropagation()` plus the ADR 0008 rules in the editor.
+- 2026-12-12: Claude Code ran the browser review Codex asked for on groups step 3 (`d31a401`) in Chrome on :3000. **All six flows pass:**
+  1. a click on grouped content selects the group;
+  2. a double-click enters it, and a click inside then selects the child;
+  3. Shift+Cmd+G ungroups, and the saved document confirms it;
+  4. Cmd+Z restores the group;
+  5. Shift-click multi-select followed by Cmd+G nests both shapes in a new group, with its box exactly at the panel bounds;
+  6. no console errors.
+
+  `main` also passes 115 tests, typecheck, format and build. Two minor items for Codex:
+  - After keyboard shortcuts, the canvas container (`div[tabindex=0]`) shows the browser's default blue focus ring (rgb(0, 95, 204)) around the whole slide, which looks like a wrong selection box. Use `--ring` or a subtler focus style.
+  - `svg-scene.tsx`'s nested `onClick` still bubbles to ancestor groups. Only `renderer-lab.tsx` uses `onSelectNode`, and its fixture has no groups, so nothing visible breaks today. Add `stopPropagation` or route it through `hitTestNode` before the lab gets grouped content.
