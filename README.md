@@ -17,13 +17,13 @@ The offline service worker only registers in production builds, so try offline b
 
 ## What's here
 
-| Route | What it is |
-| --- | --- |
-| `/workspace` | The editor prototype: slide rail, canvas, inspector, rich text formatting, undo and redo, and autosave to this device with recovery and stale-tab conflict handling. |
-| `/present` | Full-screen presenting with continuity transitions between slides. `?slide=` deep links; arrows, Space or click to move, F for fullscreen, Esc to exit. |
-| `/continuity-lab` | Play, scrub and inspect one continuity transition. |
-| `/renderer-lab` | The same scene rendered through DOM and SVG, for comparison. |
-| `/` | Lab home. |
+| Route             | What it is                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/workspace`      | The editor prototype: slide rail, canvas, inspector, rich text formatting, undo and redo, and autosave to this device with recovery and stale-tab conflict handling. |
+| `/present`        | Full-screen presenting with continuity transitions between slides. `?slide=` deep links; arrows, Space or click to move, F for fullscreen, Esc to exit.              |
+| `/continuity-lab` | Play, scrub and inspect one continuity transition.                                                                                                                   |
+| `/renderer-lab`   | The same scene rendered through DOM and SVG, for comparison.                                                                                                         |
+| `/`               | Lab home.                                                                                                                                                            |
 
 Decks are saved in the browser (IndexedDB) and the app keeps working offline after one online visit.
 
@@ -44,16 +44,17 @@ Decks are saved in the browser (IndexedDB) and the app keeps working offline aft
 
 Architecture decisions are recorded in [`docs/adr`](docs/adr):
 
-| ADR | Topic | Status |
-| --- | --- | --- |
-| 0001 | Browser-first engine lab | Accepted |
+| ADR  | Topic                            | Status   |
+| ---- | -------------------------------- | -------- |
+| 0001 | Browser-first engine lab         | Accepted |
 | 0002 | Shared text layout for renderers | Accepted |
-| 0003 | Deterministic motion timeline | Accepted |
-| 0004 | Local persistence and recovery | Proposed |
-| 0005 | Cross-slide continuity | Proposed |
-| 0006 | Offline app loading | Proposed |
-| 0007 | Rich text runs and fonts | Proposed |
-| 0008 | Nested groups | Accepted |
+| 0003 | Deterministic motion timeline    | Accepted |
+| 0004 | Local persistence and recovery   | Proposed |
+| 0005 | Cross-slide continuity           | Proposed |
+| 0006 | Offline app loading              | Proposed |
+| 0007 | Rich text runs and fonts         | Proposed |
+| 0008 | Nested groups                    | Accepted |
+| 0009 | Slide animation authoring        | Draft    |
 
 ## Working on this repository
 

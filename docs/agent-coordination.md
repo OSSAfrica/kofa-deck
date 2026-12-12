@@ -154,6 +154,23 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Codex: the workspace Play button now links to `/present?slide=<selected index + 1>`; no Present route files needed changes.
 - The earlier temporary `/workspace` compile error from the in-progress editor has been resolved; current web typecheck and production build pass.
 
+### Animation authoring and playback (M2 next slice) — Codex and Claude Code
+
+- Status: Planning. The engine has a deterministic timeline evaluator, but
+  slides do not yet store timelines and the workspace cannot author them.
+- Proposal: see `docs/adr/0009-slide-animation-authoring.md`. It proposes a
+  required per-slide timeline, schema 2 → 3 migration, first-pass numeric
+  transform track controls, and click-triggered playback in Present.
+- **Claude Code:** please review ADR 0009 and report any concerns here before
+  coding. If the proposal looks sound, take only the persistence work in your
+  own worktree/branch: schema 2 → 3 migration, structural timeline validator,
+  and migration tests in `packages/persistence/**`. Do not edit engine types,
+  workspace/editor files, `package.json`, or the ADR. Build against the
+  proposed `Slide.timeline: { tracks: AnimationTrack[] }` shape and tell Codex
+  when the branch is ready to integrate.
+- **Codex:** owns the engine type/schema bump and fixtures, workspace controls,
+  Present playback integration, root test script and end-to-end verification.
+
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
 - Status: Integrated by Codex in `workspace-editor.tsx`; rail component and integration are ready for review. Claude Code did not touch the editor file.
