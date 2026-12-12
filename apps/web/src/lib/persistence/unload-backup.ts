@@ -69,3 +69,24 @@ export function takeUnloadBackup<TDocument extends VersionedDocument>(
     return undefined
   }
 }
+
+/**
+ * Like `takeUnloadBackup`, but leaves the backup in place, for read-only
+ * views such as Present: the editor still adopts and saves it next time.
+ */
+export function peekUnloadBackup<TDocument extends VersionedDocument>(
+  documentId: string,
+  storedRevision: number | undefined,
+  prepare: (value: VersionedDocument) => TDocument | undefined,
+): TDocument | undefined {
+  const raw = storage()?.getItem(keyFor(documentId))
+  if (!raw) return undefined
+  try {
+    const backup = JSON.parse(raw) as Backup<VersionedDocument>
+    if ((backup.baseRevision ?? 0) !== (storedRevision ?? 0)) return undefined
+    if (backup.document?.id !== documentId) return undefined
+    return prepare(backup.document)
+  } catch {
+    return undefined
+  }
+}

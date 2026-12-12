@@ -35,3 +35,21 @@ export async function requestPersistentStorage(): Promise<boolean | undefined> {
     return undefined
   }
 }
+
+const pendingSaves = new Set<Promise<unknown>>()
+
+/**
+ * Registers an in-flight save so other views in this tab can wait for it.
+ * Navigating from the editor to Present starts a final save while Present is
+ * already loading; without this, Present could read the previous revision.
+ */
+export function trackPendingSave<T>(save: Promise<T>): Promise<T> {
+  pendingSaves.add(save)
+  void save.finally(() => pendingSaves.delete(save)).catch(() => {})
+  return save
+}
+
+/** Resolves once every save started so far in this tab has finished (or failed). */
+export async function whenSavesSettle(): Promise<void> {
+  while (pendingSaves.size > 0) await Promise.allSettled([...pendingSaves])
+}

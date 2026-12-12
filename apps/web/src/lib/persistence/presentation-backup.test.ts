@@ -34,3 +34,37 @@ test('backups from a newer build, broken backups and stale backups are rejected'
   )
   assert.equal(memory.size, 0)
 })
+
+test('peekUnloadBackup reads a backup without consuming it', async () => {
+  const { peekUnloadBackup } = await import('./unload-backup.ts')
+  writeUnloadBackup({ ...rendererFixture, title: 'Peeked' }, 4)
+  assert.equal(peekUnloadBackup(rendererFixture.id, 4, prepareBackup)?.title, 'Peeked')
+  assert.equal(memory.size, 1, 'still there for the editor to adopt')
+  assert.equal(
+    peekUnloadBackup(rendererFixture.id, 5, prepareBackup),
+    undefined,
+    'stale',
+  )
+  assert.equal(takeUnloadBackup(rendererFixture.id, 4, prepareBackup)?.title, 'Peeked')
+  assert.equal(memory.size, 0)
+})
+
+test('whenSavesSettle waits for every tracked save, including ones that fail', async () => {
+  const { trackPendingSave, whenSavesSettle } =
+    await import('./presentation-storage.ts')
+  const order: string[] = []
+  let finish!: () => void
+  void trackPendingSave(
+    new Promise<void>((resolve) => (finish = resolve)).then(
+      () => void order.push('save'),
+    ),
+  )
+  void trackPendingSave(Promise.reject(new Error('quota'))).catch(() => {})
+  const waiting = whenSavesSettle().then(() => order.push('settled'))
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.deepEqual(order, [], 'still waiting on the slow save')
+  finish()
+  await waiting
+  assert.deepEqual(order, ['save', 'settled'])
+  await whenSavesSettle()
+})

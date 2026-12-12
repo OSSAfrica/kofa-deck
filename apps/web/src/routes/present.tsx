@@ -2,7 +2,12 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useState } from 'react'
 import { rendererFixture, type PresentationDocument } from '@kofa/engine'
 import { Presenter } from '@/components/present/presenter'
-import { getPresentationStore } from '@/lib/persistence/presentation-storage'
+import { prepareBackup } from '@/lib/persistence/presentation-backup'
+import {
+  getPresentationStore,
+  whenSavesSettle,
+} from '@/lib/persistence/presentation-storage'
+import { peekUnloadBackup } from '@/lib/persistence/unload-backup'
 
 type PresentSearch = { slide: number; deck?: string }
 
@@ -37,8 +42,15 @@ function PresentRoute() {
 
   useEffect(() => {
     let cancelled = false
-    getPresentationStore()
+    // Wait for the editor's final save (in-app navigation), then prefer a
+    // newer page-close backup (full page loads) over the stored revision.
+    whenSavesSettle()
+      .then(() => getPresentationStore())
       .then((store) => store.load(deckId))
+      .then((stored) => {
+        const backup = peekUnloadBackup(deckId, stored?.revision, prepareBackup)
+        return backup ? { ...stored, document: backup } : stored
+      })
       .then((result) => {
         if (cancelled) return
         setLoaded(

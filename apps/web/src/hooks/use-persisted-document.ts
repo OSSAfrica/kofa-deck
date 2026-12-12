@@ -14,6 +14,7 @@ import {
 import {
   getPresentationStore,
   requestPersistentStorage,
+  trackPendingSave,
 } from '@/lib/persistence/presentation-storage'
 import { prepareBackup } from '@/lib/persistence/presentation-backup'
 import {
@@ -148,7 +149,8 @@ export function usePersistedDocument(
 
     return () => {
       cancelled = true
-      void controllerRef.current?.flush()
+      const controller = controllerRef.current
+      if (controller) void trackPendingSave(controller.flush())
       controllerRef.current?.dispose()
       controllerRef.current = null
     }
@@ -168,7 +170,8 @@ export function usePersistedDocument(
     const onPageHide = () => {
       const unsaved = controllerRef.current?.unsaved()
       if (unsaved) writeUnloadBackup(unsaved.document, unsaved.baseRevision)
-      void controllerRef.current?.flush()
+      const controller = controllerRef.current
+      if (controller) void trackPendingSave(controller.flush())
     }
     window.addEventListener('pagehide', onPageHide)
     return () => window.removeEventListener('pagehide', onPageHide)
