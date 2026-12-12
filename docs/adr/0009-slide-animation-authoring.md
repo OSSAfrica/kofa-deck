@@ -1,6 +1,6 @@
 # ADR 0009: Persist and author slide animation timelines
 
-- Status: Draft
+- Status: Accepted
 - Date: 2026-12-12
 
 ## Context
@@ -12,7 +12,7 @@ directly from one slide to the next. The next motion slice should connect the
 existing evaluator to saved documents and playback without putting browser
 clocks or UI state in the engine.
 
-## Proposed decision
+## Decision
 
 - Each `Slide` owns a required `timeline: AnimationTimeline`. The first authoring
   slice supports `x`, `y`, `rotation` and `opacity`, using existing normalized
@@ -48,6 +48,11 @@ clocks or UI state in the engine.
   timeline clock starts at zero. Re-entering a slide restarts its timeline.
   Reduced-motion playback applies each triggered step immediately without
   interpolating frames. Backward, Home and End navigation remain direct.
+- Claude Code owns the playback integration in `apps/web/src/routes/present.tsx`
+  and `apps/web/src/components/present/presenter.tsx`; Codex owns the engine
+  document types and fixtures, workspace authoring controls, and integration
+  verification. This follows Claude Code's proposal and avoids overlapping
+  edits to the Present files.
 - The workspace inspector can add, update and remove a track for a selected
   node. Present is the first preview surface; a dedicated timeline scrubber and
   editor-canvas preview are follow-up work.
@@ -65,12 +70,12 @@ clocks or UI state in the engine.
 ## Ownership
 
 - **Codex:** this ADR and `IMPLEMENTATION_PLAN.md`; engine `Slide` type/schema
-  and fixtures; workspace authoring controls; root test script; verification.
-- **Claude Code:** in a separate worktree/branch, the schema 2 → 3 migration,
-  persistence validator and migration tests, validated save guard, pure
-  `poseSlide` helper, track cleanup/remapping in the engine, and Present
-  playback integration. Do not edit `packages/engine/src/index.ts`,
-  workspace/editor files, root `package.json` or this ADR.
+  and fixtures; workspace authoring controls; integration, formatting and
+  verification.
+- **Claude Code:** schema 2 → 3 migration, persistence validator and migration
+  tests, validated save guard, pure `poseSlide` helper, track cleanup/remapping
+  in the engine, and Present playback integration. Keep Present changes in its
+  existing worktree while the playback integration is in progress.
 
 ## Review points
 
