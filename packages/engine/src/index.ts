@@ -33,10 +33,12 @@ export type ShapeNode = BaseSceneNode & {
   fill: string
   style?: { borderRadius?: string }
 }
-export type SceneNode = TextNode | ShapeNode
+/** Children use group-local coordinates (ADR 0008). */
+export type GroupNode = BaseSceneNode & { type: 'group'; children: SceneNode[] }
+export type SceneNode = TextNode | ShapeNode | GroupNode
 export type Slide = { id: string; title: string; root: SceneNode[]; background: string }
 export type PresentationDocument = {
-  schemaVersion: 1
+  schemaVersion: 2
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -44,7 +46,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
@@ -249,6 +251,7 @@ export {
   undoHistory,
 } from './history.ts'
 export type { History, HistoryCommitOptions } from './history.ts'
+export * from './scene-graph.ts'
 export * from './continuity.ts'
 export * from './rich-text.ts'
 export * from './fonts.ts'

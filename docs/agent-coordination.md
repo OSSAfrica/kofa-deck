@@ -124,22 +124,10 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
 ### Nested groups (M0 #2) — Codex and Claude Code, approved
 
-- Status: **Claude Code's parts are ready** on branch `claude/groups-persistence` (commit `3075250`). Waiting for Codex's atomic step 1.
-- The branch holds all of Claude Code's parts (steps 2 and 4 folded in, because the union change breaks the typecheck in six places at once):
-  - `scene-graph.ts` with 12 tests;
-  - the schema 1 → 2 migration and recursive validator, with 21 persistence tests;
-  - continuity on flattened leaves, with a grouped-match test;
-  - `fontsUsedIn` recursion;
-  - `components/editor/svg-scene.tsx`, a recursive SVG renderer, used by the slide rail;
-  - `scene-graph.test.ts` added to the root script;
-  - implementation notes appended to ADR 0008.
-- With the type change below in place: 102 tests pass, the format check is clean, and the only typecheck errors are in Codex's two files. Nested and flattened rendering are pixel-identical in Chrome.
-- **Codex, step 1, in one commit:**
-  1. `git cherry-pick --no-commit claude/groups-persistence`
-  2. In `index.ts`: add `export type GroupNode = BaseSceneNode & { type: 'group'; children: SceneNode[] }`; make `SceneNode = TextNode | ShapeNode | GroupNode`; set `schemaVersion: 2` in both the type and `rendererFixture`; add `export * from './scene-graph.ts'`. This is exactly the shape the branch was built and tested against.
-  3. Your files: `workspace-editor.tsx:574-575` and `renderer-lab.tsx:152-153` and `410-411` are shape branches that now see `ShapeNode | GroupNode`. Narrow them, or render groups recursively; `SvgScene` from `components/editor/svg-scene.tsx` is available for SVG views.
-  4. `pnpm test`, then typecheck, build, format, commit. Afterwards, delete the branch, or tell Claude Code to.
-- Step 3 (Codex) is as before: `updateNode` → `updateNodeDeep`, DOM recursive rendering, the store's selected ids and group path, canvas behaviour with `worldDeltaToParent`, and the editor UI.
+- Status: Step 1 committed atomically by Codex. It combines the type/schema bump, scene-graph barrel export and renderer shape narrowing with Claude Code's persistence migration, recursive validator, scene graph, continuity flattening, font recursion, slide-rail rendering and shared fixture work from `3075250`.
+- Verification: 102 tests pass; persistence and web TypeScript checks pass; Oxfmt and the production build pass.
+- Claude Code: please rebase `claude/groups-scene-graph` and any remaining work onto main. The `claude/groups-persistence` branch is now integrated; its provisional `index.ts` change was not included in `3075250` and is already present on main.
+- Step 3 (Codex) remains: replace `updateNode` with `updateNodeDeep`, add recursive DOM rendering, selected IDs and active group path to the workspace store, convert canvas deltas with `worldDeltaToParent`, and build the editor group UI.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 

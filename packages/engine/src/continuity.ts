@@ -1,4 +1,5 @@
 import type { SceneNode, ShapeNode, Slide, TextNode, Transform } from './index.ts'
+import { flattenScene, type LeafNode } from './scene-graph.ts'
 import { evaluateAnimationTrack, type Easing } from './motion.ts'
 import { normalizeRuns, type TextRun } from './rich-text.ts'
 
@@ -25,8 +26,8 @@ export type ContinuityOptions = {
 
 export type MatchedPair = {
   continuityId: string
-  from: SceneNode
-  to: SceneNode
+  from: LeafNode
+  to: LeafNode
   /**
    * Properties that cannot be interpolated and differ, for example text
    * content or font family. When any are listed, the pair crossfades two
@@ -42,9 +43,9 @@ export type ContinuityPlan = {
   toBackground: string
   matched: MatchedPair[]
   /** Visible on the source slide only: fades out. */
-  exiting: SceneNode[]
+  exiting: LeafNode[]
   /** Visible on the destination slide only: fades in. */
-  entering: SceneNode[]
+  entering: LeafNode[]
   /** Ambiguities resolved deterministically, for authoring tools to surface. */
   warnings: string[]
 }
@@ -60,7 +61,7 @@ export type ContinuityLayer = {
   /** Stable across frames, for use as a render key. */
   key: string
   role: ContinuityLayerRole
-  node: SceneNode
+  node: LeafNode
 }
 
 export type ContinuityFrame = {
@@ -80,12 +81,12 @@ export function continuityIdOf(node: SceneNode): string | undefined {
 }
 
 function indexByContinuityId(
-  slide: Slide,
+  leaves: readonly LeafNode[],
   side: 'source' | 'destination',
   warnings: string[],
 ) {
-  const byId = new Map<string, SceneNode>()
-  for (const node of slide.root) {
+  const byId = new Map<string, LeafNode>()
+  for (const node of leaves) {
     if (!node.visible) continue
     const id = continuityIdOf(node)
     if (id === undefined) continue
@@ -107,11 +108,15 @@ export function planContinuity(
   options: ContinuityOptions = {},
 ): ContinuityPlan {
   const warnings: string[] = []
-  const sources = indexByContinuityId(from, 'source', warnings)
-  const destinations = indexByContinuityId(to, 'destination', warnings)
+  // Flatten once per slide: grouped leaves are new objects, and the
+  // matched/exiting split below relies on their identity.
+  const fromLeaves = flattenScene(from.root)
+  const toLeaves = flattenScene(to.root)
+  const sources = indexByContinuityId(fromLeaves, 'source', warnings)
+  const destinations = indexByContinuityId(toLeaves, 'destination', warnings)
   const matched: MatchedPair[] = []
-  const matchedSources = new Set<SceneNode>()
-  const matchedDestinations = new Set<SceneNode>()
+  const matchedSources = new Set<LeafNode>()
+  const matchedDestinations = new Set<LeafNode>()
 
   for (const [continuityId, source] of sources) {
     const destination = destinations.get(continuityId)
@@ -132,8 +137,8 @@ export function planContinuity(
     fromBackground: from.background,
     toBackground: to.background,
     matched,
-    exiting: from.root.filter((node) => node.visible && !matchedSources.has(node)),
-    entering: to.root.filter((node) => node.visible && !matchedDestinations.has(node)),
+    exiting: fromLeaves.filter((node) => !matchedSources.has(node)),
+    entering: toLeaves.filter((node) => !matchedDestinations.has(node)),
     warnings,
   }
 }
@@ -173,7 +178,7 @@ export function evaluateContinuityAt(
   const t = continuityProgress(plan, timeMs)
   const layers: (ContinuityLayer & { order: number })[] = []
   let sequence = 0
-  const push = (key: string, role: ContinuityLayerRole, node: SceneNode) =>
+  const push = (key: string, role: ContinuityLayerRole, node: LeafNode) =>
     layers.push({ key, role, node, order: sequence++ })
 
   for (const node of plan.exiting) {
@@ -263,7 +268,7 @@ function mixTransform(a: Transform, b: Transform, t: number): Transform {
   }
 }
 
-function withOpacity<T extends SceneNode>(node: T, opacity: number): T {
+function withOpacity<T extends LeafNode>(node: T, opacity: number): T {
   return { ...node, transform: { ...node.transform, opacity } }
 }
 
@@ -284,12 +289,12 @@ function window01(t: number, start: number, end: number) {
  * morph has moved from this node toward `other` (0 = exactly this node).
  */
 function crossfadeCopy(
-  node: SceneNode,
-  other: SceneNode,
+  node: LeafNode,
+  other: LeafNode,
   geometry: Transform,
   towardOther: number,
   opacity: number,
-): SceneNode {
+): LeafNode {
   const own = node.transform
   if (towardOther <= 0) return withOpacity(node, opacity)
   if (node.type !== 'text') {
@@ -357,11 +362,11 @@ function sameLines(a: string[], b: string[]) {
 }
 
 function mixNode(
-  from: SceneNode,
-  to: SceneNode,
+  from: LeafNode,
+  to: LeafNode,
   transform: Transform,
   t: number,
-): SceneNode {
+): LeafNode {
   const base = t < 0.5 ? from : to
   const fill = mixColor(from.fill, to.fill, t) ?? base.fill
   if (from.type === 'text' && to.type === 'text') {
@@ -400,8 +405,8 @@ function mixNode(
 
 /** Lists what differs and has no meaningful in-between. */
 function nonInterpolable(
-  from: SceneNode,
-  to: SceneNode,
+  from: LeafNode,
+  to: LeafNode,
   textLines?: (node: TextNode) => string[],
 ): string[] {
   if (from.type !== to.type) return ['type']

@@ -27,6 +27,7 @@ export {
   type SkippedSnapshot,
 } from './store.ts'
 export {
+  OLDEST_PRESENTATION_SCHEMA_VERSION,
   PRESENTATION_SCHEMA_VERSION,
   createPresentationStore,
   isPresentationDocument,

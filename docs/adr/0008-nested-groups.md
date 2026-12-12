@@ -130,3 +130,16 @@ After the user agrees to the model and editor behavior, Codex will own the
 atomic schema/type and persistence step. Claude Code can send the migration
 and validator patch for review before that commit. Until then, both agents
 should avoid group code and edits to the shared schema or persistence files.
+
+## Implementation notes: Claude Code's parts
+
+- `scene-graph.ts`:
+  - matrices use DOMMatrix order `[a, b, c, d, e, f]`, and `nodeMatrix` rotates about the box centre;
+  - `normalizeGroup` solves `(x′, y′) = (x, y) + (c − c′) + R(b + c′ − c)`, so refitting a rotated group never moves its children on screen;
+  - `updateNodeDeep` re-normalizes ancestors, shares untouched structure and respects inherited locks;
+  - `groupNodes` and `ungroupNode` round-trip world positions within 1e-9, through rotated and nested groups;
+  - `resizeGroup` scales text by the smaller axis factor;
+  - `flattenScene` bakes groups into world-space leaves, with fractional `zIndex` to keep painting order.
+- Rendering: `components/editor/svg-scene.tsx` draws groups as nested `<g translate rotate opacity>`. In Chrome, a nested rotated scene drawn this way and the `flattenScene` output are pixel-identical (largest channel difference 1/255 over 518,400 pixels), so continuity and rendering agree.
+- A known difference: SVG composites a translucent group as one layer, while flattening multiplies opacity per leaf. They differ only where children overlap inside a group with opacity below 1, and only during continuity transitions.
+- Persistence: migration 1 → 2 is the identity; the validator recurses (unique ids per slide, no empty groups, depth at most 64); `OLDEST_PRESENTATION_SCHEMA_VERSION = 1`.

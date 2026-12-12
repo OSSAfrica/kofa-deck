@@ -3,6 +3,8 @@ import test from 'node:test'
 import { rendererFixture, type PresentationDocument } from '@kofa/engine'
 import {
   FutureSchemaError,
+  PRESENTATION_SCHEMA_VERSION,
+  isPresentationDocument,
   RevisionConflictError,
   UnreadableDocumentError,
   createDocumentStore,
@@ -222,19 +224,19 @@ test('older snapshots are migrated step by step on load', async () => {
 
 test('a document from a newer app version is refused, not silently downgraded', async () => {
   const adapter = createMemoryAdapter()
-  await createDocumentStore({ adapter, migrate: createMigrator(1, []) }).save(
-    retitled('v1'),
-  )
+  const current = PRESENTATION_SCHEMA_VERSION as number
+  await createPresentationStore(adapter).save(retitled('current'))
+  // Simulate a later build that saved a newer schema over it.
   await createDocumentStore({
     adapter,
     migrate: createMigrator(
-      2,
-      [{ from: 1, migrate: (d) => ({ ...d, schemaVersion: 2 }) }],
-      1,
+      current + 1,
+      [{ from: current, migrate: (d) => ({ ...d, schemaVersion: current + 1 }) }],
+      current,
     ),
   }).save({
     ...rendererFixture,
-    schemaVersion: 2,
+    schemaVersion: current + 1,
   } as unknown as VersionedDocument)
   await assert.rejects(
     createPresentationStore(adapter).load(rendererFixture.id),
@@ -251,4 +253,157 @@ test('createMigrator rejects gaps and duplicates in the chain', () => {
     () => createMigrator(2, [migrations[0]!, migrations[0]!], 1),
     /Duplicate migration/,
   )
+})
+
+// ---------------------------------------------------------------------------
+// Schema 2: nested groups (ADR 0008)
+
+const v1Deck = { ...rendererFixture, schemaVersion: 1 } as unknown as VersionedDocument
+
+const nestedDeck = (): PresentationDocument => {
+  const [panel, orb, eyebrow, headline] = rendererFixture.slides[0]!.root
+  return {
+    ...rendererFixture,
+    slides: [
+      {
+        ...rendererFixture.slides[0]!,
+        root: [
+          panel!,
+          {
+            id: 'title-group',
+            type: 'group',
+            name: 'Title',
+            visible: true,
+            locked: false,
+            transform: {
+              x: 110,
+              y: 175,
+              width: 470,
+              height: 265,
+              rotation: 0,
+              opacity: 1,
+              zIndex: 3,
+            },
+            children: [
+              { ...eyebrow!, transform: { ...eyebrow!.transform, x: 0, y: 0 } },
+              {
+                id: 'inner-group',
+                type: 'group',
+                name: 'Inner',
+                visible: true,
+                locked: false,
+                transform: {
+                  x: 0,
+                  y: 35,
+                  width: 470,
+                  height: 230,
+                  rotation: 0,
+                  opacity: 1,
+                  zIndex: 1,
+                },
+                children: [
+                  { ...headline!, transform: { ...headline!.transform, x: 0, y: 0 } },
+                ],
+              },
+            ],
+          },
+          orb!,
+        ],
+      },
+    ],
+  }
+}
+
+test('a schema 1 deck saved by an older build opens as schema 2 with its content unchanged', async () => {
+  const adapter = createMemoryAdapter()
+  await createDocumentStore({ adapter, migrate: createMigrator(1, []) }).save(v1Deck)
+  const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
+  assert.equal(loaded?.migrated, true)
+  assert.equal(loaded?.document.schemaVersion, 2)
+  assert.deepEqual({ ...loaded!.document, schemaVersion: 1 }, v1Deck)
+})
+
+test('nested groups round-trip through storage', async () => {
+  const store = createPresentationStore(createMemoryAdapter())
+  await store.save(nestedDeck())
+  const loaded = await store.load(rendererFixture.id)
+  assert.deepEqual(loaded?.document, nestedDeck())
+  assert.equal(loaded?.recovered, false)
+})
+
+test('the validator recurses into groups and rejects broken structure', () => {
+  assert.equal(isPresentationDocument(nestedDeck()), true)
+
+  const withGroup = (mutate: (group: Record<string, unknown>) => void) => {
+    const deck = structuredClone(nestedDeck()) as unknown as {
+      slides: { root: Record<string, unknown>[] }[]
+    }
+    mutate(deck.slides[0]!.root[1]!)
+    return isPresentationDocument(deck as unknown as VersionedDocument)
+  }
+  assert.equal(
+    withGroup((group) => (group.children = [])),
+    false,
+    'empty groups are not allowed',
+  )
+  assert.equal(
+    withGroup((group) => delete group.children),
+    false,
+    'groups need children',
+  )
+  assert.equal(
+    withGroup(
+      (group) => ((group.children as Record<string, unknown>[])[0]!.id = 'panel'),
+    ),
+    false,
+    'duplicate ids within a slide',
+  )
+  assert.equal(
+    withGroup(
+      (group) =>
+        ((group.children as Record<string, unknown>[])[0]!.transform = { x: 0 }),
+    ),
+    false,
+    'a nested node with a broken transform',
+  )
+  assert.equal(
+    withGroup((group) => (group.type = 'frame')),
+    false,
+    'unknown node types',
+  )
+
+  let deep: Record<string, unknown> = {
+    ...nestedDeck().slides[0]!.root[0]!,
+    id: 'leaf',
+  }
+  for (let level = 0; level < 70; level += 1) {
+    deep = { ...nestedDeck().slides[0]!.root[1]!, id: `g${level}`, children: [deep] }
+  }
+  const tooDeep = {
+    ...nestedDeck(),
+    slides: [{ ...nestedDeck().slides[0]!, root: [deep] }],
+  }
+  assert.equal(
+    isPresentationDocument(tooDeep as unknown as VersionedDocument),
+    false,
+    'nesting depth is capped',
+  )
+})
+
+test('a deck whose newest save has an invalid group falls back to the previous save', async () => {
+  const adapter = createMemoryAdapter()
+  const store = createPresentationStore(adapter)
+  await store.save(nestedDeck())
+  const broken = structuredClone(nestedDeck()) as unknown as {
+    slides: { root: Record<string, unknown>[] }[]
+  }
+  broken.slides[0]!.root[1]!.children = []
+  await createDocumentStore({ adapter, migrate: createMigrator(2, [], 2) }).save(
+    broken as unknown as VersionedDocument,
+  )
+  const loaded = await store.load(rendererFixture.id)
+  assert.equal(loaded?.revision, 1)
+  assert.deepEqual(loaded?.skipped, [
+    { revision: 2, reason: 'document failed validation' },
+  ])
 })

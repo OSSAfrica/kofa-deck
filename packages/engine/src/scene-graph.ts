@@ -1,0 +1,600 @@
+import type {
+  GroupNode,
+  Point,
+  PresentationDocument,
+  SceneNode,
+  Size,
+  Slide,
+  TextNode,
+  Transform,
+} from './index.ts'
+
+/**
+ * Scene graph for nested groups (ADR 0008). Pure functions over the document:
+ * traversal, 2D affine matrices, world/local conversion, bounds, and the
+ * commands that create, dissolve and resize groups.
+ *
+ * Coordinates: a node's transform is in its parent's local space. A group's
+ * local origin is the top-left of its box; its children are positioned from
+ * there. Rotation is in degrees about the node's own centre. A group's size is
+ * derived from its children and kept current by `normalizeGroup`.
+ */
+
+// ---------------------------------------------------------------------------
+// Matrices
+
+/** 2D affine matrix [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f (same as DOMMatrix). */
+export type Matrix = readonly [number, number, number, number, number, number]
+export type Rect = { x: number; y: number; width: number; height: number }
+
+export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
+
+/** `multiply(m, n)` applies `n` first, then `m`. */
+export function multiply(m: Matrix, n: Matrix): Matrix {
+  return [
+    m[0] * n[0] + m[2] * n[1],
+    m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3],
+    m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4],
+    m[1] * n[4] + m[3] * n[5] + m[5],
+  ]
+}
+
+export function invert(m: Matrix): Matrix {
+  const det = m[0] * m[3] - m[1] * m[2]
+  if (det === 0 || !Number.isFinite(det)) throw new Error('Matrix is not invertible')
+  return [
+    m[3] / det,
+    -m[1] / det,
+    -m[2] / det,
+    m[0] / det,
+    (m[2] * m[5] - m[3] * m[4]) / det,
+    (m[1] * m[4] - m[0] * m[5]) / det,
+  ]
+}
+
+export function applyToPoint(m: Matrix, point: Point): Point {
+  return {
+    x: m[0] * point.x + m[2] * point.y + m[4],
+    y: m[1] * point.x + m[3] * point.y + m[5],
+  }
+}
+
+/** Applies only the linear part, for deltas such as a pointer drag. */
+export function applyToVector(m: Matrix, vector: Point): Point {
+  return { x: m[0] * vector.x + m[2] * vector.y, y: m[1] * vector.x + m[3] * vector.y }
+}
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180
+
+/** Maps a node's local space (0..width, 0..height) into its parent's space. */
+export function nodeMatrix(transform: Transform): Matrix {
+  const { x, y, width, height, rotation } = transform
+  if (!rotation) return [1, 0, 0, 1, x, y]
+  const cos = Math.cos(radians(rotation))
+  const sin = Math.sin(radians(rotation))
+  const cx = width / 2
+  const cy = height / 2
+  // translate(x + cx, y + cy) · rotate · translate(-cx, -cy)
+  return [
+    cos,
+    sin,
+    -sin,
+    cos,
+    x + cx - cos * cx + sin * cy,
+    y + cy - sin * cx - cos * cy,
+  ]
+}
+
+/** The four corners of a node's box, in its parent's space. */
+export function nodeCorners(transform: Transform): Point[] {
+  const m = nodeMatrix(transform)
+  const { width, height } = transform
+  return [
+    { x: 0, y: 0 },
+    { x: width, y: 0 },
+    { x: width, y: height },
+    { x: 0, y: height },
+  ].map((corner) => applyToPoint(m, corner))
+}
+
+export function boundsOfPoints(points: readonly Point[]): Rect {
+  const xs = points.map((point) => point.x)
+  const ys = points.map((point) => point.y)
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+}
+
+// ---------------------------------------------------------------------------
+// Traversal
+
+export type NodeEntry = {
+  node: SceneNode
+  /** Ancestor groups, outermost first. */
+  parents: GroupNode[]
+  /** Child indexes from the slide root down to this node. */
+  path: number[]
+}
+
+export const isGroup = (node: SceneNode): node is GroupNode => node.type === 'group'
+
+/** Any node that draws something itself: everything except groups. */
+export type LeafNode = Exclude<SceneNode, GroupNode>
+
+/** Depth-first, in document order: each group before its children. */
+export function* walkNodes(
+  root: readonly SceneNode[],
+  parents: GroupNode[] = [],
+  path: number[] = [],
+): Generator<NodeEntry> {
+  for (let index = 0; index < root.length; index += 1) {
+    const node = root[index]!
+    const entry = { node, parents, path: [...path, index] }
+    yield entry
+    if (isGroup(node)) yield* walkNodes(node.children, [...parents, node], entry.path)
+  }
+}
+
+export function findNode(
+  root: readonly SceneNode[],
+  id: string,
+): NodeEntry | undefined {
+  for (const entry of walkNodes(root)) if (entry.node.id === id) return entry
+  return undefined
+}
+
+/** Finds a node on any slide. */
+export function findNodeInDocument(
+  document: Pick<PresentationDocument, 'slides'>,
+  id: string,
+): (NodeEntry & { slide: Slide }) | undefined {
+  for (const slide of document.slides) {
+    const entry = findNode(slide.root, id)
+    if (entry) return { ...entry, slide }
+  }
+  return undefined
+}
+
+/** Every leaf (non-group) node, depth-first. */
+export function leafNodes(root: readonly SceneNode[]): SceneNode[] {
+  return [...walkNodes(root)]
+    .map((entry) => entry.node)
+    .filter((node) => !isGroup(node))
+}
+
+// ---------------------------------------------------------------------------
+// World and local space
+
+/** Maps the parent space of the node at `entry` into world (slide) space. */
+export function parentMatrix(entry: Pick<NodeEntry, 'parents'>): Matrix {
+  return entry.parents.reduce<Matrix>(
+    (matrix, group) => multiply(matrix, nodeMatrix(group.transform)),
+    IDENTITY,
+  )
+}
+
+/** Maps a node's own local space into world space. */
+export function worldMatrix(entry: NodeEntry): Matrix {
+  return multiply(parentMatrix(entry), nodeMatrix(entry.node.transform))
+}
+
+/** Converts a world point (for example a pointer) into the node's parent space, where its x/y live. */
+export function worldToParent(entry: Pick<NodeEntry, 'parents'>, point: Point): Point {
+  return applyToPoint(invert(parentMatrix(entry)), point)
+}
+
+/** Converts a world delta (for example a drag) into the node's parent space. */
+export function worldDeltaToParent(
+  entry: Pick<NodeEntry, 'parents'>,
+  delta: Point,
+): Point {
+  return applyToVector(invert(parentMatrix(entry)), delta)
+}
+
+/** Axis-aligned world-space box of the node, for selection outlines, snapping and hit-testing. */
+export function worldBounds(entry: NodeEntry): Rect {
+  const m = worldMatrix(entry)
+  const { width, height } = entry.node.transform
+  return boundsOfPoints(
+    [
+      { x: 0, y: 0 },
+      { x: width, y: 0 },
+      { x: width, y: height },
+      { x: 0, y: height },
+    ].map((corner) => applyToPoint(m, corner)),
+  )
+}
+
+/** Opacity after multiplying down the tree. */
+export function worldOpacity(entry: NodeEntry): number {
+  return entry.parents.reduce(
+    (opacity, group) => opacity * group.transform.opacity,
+    entry.node.transform.opacity,
+  )
+}
+
+/** Hidden if the node or any ancestor is hidden. */
+export function isEffectivelyVisible(entry: NodeEntry): boolean {
+  return entry.node.visible && entry.parents.every((group) => group.visible)
+}
+
+/** Locked if the node or any ancestor is locked. */
+export function isEffectivelyLocked(entry: NodeEntry): boolean {
+  return entry.node.locked || entry.parents.some((group) => group.locked)
+}
+
+// ---------------------------------------------------------------------------
+// Group geometry
+
+/** Bounds of the children's (possibly rotated) boxes in the group's local space. */
+export function childBounds(children: readonly SceneNode[]): Rect {
+  return boundsOfPoints(children.flatMap((child) => nodeCorners(child.transform)))
+}
+
+/**
+ * Makes a group's box fit its children exactly, with children's bounds
+ * starting at (0, 0), without moving anything in world space. Works for
+ * rotated groups: the rotation pivot (the box centre) moves with the box, so
+ * the group's origin is corrected for that.
+ */
+export function normalizeGroup(group: GroupNode): GroupNode {
+  if (group.children.length === 0) return group
+  const bounds = childBounds(group.children)
+  const { x, y, width, height, rotation } = group.transform
+  if (
+    bounds.x === 0 &&
+    bounds.y === 0 &&
+    bounds.width === width &&
+    bounds.height === height
+  )
+    return group
+
+  // Solve M'(p - b) = M(p) for the new origin: (x', y') = (x, y) + (c - c') + R(b + c' - c).
+  const c = { x: width / 2, y: height / 2 }
+  const next = { x: bounds.width / 2, y: bounds.height / 2 }
+  const offset = { x: bounds.x + next.x - c.x, y: bounds.y + next.y - c.y }
+  const cos = Math.cos(radians(rotation))
+  const sin = Math.sin(radians(rotation))
+  return {
+    ...group,
+    transform: {
+      ...group.transform,
+      x: x + c.x - next.x + (cos * offset.x - sin * offset.y),
+      y: y + c.y - next.y + (sin * offset.x + cos * offset.y),
+      width: bounds.width,
+      height: bounds.height,
+    },
+    children: group.children.map((child) =>
+      bounds.x === 0 && bounds.y === 0
+        ? child
+        : {
+            ...child,
+            transform: {
+              ...child.transform,
+              x: child.transform.x - bounds.x,
+              y: child.transform.y - bounds.y,
+            },
+          },
+    ),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Structure-sharing updates
+
+type RootUpdate = (root: SceneNode[]) => SceneNode[]
+
+function updateSlideRoots(
+  document: PresentationDocument,
+  update: (slide: Slide) => SceneNode[],
+): PresentationDocument {
+  let changed = false
+  const slides = document.slides.map((slide) => {
+    const root = update(slide)
+    if (root === slide.root) return slide
+    changed = true
+    return { ...slide, root }
+  })
+  return changed ? { ...document, slides } : document
+}
+
+/**
+ * Replaces the node `id` wherever it is in the tree, re-normalizing every
+ * ancestor group so their boxes stay fitted. Unchanged slides, siblings and
+ * subtrees keep their identity, so history and memoized views can skip them.
+ * Locked nodes, including descendants of locked groups, are left alone.
+ */
+export function updateNodeDeep(
+  document: PresentationDocument,
+  id: string,
+  update: (node: SceneNode) => SceneNode,
+): PresentationDocument {
+  const visit = (nodes: SceneNode[]): SceneNode[] => {
+    let changed = false
+    const next = nodes.map((node) => {
+      if (node.id === id) {
+        if (node.locked) return node
+        const updated = update(node)
+        if (updated !== node) changed = true
+        return updated
+      }
+      if (!isGroup(node) || node.locked) return node
+      const children = visit(node.children)
+      if (children === node.children) return node
+      changed = true
+      return children.length === 0 ? null : normalizeGroup({ ...node, children })
+    })
+    if (!changed) return nodes
+    return next.filter((node): node is SceneNode => node !== null)
+  }
+  return updateSlideRoots(document, (slide) => visit(slide.root))
+}
+
+/** Runs `update` on the children array of `parentId`, or the slide root when `parentId` is null. */
+function updateChildren(
+  document: PresentationDocument,
+  slideId: string,
+  parentId: string | null,
+  update: RootUpdate,
+): PresentationDocument {
+  return updateSlideRoots(document, (slide) => {
+    if (slide.id !== slideId) return slide.root
+    if (parentId === null) return update(slide.root)
+    const visit = (nodes: SceneNode[]): SceneNode[] => {
+      let changed = false
+      const next = nodes.map((node) => {
+        if (!isGroup(node)) return node
+        if (node.id === parentId) {
+          changed = true
+          const children = update(node.children)
+          return children.length === 0 ? null : normalizeGroup({ ...node, children })
+        }
+        const children = visit(node.children)
+        if (children === node.children) return node
+        changed = true
+        return children.length === 0 ? null : normalizeGroup({ ...node, children })
+      })
+      return changed ? next.filter((node): node is SceneNode => node !== null) : nodes
+    }
+    return visit(slide.root)
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Commands
+
+export type GroupProps = { id: string; name?: string }
+
+/**
+ * Wraps sibling nodes in a new group without moving anything on screen. The
+ * group takes the place of the first selected node, keeps the children in
+ * their existing order, and takes the highest `zIndex` among them. Returns the
+ * document unchanged if the ids are missing, not siblings, locked, or the
+ * group id is already taken.
+ */
+export function groupNodes(
+  document: PresentationDocument,
+  slideId: string,
+  nodeIds: readonly string[],
+  props: GroupProps,
+): PresentationDocument {
+  const slide = document.slides.find((item) => item.id === slideId)
+  if (!slide || nodeIds.length === 0 || findNode(slide.root, props.id)) return document
+  const entries = nodeIds.map((id) => findNode(slide.root, id))
+  if (entries.some((entry) => !entry || isEffectivelyLocked(entry))) return document
+  const parentKey = (entry: NodeEntry) => entry.parents.at(-1)?.id ?? null
+  const parentId = parentKey(entries[0]!)
+  if (entries.some((entry) => parentKey(entry!) !== parentId)) return document
+
+  const selected = new Set(nodeIds)
+  return updateChildren(document, slideId, parentId, (siblings) => {
+    const members = siblings.filter((node) => selected.has(node.id))
+    const bounds = childBounds(members)
+    const group: GroupNode = {
+      id: props.id,
+      type: 'group',
+      name: props.name ?? 'Group',
+      visible: true,
+      locked: false,
+      transform: {
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+        rotation: 0,
+        opacity: 1,
+        zIndex: Math.max(...members.map((node) => node.transform.zIndex)),
+      },
+      children: members.map((node) => ({
+        ...node,
+        transform: {
+          ...node.transform,
+          x: node.transform.x - bounds.x,
+          y: node.transform.y - bounds.y,
+        },
+      })),
+    }
+    const firstIndex = siblings.findIndex((node) => selected.has(node.id))
+    const rest = siblings.filter((node) => !selected.has(node.id))
+    const insertAt = siblings
+      .slice(0, firstIndex)
+      .filter((node) => !selected.has(node.id)).length
+    return [...rest.slice(0, insertAt), group, ...rest.slice(insertAt)]
+  })
+}
+
+/**
+ * Returns a child of a group as it would sit in the group's parent space:
+ * position and rotation composed with the group's, opacity multiplied,
+ * visibility and locking inherited. Children have no scale, so size is kept.
+ */
+export function bakeIntoParent(group: GroupNode, child: SceneNode): SceneNode {
+  const m = nodeMatrix(group.transform)
+  const { width, height } = child.transform
+  const centre = applyToPoint(multiply(m, nodeMatrix(child.transform)), {
+    x: width / 2,
+    y: height / 2,
+  })
+  return {
+    ...child,
+    visible: child.visible && group.visible,
+    locked: child.locked || group.locked,
+    transform: {
+      ...child.transform,
+      x: centre.x - width / 2,
+      y: centre.y - height / 2,
+      rotation: group.transform.rotation + child.transform.rotation,
+      opacity: group.transform.opacity * child.transform.opacity,
+      zIndex: group.transform.zIndex,
+    },
+  }
+}
+
+/** Dissolves a group, placing its children in its parent without moving anything on screen. */
+export function ungroupNode(
+  document: PresentationDocument,
+  groupId: string,
+): PresentationDocument {
+  const found = findNodeInDocument(document, groupId)
+  if (!found || !isGroup(found.node) || found.parents.some((parent) => parent.locked))
+    return document
+  const group = found.node
+  if (group.locked) return document
+  return updateChildren(
+    document,
+    found.slide.id,
+    found.parents.at(-1)?.id ?? null,
+    (siblings) =>
+      siblings.flatMap((node) =>
+        node.id === groupId
+          ? group.children.map((child) => bakeIntoParent(group, child))
+          : [node],
+      ),
+  )
+}
+
+/**
+ * Scales a node's contents to a new box size. For groups, every descendant's
+ * position and size scale with the group, and text scales its font size, letter
+ * spacing and run metrics by the smaller of the two factors so it still fits.
+ * Exact for unrotated children and uniform scaling; a rotated child under
+ * non-uniform scaling keeps its rotation and scales its own box (no shear).
+ */
+export function scaleNode<T extends SceneNode>(node: T, size: Size): T {
+  const sx = node.transform.width === 0 ? 1 : size.width / node.transform.width
+  const sy = node.transform.height === 0 ? 1 : size.height / node.transform.height
+  return scaleBy(node, sx, sy, false)
+}
+
+function scaleBy<T extends SceneNode>(
+  node: T,
+  sx: number,
+  sy: number,
+  scalePosition: boolean,
+): T {
+  const t = node.transform
+  const transform: Transform = {
+    ...t,
+    x: scalePosition ? t.x * sx : t.x,
+    y: scalePosition ? t.y * sy : t.y,
+    width: t.width * sx,
+    height: t.height * sy,
+  }
+  if (node.type === 'group') {
+    return {
+      ...node,
+      transform,
+      children: node.children.map((child) => scaleBy(child, sx, sy, true)),
+    }
+  }
+  if (node.type === 'text') {
+    return { ...scaleText(node, Math.min(sx, sy)), transform } as T
+  }
+  return { ...node, transform }
+}
+
+function scaleText(node: TextNode, factor: number): TextNode {
+  if (factor === 1) return node
+  return {
+    ...node,
+    typography: {
+      ...node.typography,
+      fontSize: node.typography.fontSize * factor,
+      letterSpacing: node.typography.letterSpacing * factor,
+    },
+    ...(node.runs
+      ? {
+          runs: node.runs.map((run) => ({
+            ...run,
+            style: {
+              ...run.style,
+              ...(run.style.fontSize === undefined
+                ? {}
+                : { fontSize: run.style.fontSize * factor }),
+              ...(run.style.letterSpacing === undefined
+                ? {}
+                : { letterSpacing: run.style.letterSpacing * factor }),
+            },
+          })),
+        }
+      : {}),
+  }
+}
+
+/** Resizes a group (or any node) to `size`, scaling a group's contents; see `scaleNode`. */
+export function resizeGroup(
+  document: PresentationDocument,
+  id: string,
+  size: Size,
+): PresentationDocument {
+  return updateNodeDeep(document, id, (node) => scaleNode(node, size))
+}
+
+// ---------------------------------------------------------------------------
+// Flattening (continuity, export)
+
+/**
+ * Every visible leaf in world space, groups baked away: position and rotation
+ * composed, opacity multiplied, hidden subtrees dropped. Top-level leaves come
+ * back unchanged (same objects). Leaves inside a group take the group's
+ * stacking slot with a fractional `zIndex`, so painting order is preserved
+ * when sorted by `zIndex`.
+ */
+export function flattenScene(root: readonly SceneNode[]): LeafNode[] {
+  const leaves: LeafNode[] = []
+  for (const node of root) {
+    if (!node.visible) continue
+    if (!isGroup(node)) {
+      leaves.push(node)
+      continue
+    }
+    const inner = flattenGroup(node)
+    inner.forEach((leaf, index) => {
+      leaves.push({
+        ...leaf,
+        transform: {
+          ...leaf.transform,
+          zIndex: node.transform.zIndex + (index + 1) / (inner.length + 1),
+        },
+      })
+    })
+  }
+  return leaves
+}
+
+/** Leaves of a group in the group's parent space, in painting order. */
+function flattenGroup(group: GroupNode): LeafNode[] {
+  const ordered = group.children
+    .map((child, index) => ({ child, index }))
+    .filter(({ child }) => child.visible)
+    .sort(
+      (a, b) =>
+        a.child.transform.zIndex - b.child.transform.zIndex || a.index - b.index,
+    )
+  return ordered.flatMap(({ child }) => {
+    const baked = bakeIntoParent(group, child)
+    return isGroup(baked) ? flattenGroup(baked) : [baked as LeafNode]
+  })
+}

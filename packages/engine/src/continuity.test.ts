@@ -425,3 +425,48 @@ test('crossfade copies scale their run sizes with the copy', () => {
   assert.equal(out.runs?.[0]?.style.fontSize, 75)
   assert.equal(out.runs?.[0]?.style.letterSpacing, 3)
 })
+
+test('groups are transparent: leaves match across different nesting, in world space', async () => {
+  const { groupNodes, flattenScene } = await import('./scene-graph.ts')
+  const a = slide('a', [tag(headline, 'title'), tag(circle, 'dot'), panel])
+  const b = slide('b', [tag(headline, 'title'), tag(circle, 'dot'), panel])
+  const grouped = groupNodes(
+    { ...rendererFixture, slides: [b] },
+    'b',
+    ['headline', 'orb'],
+    { id: 'cluster' },
+  )
+  const rotated = {
+    ...grouped.slides[0]!,
+    root: grouped.slides[0]!.root.map((node) =>
+      node.id === 'cluster'
+        ? { ...node, transform: { ...node.transform, rotation: 90 } }
+        : node,
+    ),
+  }
+  const plan = planContinuity(a, rotated, { durationMs: 1000, easing: 'linear' })
+  assert.deepEqual(plan.matched.map((pair) => pair.continuityId).sort(), [
+    'dot',
+    'title',
+  ])
+  assert.deepEqual(
+    plan.exiting.map((node) => node.id),
+    [panel.id],
+    'grouped matches are not also fading out',
+  )
+  assert.deepEqual(
+    plan.entering.map((node) => node.id),
+    [panel.id],
+  )
+  assert.equal(
+    plan.matched.find((pair) => pair.continuityId === 'title')!.to.transform.rotation,
+    90,
+  )
+  const end = evaluateContinuityAt(plan, 1000)
+  const world = flattenScene(rotated.root).find((node) => node.id === 'headline')!
+  assert.deepEqual(
+    layer(end, 'match:title')!.node.transform,
+    world.transform,
+    'the last frame lands on the world-space leaf',
+  )
+})

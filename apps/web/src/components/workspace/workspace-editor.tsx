@@ -567,7 +567,7 @@ export function WorkspaceEditor({
                           >
                             {node.type === 'text' ? (
                               <DomText node={node} />
-                            ) : (
+                            ) : node.type === 'shape' ? (
                               <div
                                 className="h-full w-full"
                                 style={{
@@ -575,7 +575,7 @@ export function WorkspaceEditor({
                                   borderRadius: node.style?.borderRadius ?? 0,
                                 }}
                               />
-                            )}
+                            ) : null}
                           </div>
                           {selectedNodeId === node.id && (
                             <CanvasHandle

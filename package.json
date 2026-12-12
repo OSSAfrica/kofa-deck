@@ -6,7 +6,7 @@
     "build": "pnpm --filter @kofa/web build",
     "format": "oxfmt apps packages package.json pnpm-workspace.yaml",
     "format:check": "oxfmt --check apps packages package.json pnpm-workspace.yaml",
-    "test": "node --experimental-strip-types --test packages/engine/src/index.test.ts packages/engine/src/history.test.ts packages/engine/src/continuity.test.ts packages/engine/src/rich-text.test.ts packages/persistence/src/index.test.ts packages/persistence/src/indexeddb-adapter.test.ts apps/web/src/lib/persistence/autosave.test.ts apps/web/src/components/editor/canvas-behavior.test.ts"
+    "test": "node --experimental-strip-types --test packages/engine/src/index.test.ts packages/engine/src/history.test.ts packages/engine/src/continuity.test.ts packages/engine/src/scene-graph.test.ts packages/engine/src/rich-text.test.ts packages/persistence/src/index.test.ts packages/persistence/src/indexeddb-adapter.test.ts apps/web/src/lib/persistence/autosave.test.ts apps/web/src/components/editor/canvas-behavior.test.ts"
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",

@@ -1,4 +1,5 @@
 import type { PresentationDocument, SceneNode, TextNode } from './index.ts'
+import { walkNodes } from './scene-graph.ts'
 import {
   cssFont,
   normalizeRuns,
@@ -184,8 +185,11 @@ function runsOf(node: TextNode): readonly TextRun[] {
   return (node as TextNode & { runs?: readonly TextRun[] }).runs ?? []
 }
 
+/** Text nodes at any depth, including inside groups. */
 function textNodes(nodes: readonly SceneNode[]): TextNode[] {
-  return nodes.filter((node): node is TextNode => node.type === 'text')
+  return [...walkNodes(nodes)]
+    .map((entry) => entry.node)
+    .filter((node): node is TextNode => node.type === 'text')
 }
 
 /**

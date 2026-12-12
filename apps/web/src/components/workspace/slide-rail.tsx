@@ -1,7 +1,7 @@
 import { memo, useCallback, useLayoutEffect, useRef } from 'react'
 import { Plus } from 'reicon-react'
 import type { PresentationDocument } from '@kofa/engine'
-import { SvgText } from '@/components/editor/text-renderers'
+import { SvgScene } from '@/components/editor/svg-scene'
 import { Button } from '@/components/ui/button'
 
 type Slide = PresentationDocument['slides'][number]
@@ -85,7 +85,7 @@ const SlideRailItem = memo(function SlideRailItem({
   )
 })
 
-/** Re-renders only when its slide object changes; unchanged slides keep their identity. */
+/** Re-renders only when its slide object changes; unchanged slides keep their identity. Draws groups recursively. */
 export const SlideThumbnail = memo(function SlideThumbnail({
   slide,
 }: {
@@ -98,22 +98,7 @@ export const SlideThumbnail = memo(function SlideThumbnail({
       className="block aspect-video w-full overflow-hidden rounded-sm border border-[var(--border)]"
       style={{ background: slide.background }}
     >
-      {slide.root.map((node) =>
-        node.type === 'text' ? (
-          <SvgText key={node.id} node={node} />
-        ) : (
-          <rect
-            key={node.id}
-            x={node.transform.x}
-            y={node.transform.y}
-            width={node.transform.width}
-            height={node.transform.height}
-            fill={node.fill}
-            opacity={node.transform.opacity}
-            rx={node.style?.borderRadius === '50%' ? node.transform.width / 2 : 0}
-          />
-        ),
-      )}
+      <SvgScene nodes={slide.root} />
     </svg>
   )
 })

@@ -362,3 +362,45 @@ test('fontsUsedIn lists base and run fonts once each', async () => {
     ['normal 400', 'normal 700', 'italic 400'],
   )
 })
+
+test('fontsUsedIn finds text inside nested groups', async () => {
+  const { fontsUsedIn } = await import('./fonts.ts')
+  const text = {
+    id: 't',
+    type: 'text' as const,
+    name: 'T',
+    visible: true,
+    locked: false,
+    transform: {
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 20,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 0,
+    },
+    text: 'Deep',
+    fill: ink,
+    typography: { ...base, fontFamily: 'monospace', fontWeight: 700 },
+  }
+  const wrap = (id: string, child: object) => ({
+    ...text,
+    id,
+    type: 'group' as const,
+    children: [child],
+  })
+  const usages = fontsUsedIn({
+    slides: [
+      {
+        id: 's',
+        title: 's',
+        background: '#fff',
+        root: [wrap('g1', wrap('g2', text))] as never,
+      },
+    ],
+  })
+  assert.deepEqual(usages, [
+    { fontFamily: 'monospace', fontWeight: 700, fontStyle: 'normal' },
+  ])
+})

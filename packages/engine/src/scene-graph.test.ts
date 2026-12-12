@@ -1,0 +1,402 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type {
+  GroupNode,
+  PresentationDocument,
+  SceneNode,
+  ShapeNode,
+  TextNode,
+  Transform,
+} from './index.ts'
+import { rendererFixture } from './index.ts'
+import {
+  IDENTITY,
+  applyToPoint,
+  findNode,
+  flattenScene,
+  groupNodes,
+  invert,
+  multiply,
+  nodeMatrix,
+  normalizeGroup,
+  resizeGroup,
+  ungroupNode,
+  updateNodeDeep,
+  walkNodes,
+  worldBounds,
+  worldDeltaToParent,
+  worldMatrix,
+  worldOpacity,
+  type Matrix,
+  type NodeEntry,
+} from './scene-graph.ts'
+
+const EPSILON = 1e-9
+const close = (a: number, b: number, message?: string) =>
+  assert.ok(Math.abs(a - b) < EPSILON, `${message ?? ''} expected ${b}, got ${a}`)
+
+const fixture = rendererFixture.slides[0]!
+const [panel, orb, eyebrow, headline] = fixture.root as [
+  ShapeNode,
+  ShapeNode,
+  TextNode,
+  TextNode,
+]
+const slideId = fixture.id
+const doc = (
+  root: SceneNode[],
+  extraSlides: PresentationDocument['slides'] = [],
+): PresentationDocument => ({
+  ...rendererFixture,
+  slides: [{ ...fixture, root }, ...extraSlides],
+})
+const transform = (overrides: Partial<Transform>): Transform => ({
+  x: 0,
+  y: 0,
+  width: 100,
+  height: 50,
+  rotation: 0,
+  opacity: 1,
+  zIndex: 0,
+  ...overrides,
+})
+const box = (id: string, overrides: Partial<Transform> = {}): ShapeNode => ({
+  id,
+  type: 'shape',
+  name: id,
+  visible: true,
+  locked: false,
+  fill: '#c77d5c',
+  transform: transform(overrides),
+})
+const group = (
+  id: string,
+  children: SceneNode[],
+  overrides: Partial<Transform> = {},
+): GroupNode =>
+  normalizeGroup({
+    id,
+    type: 'group',
+    name: id,
+    visible: true,
+    locked: false,
+    transform: transform(overrides),
+    children,
+  })
+
+/** World centre and rotation: what a viewer actually sees, independent of how the tree is shaped. */
+function seen(document: PresentationDocument, id: string) {
+  const entry = findNode(document.slides[0]!.root, id)!
+  const { width, height, rotation } = entry.node.transform
+  const centre = applyToPoint(worldMatrix(entry), { x: width / 2, y: height / 2 })
+  const worldRotation = entry.parents.reduce(
+    (sum, parent) => sum + parent.transform.rotation,
+    rotation,
+  )
+  return {
+    ...centre,
+    rotation: ((worldRotation % 360) + 360) % 360,
+    width,
+    height,
+    opacity: worldOpacity(entry),
+  }
+}
+function assertSameOnScreen(
+  before: PresentationDocument,
+  after: PresentationDocument,
+  ids: string[],
+) {
+  for (const id of ids) {
+    const a = seen(before, id)
+    const b = seen(after, id)
+    for (const key of ['x', 'y', 'rotation', 'width', 'height', 'opacity'] as const)
+      close(b[key], a[key], `${id}.${key}`)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Matrices
+
+test('matrices compose, invert and rotate about the node centre', () => {
+  const m: Matrix = nodeMatrix(
+    transform({ x: 10, y: 20, width: 100, height: 50, rotation: 90 }),
+  )
+  const centre = applyToPoint(m, { x: 50, y: 25 })
+  close(centre.x, 60)
+  close(centre.y, 45)
+  const topLeft = applyToPoint(m, { x: 0, y: 0 })
+  close(topLeft.x, 85, 'rotated 90° clockwise, the top-left corner swings to the right')
+  close(topLeft.y, -5)
+  const roundTrip = multiply(invert(m), m)
+  IDENTITY.forEach((value, index) => close(roundTrip[index]!, value))
+})
+
+// ---------------------------------------------------------------------------
+// Grouping
+
+test('groupNodes wraps siblings without moving them on screen', () => {
+  const before = doc([panel, orb, eyebrow, headline])
+  const after = groupNodes(before, slideId, ['eyebrow', 'headline'], {
+    id: 'title',
+    name: 'Title',
+  })
+  const root = after.slides[0]!.root
+  assert.deepEqual(
+    root.map((node) => node.id),
+    ['panel', 'orb', 'title'],
+  )
+  const title = root[2] as GroupNode
+  assert.deepEqual(
+    title.children.map((node) => node.id),
+    ['eyebrow', 'headline'],
+  )
+  assert.equal(
+    title.transform.zIndex,
+    Math.max(eyebrow.transform.zIndex, headline.transform.zIndex),
+  )
+  assert.deepEqual([title.transform.x, title.transform.y], [110, 175])
+  assertSameOnScreen(before, after, ['eyebrow', 'headline'])
+  assert.equal(root[0], panel, 'untouched siblings keep their identity')
+})
+
+test('groupNodes refuses non-siblings, locked nodes, missing ids and taken ids', () => {
+  const nested = doc([
+    group('g', [box('a'), box('b', { x: 200 })]),
+    box('c', { y: 300 }),
+  ])
+  assert.equal(
+    groupNodes(nested, slideId, ['a', 'c'], { id: 'x' }),
+    nested,
+    'not siblings',
+  )
+  assert.equal(groupNodes(nested, slideId, ['a', 'missing'], { id: 'x' }), nested)
+  assert.equal(groupNodes(nested, slideId, ['a', 'b'], { id: 'c' }), nested, 'id taken')
+  const locked = doc([{ ...box('a'), locked: true }, box('b')])
+  assert.equal(groupNodes(locked, slideId, ['a', 'b'], { id: 'x' }), locked)
+})
+
+test('grouping inside a rotated group, then ungrouping, round-trips exactly on screen', () => {
+  const before = doc([
+    group(
+      'outer',
+      [
+        box('a', { x: 0, y: 0, rotation: 30 }),
+        box('b', { x: 150, y: 80 }),
+        box('c', { x: 40, y: 200, width: 60 }),
+      ],
+      {
+        x: 300,
+        y: 100,
+        rotation: 45,
+        opacity: 0.5,
+      },
+    ),
+  ])
+  const grouped = groupNodes(before, slideId, ['a', 'b'], { id: 'inner' })
+  assert.ok(
+    findNode(grouped.slides[0]!.root, 'inner')?.parents.some(
+      (parent) => parent.id === 'outer',
+    ),
+  )
+  assertSameOnScreen(before, grouped, ['a', 'b', 'c'])
+
+  const ungrouped = ungroupNode(grouped, 'inner')
+  assert.equal(findNode(ungrouped.slides[0]!.root, 'inner'), undefined)
+  assertSameOnScreen(before, ungrouped, ['a', 'b', 'c'])
+
+  const flat = ungroupNode(ungrouped, 'outer')
+  assert.deepEqual(
+    flat.slides[0]!.root.map((node) => node.id),
+    ['a', 'b', 'c'],
+  )
+  assertSameOnScreen(before, flat, ['a', 'b', 'c'])
+  close(flat.slides[0]!.root[0]!.transform.rotation, 75, 'rotations add')
+  close(flat.slides[0]!.root[0]!.transform.opacity, 0.5, 'opacity multiplies')
+})
+
+test('ungroup carries hidden and locked state down to the children', () => {
+  const hidden = doc([
+    { ...group('g', [box('a'), box('b', { x: 200 })]), visible: false },
+  ])
+  const result = ungroupNode(hidden, 'g').slides[0]!.root
+  assert.ok(result.every((node) => !node.visible))
+  const locked = doc([{ ...group('g', [box('a')]), locked: true }])
+  assert.equal(ungroupNode(locked, 'g'), locked, 'a locked group cannot be dissolved')
+})
+
+// ---------------------------------------------------------------------------
+// Updates and normalization
+
+test('moving a child inside a rotated group refits the group without moving its siblings', () => {
+  const before = doc([
+    group('g', [box('a'), box('b', { x: 150, y: 60 })], {
+      x: 200,
+      y: 100,
+      rotation: 30,
+    }),
+  ])
+  // Drag 'a' up and left, past the group's current edge.
+  const after = updateNodeDeep(before, 'a', (node) => ({
+    ...node,
+    transform: { ...node.transform, x: -40, y: -30 },
+  }))
+  const g = after.slides[0]!.root[0] as GroupNode
+  const bounds = {
+    x: Math.min(...g.children.map((c) => c.transform.x)),
+    y: Math.min(...g.children.map((c) => c.transform.y)),
+  }
+  close(bounds.x, 0, 'children start at the group origin again')
+  close(bounds.y, 0)
+  assertSameOnScreen(before, after, ['b'])
+})
+
+test('updateNodeDeep shares unchanged structure and respects locks', () => {
+  const otherSlide = { ...fixture, id: 'other' }
+  const before = doc(
+    [panel, group('g', [box('a'), group('inner', [box('b')], { x: 200 })])],
+    [otherSlide],
+  )
+  const after = updateNodeDeep(before, 'b', (node) => ({ ...node, name: 'renamed' }))
+  assert.notEqual(after, before)
+  assert.equal(after.slides[1], before.slides[1], 'other slides keep their identity')
+  assert.equal(
+    after.slides[0]!.root[0],
+    panel,
+    'untouched siblings keep their identity',
+  )
+  assert.equal(
+    (after.slides[0]!.root[1] as GroupNode).children[0],
+    (before.slides[0]!.root[1] as GroupNode).children[0],
+  )
+  assert.equal(findNode(after.slides[0]!.root, 'b')?.node.name, 'renamed')
+
+  assert.equal(
+    updateNodeDeep(before, 'missing', (node) => ({ ...node, name: 'x' })),
+    before,
+    'no match, same document',
+  )
+  const locked = doc([{ ...group('g', [box('a')]), locked: true }])
+  assert.equal(
+    updateNodeDeep(locked, 'a', (node) => ({ ...node, name: 'x' })),
+    locked,
+    'locked ancestors protect children',
+  )
+})
+
+test('world deltas convert into a rotated parent space', () => {
+  const document = doc([
+    group('g', [box('a'), box('b', { x: 100, y: 100 })], { rotation: 90 }),
+  ])
+  const entry = findNode(document.slides[0]!.root, 'a') as NodeEntry
+  const delta = worldDeltaToParent(entry, { x: 10, y: 0 })
+  close(delta.x, 0, 'dragging right in a group rotated 90° moves along its local -y')
+  close(delta.y, -10)
+})
+
+test('worldBounds covers rotated nodes and nested groups', () => {
+  const document = doc([
+    group('g', [box('a', { width: 100, height: 100 })], {
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      rotation: 45,
+    }),
+  ])
+  const bounds = worldBounds(findNode(document.slides[0]!.root, 'a')!)
+  const diagonal = Math.SQRT2 * 100
+  close(bounds.width, diagonal)
+  close(bounds.height, diagonal)
+  close(bounds.x, 50 - diagonal / 2)
+})
+
+// ---------------------------------------------------------------------------
+// Resize
+
+test('resizing a group scales its contents, including text and runs', () => {
+  const styled: TextNode = {
+    ...headline,
+    transform: { ...headline.transform, x: 0, y: 40 },
+    runs: [{ start: 0, end: 4, style: { fontSize: 90, letterSpacing: 2 } }],
+  }
+  const before = doc([
+    group('g', [box('a', { width: 100, height: 40 }), styled], { x: 50, y: 50 }),
+  ])
+  const g = before.slides[0]!.root[0] as GroupNode
+  const after = resizeGroup(before, 'g', {
+    width: g.transform.width * 2,
+    height: g.transform.height * 2,
+  })
+  const scaled = after.slides[0]!.root[0] as GroupNode
+  close(scaled.transform.width, g.transform.width * 2)
+  close(scaled.transform.x, 50, 'the group keeps its position')
+  const text = scaled.children[1] as TextNode
+  close(text.transform.y, 80)
+  close(text.typography.fontSize, headline.typography.fontSize * 2)
+  close(text.runs![0]!.style.fontSize!, 180)
+  close(text.runs![0]!.style.letterSpacing!, 4)
+  close(scaled.children[0]!.transform.width, 200)
+})
+
+// ---------------------------------------------------------------------------
+// Flattening
+
+test('flattenScene bakes groups into world-space leaves in painting order', () => {
+  const before = doc([
+    panel,
+    group(
+      'g',
+      [
+        box('a', { zIndex: 2 }),
+        { ...box('hidden'), visible: false },
+        box('b', { x: 150, zIndex: 1, rotation: 20 }),
+      ],
+      {
+        x: 300,
+        y: 100,
+        rotation: 90,
+        opacity: 0.5,
+        zIndex: 5,
+      },
+    ),
+    orb,
+  ])
+  const leaves = flattenScene(before.slides[0]!.root)
+  assert.deepEqual(
+    leaves.map((leaf) => leaf.id),
+    ['panel', 'b', 'a', 'orb'],
+    'hidden dropped; group children in their own zIndex order',
+  )
+  assert.equal(leaves[0], panel, 'top-level leaves come back unchanged')
+  assert.ok(
+    leaves[1]!.transform.zIndex > 5 &&
+      leaves[2]!.transform.zIndex < 6 &&
+      leaves[1]!.transform.zIndex < leaves[2]!.transform.zIndex,
+  )
+  for (const leaf of leaves.slice(1, 3)) {
+    const world = seen(before, leaf.id)
+    const { x, y, width, height, rotation, opacity } = leaf.transform
+    close(x + width / 2, world.x)
+    close(y + height / 2, world.y)
+    close(((rotation % 360) + 360) % 360, world.rotation)
+    close(opacity, world.opacity)
+  }
+})
+
+test('walkNodes visits every node depth-first with its parents and path', () => {
+  const document = doc([box('a'), group('g', [box('b'), group('h', [box('c')])])])
+  assert.deepEqual(
+    [...walkNodes(document.slides[0]!.root)].map((entry) => [
+      entry.node.id,
+      entry.parents.map((p) => p.id).join('/'),
+      entry.path.join('.'),
+    ]),
+    [
+      ['a', '', '0'],
+      ['g', '', '1'],
+      ['b', 'g', '1.0'],
+      ['h', 'g', '1.1'],
+      ['c', 'g/h', '1.1.0'],
+    ],
+  )
+})

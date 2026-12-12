@@ -145,7 +145,7 @@ function RendererLab() {
                         >
                           {item.type === 'text' ? (
                             <DomText node={item} />
-                          ) : (
+                          ) : item.type === 'shape' ? (
                             <div
                               className="h-full w-full"
                               style={{
@@ -154,7 +154,7 @@ function RendererLab() {
                                 opacity: item.transform.opacity,
                               }}
                             />
-                          )}
+                          ) : null}
                         </div>
                         {selected === item.id && (
                           <CanvasHandle
@@ -400,6 +400,7 @@ function SvgNode({
         )}
       </>
     )
+  if (node.type !== 'shape') return null
   return (
     <>
       <rect
