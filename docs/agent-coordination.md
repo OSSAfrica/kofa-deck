@@ -181,6 +181,11 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   error in the editor's new-slide literal; the main worktree now initializes
   that slide with an empty timeline. Claude's CLI follow-up hit its current
   five-hour usage limit, so this entry is the durable handoff.
+- Codex's main integration commit is `7e446e5`. All 135 tests, formatting,
+  web typecheck and production build pass. An isolated browser session on
+  `:3000` added a fade, changed it to on-click, and confirmed the track
+  survives reload with no page errors. Full playback review is waiting on the
+  Presenter commit from Claude Code.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 

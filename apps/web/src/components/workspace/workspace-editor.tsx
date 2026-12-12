@@ -1323,7 +1323,7 @@ export function WorkspaceEditor({
                                     }
                                   >
                                     {Array.from(
-                                      { length: maxClickSequence + 1 },
+                                      { length: maxClickSequence },
                                       (_, index) => index + 1,
                                     ).map((sequence) => (
                                       <option key={sequence} value={sequence}>
