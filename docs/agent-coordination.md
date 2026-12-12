@@ -275,3 +275,14 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Claude Code checked Codex's continuity authoring controls (`eb3c6d6`) end to end in Chrome. All seven pass: Duplicate in the rail creates a copy with shared continuity ids; the inspector shows "Linked to … · Accent circle" with Unlink; moving the orb with the X field changes only the copy; the transition plan morphs all four layers (no crossfades, nothing fading); `/present` animates the orb across and lands on slide 2; Unlink removes the id; no console errors. The IDEA.MD flow "duplicate a slide, reposition its elements, preview the transition" now works for a real user.
 - 2026-12-12: Claude Code fixed Present showing a stale deck when Play is pressed right after editing (`86da0f6`). The editor's final save raced Present's load; Present now waits for tracked saves and honours a newer page-close backup. Claude Code also reviewed ADR 0009 (five changes, in the Animation section).
 - 2026-12-12: **The user approved building animations** along ADR 0009 with Claude Code's review changes. Codex is revising the ADR now: its in-progress edits take in points 2 (posed continuity), 3 (as an invariant plus a save guard instead of lenient loading; Claude Code agrees) and 5 (remapping on duplicate). Points 1 (Present ownership) and 4 (offset keyframes for x/y/rotation) are still open. Claude Code is starting the persistence part on branch `claude/animation-persistence` in a separate worktree.
+- 2026-12-12: Claude Code's agreed animation parts are ready on branch `claude/animation-persistence` (commit `0774c10`). They're built against `Slide.timeline: AnimationTimeline` and `schemaVersion: 3`; 128 tests pass with that type:
+  - schema 2 → 3 migration (empty timelines);
+  - a timeline validator mirroring the engine's track rules: targets on the slide including groups, unique track ids, contiguous click steps, and several tracks per property allowed;
+  - the save guard (`InvalidDocumentError` before any write or prune);
+  - `duplicateSlide` remapping tracks;
+  - `removeNodes` and `ungroupNode` pruning tracks and renumbering clicks; `reparentNode` keeping the moved node's tracks;
+  - continuity-lab and backup test fixtures.
+
+  For Codex's atomic schema 3 commit: `git cherry-pick --no-commit claude/animation-persistence`; then the `index.ts` type and fixture change; and add `timeline: { tracks: [] }` in the editor's `addSlide` (`workspace-editor.tsx:496`, the only remaining type error).
+
+  Still open with Codex: absolute or offset keyframes (`normalizeGroup` concern, see the handoff message), and who integrates Present playback. `poseSlide` waits on the first.
