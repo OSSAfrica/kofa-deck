@@ -1,0 +1,484 @@
+import type { SceneNode, ShapeNode, Slide, TextNode, Transform } from './index.ts'
+import { evaluateAnimationTrack, type Easing } from './motion.ts'
+
+/**
+ * Cross-slide continuity ("smart animate"): nodes that share a `continuityId`
+ * on two slides morph from one composition to the other. Everything here is
+ * pure and deterministic: the same plan and time always give the same frame.
+ */
+
+/** Kept for callers that predate `continuityId` on `BaseSceneNode`. */
+export type ContinuityNode = SceneNode
+
+export type ContinuityOptions = {
+  durationMs?: number
+  easing?: Easing
+  /**
+   * Lays out a text node into lines, for example with `layoutText` and a
+   * canvas measurer. When given, matched text that wraps differently on the
+   * two slides crossfades instead of reflowing, which would snap lines
+   * mid-transition. Without it, matched text morphs and may reflow.
+   */
+  textLines?: (node: TextNode) => string[]
+}
+
+export type MatchedPair = {
+  continuityId: string
+  from: SceneNode
+  to: SceneNode
+  /**
+   * Properties that cannot be interpolated and differ, for example text
+   * content or font family. When any are listed, the pair crossfades two
+   * copies that both follow the interpolated geometry.
+   */
+  crossfade: string[]
+}
+
+export type ContinuityPlan = {
+  durationMs: number
+  easing: Easing
+  fromBackground: string
+  toBackground: string
+  matched: MatchedPair[]
+  /** Visible on the source slide only: fades out. */
+  exiting: SceneNode[]
+  /** Visible on the destination slide only: fades in. */
+  entering: SceneNode[]
+  /** Ambiguities resolved deterministically, for authoring tools to surface. */
+  warnings: string[]
+}
+
+export type ContinuityLayerRole =
+  | 'matched'
+  | 'crossfade-out'
+  | 'crossfade-in'
+  | 'exiting'
+  | 'entering'
+
+export type ContinuityLayer = {
+  /** Stable across frames, for use as a render key. */
+  key: string
+  role: ContinuityLayerRole
+  node: SceneNode
+}
+
+export type ContinuityFrame = {
+  /** Eased progress, 0 to 1. */
+  progress: number
+  background: string
+  /** Back to front. */
+  layers: ContinuityLayer[]
+}
+
+const DEFAULT_DURATION_MS = 700
+const DEFAULT_EASING: Easing = 'ease-in-out'
+
+export function continuityIdOf(node: SceneNode): string | undefined {
+  const id = node.continuityId
+  return typeof id === 'string' && id.length > 0 ? id : undefined
+}
+
+function indexByContinuityId(
+  slide: Slide,
+  side: 'source' | 'destination',
+  warnings: string[],
+) {
+  const byId = new Map<string, SceneNode>()
+  for (const node of slide.root) {
+    if (!node.visible) continue
+    const id = continuityIdOf(node)
+    if (id === undefined) continue
+    if (byId.has(id)) {
+      warnings.push(
+        `continuityId "${id}" appears more than once on the ${side} slide; the first node is matched and the rest fade.`,
+      )
+      continue
+    }
+    byId.set(id, node)
+  }
+  return byId
+}
+
+/** Pairs the nodes of two slides. Unmatched visible nodes fade out or in. */
+export function planContinuity(
+  from: Slide,
+  to: Slide,
+  options: ContinuityOptions = {},
+): ContinuityPlan {
+  const warnings: string[] = []
+  const sources = indexByContinuityId(from, 'source', warnings)
+  const destinations = indexByContinuityId(to, 'destination', warnings)
+  const matched: MatchedPair[] = []
+  const matchedSources = new Set<SceneNode>()
+  const matchedDestinations = new Set<SceneNode>()
+
+  for (const [continuityId, source] of sources) {
+    const destination = destinations.get(continuityId)
+    if (!destination) continue
+    matched.push({
+      continuityId,
+      from: source,
+      to: destination,
+      crossfade: nonInterpolable(source, destination, options.textLines),
+    })
+    matchedSources.add(source)
+    matchedDestinations.add(destination)
+  }
+
+  return {
+    durationMs: Math.max(0, options.durationMs ?? DEFAULT_DURATION_MS),
+    easing: options.easing ?? DEFAULT_EASING,
+    fromBackground: from.background,
+    toBackground: to.background,
+    matched,
+    exiting: from.root.filter((node) => node.visible && !matchedSources.has(node)),
+    entering: to.root.filter((node) => node.visible && !matchedDestinations.has(node)),
+    warnings,
+  }
+}
+
+/** Eased progress at `timeMs`, using the same curves as the motion timeline. */
+export function continuityProgress(
+  plan: Pick<ContinuityPlan, 'durationMs' | 'easing'>,
+  timeMs: number,
+): number {
+  if (!Number.isFinite(timeMs)) return 0
+  if (plan.durationMs === 0) return timeMs >= 0 ? 1 : 0
+  return (
+    evaluateAnimationTrack(
+      {
+        id: 'continuity',
+        targetNodeId: 'continuity',
+        property: 'opacity',
+        durationMs: plan.durationMs,
+        delayMs: 0,
+        easing: plan.easing,
+        trigger: { type: 'on-enter' },
+        keyframes: [
+          { offset: 0, value: 0 },
+          { offset: 1, value: 1 },
+        ],
+      },
+      Math.max(0, timeMs),
+    ) ?? 0
+  )
+}
+
+/** The frame at `timeMs`, as render-ready scene nodes ordered back to front. */
+export function evaluateContinuityAt(
+  plan: ContinuityPlan,
+  timeMs: number,
+): ContinuityFrame {
+  const t = continuityProgress(plan, timeMs)
+  const layers: (ContinuityLayer & { order: number })[] = []
+  let sequence = 0
+  const push = (key: string, role: ContinuityLayerRole, node: SceneNode) =>
+    layers.push({ key, role, node, order: sequence++ })
+
+  for (const node of plan.exiting) {
+    push(
+      `exit:${node.id}`,
+      'exiting',
+      withOpacity(node, node.transform.opacity * (1 - t)),
+    )
+  }
+  for (const pair of plan.matched) {
+    const transform = mixTransform(pair.from.transform, pair.to.transform, t)
+    if (pair.crossfade.length === 0) {
+      push(
+        `match:${pair.continuityId}`,
+        'matched',
+        mixNode(pair.from, pair.to, transform, t),
+      )
+      continue
+    }
+    // Staggered so the two copies are never both strong: out over [0, 0.6], in over [0.4, 1].
+    const outOpacity =
+      pair.from.transform.opacity * (1 - window01(t, 0, CROSSFADE_OVERLAP_END))
+    const inOpacity =
+      pair.to.transform.opacity * window01(t, CROSSFADE_OVERLAP_START, 1)
+    push(
+      `match:${pair.continuityId}:out`,
+      'crossfade-out',
+      crossfadeCopy(pair.from, pair.to, transform, t, outOpacity),
+    )
+    push(
+      `match:${pair.continuityId}:in`,
+      'crossfade-in',
+      crossfadeCopy(pair.to, pair.from, transform, 1 - t, inOpacity),
+    )
+  }
+  for (const node of plan.entering) {
+    push(`enter:${node.id}`, 'entering', withOpacity(node, node.transform.opacity * t))
+  }
+
+  layers.sort(
+    (a, b) => a.node.transform.zIndex - b.node.transform.zIndex || a.order - b.order,
+  )
+  return {
+    progress: t,
+    background:
+      mixColor(plan.fromBackground, plan.toBackground, t) ??
+      (t < 0.5 ? plan.fromBackground : plan.toBackground),
+    layers: layers.map(({ key, role, node }) => ({ key, role, node })),
+  }
+}
+
+/** Convenience: plan and evaluate in one call. */
+export function continuityFrame(
+  from: Slide,
+  to: Slide,
+  timeMs: number,
+  options?: ContinuityOptions,
+) {
+  return evaluateContinuityAt(planContinuity(from, to, options), timeMs)
+}
+
+// ---------------------------------------------------------------------------
+// Interpolation
+
+/** Exact at both ends: t = 0 gives a, t = 1 gives b, with no floating-point drift. */
+const lerp = (a: number, b: number, t: number) =>
+  t <= 0 ? a : t >= 1 ? b : a * (1 - t) + b * t
+
+/** Degrees, along the shortest arc so 350° → 10° turns 20°, not 340°. */
+function mixAngle(a: number, b: number, t: number) {
+  if (t <= 0) return a
+  if (t >= 1) return b
+  const delta = ((((b - a) % 360) + 540) % 360) - 180
+  return a + delta * t
+}
+
+function mixTransform(a: Transform, b: Transform, t: number): Transform {
+  return {
+    x: lerp(a.x, b.x, t),
+    y: lerp(a.y, b.y, t),
+    width: lerp(a.width, b.width, t),
+    height: lerp(a.height, b.height, t),
+    rotation: mixAngle(a.rotation, b.rotation, t),
+    opacity: lerp(a.opacity, b.opacity, t),
+    // Stacking order is discrete: switch at the midpoint.
+    zIndex: t < 0.5 ? a.zIndex : b.zIndex,
+  }
+}
+
+function withOpacity<T extends SceneNode>(node: T, opacity: number): T {
+  return { ...node, transform: { ...node.transform, opacity } }
+}
+
+const CROSSFADE_OVERLAP_START = 0.4
+const CROSSFADE_OVERLAP_END = 0.6
+
+/** Linear 0→1 ramp of `t` across [start, end], clamped. */
+function window01(t: number, start: number, end: number) {
+  if (t <= start) return 0
+  if (t >= end) return 1
+  return (t - start) / (end - start)
+}
+
+/**
+ * One side of a crossfade. It follows the interpolated position and rotation.
+ * Text is scaled rather than reflowed: box, font size and letter spacing scale
+ * together so the copy keeps its own line breaks. `towardOther` is how far the
+ * morph has moved from this node toward `other` (0 = exactly this node).
+ */
+function crossfadeCopy(
+  node: SceneNode,
+  other: SceneNode,
+  geometry: Transform,
+  towardOther: number,
+  opacity: number,
+): SceneNode {
+  const own = node.transform
+  if (towardOther <= 0) return withOpacity(node, opacity)
+  if (node.type !== 'text') {
+    return { ...node, transform: { ...geometry, zIndex: own.zIndex, opacity } }
+  }
+  const scale =
+    other.type === 'text'
+      ? lerp(node.typography.fontSize, other.typography.fontSize, towardOther) /
+        node.typography.fontSize
+      : geometry.width / own.width
+  return {
+    ...node,
+    transform: {
+      ...own,
+      x: geometry.x,
+      y: geometry.y,
+      width: own.width * scale,
+      height: own.height * scale,
+      rotation: geometry.rotation,
+      opacity,
+    },
+    typography: {
+      ...node.typography,
+      fontSize: node.typography.fontSize * scale,
+      letterSpacing: node.typography.letterSpacing * scale,
+    },
+  }
+}
+
+function sameLines(a: string[], b: string[]) {
+  return a.length === b.length && a.every((line, index) => line === b[index])
+}
+
+function mixNode(
+  from: SceneNode,
+  to: SceneNode,
+  transform: Transform,
+  t: number,
+): SceneNode {
+  const base = t < 0.5 ? from : to
+  const fill = mixColor(from.fill, to.fill, t) ?? base.fill
+  if (from.type === 'text' && to.type === 'text') {
+    const text = t < 0.5 ? from : to
+    return {
+      ...text,
+      transform,
+      fill,
+      typography: {
+        ...text.typography,
+        fontSize: lerp(from.typography.fontSize, to.typography.fontSize, t),
+        lineHeight: lerp(from.typography.lineHeight, to.typography.lineHeight, t),
+        letterSpacing: lerp(
+          from.typography.letterSpacing,
+          to.typography.letterSpacing,
+          t,
+        ),
+      },
+    } satisfies TextNode
+  }
+  if (from.type === 'shape' && to.type === 'shape') {
+    const shape = t < 0.5 ? from : to
+    const radius = mixRadius(from, to, t)
+    return {
+      ...shape,
+      transform,
+      fill,
+      ...(radius === undefined
+        ? {}
+        : { style: { ...shape.style, borderRadius: radius } }),
+    } satisfies ShapeNode
+  }
+  return { ...base, transform, fill }
+}
+
+/** Lists what differs and has no meaningful in-between. */
+function nonInterpolable(
+  from: SceneNode,
+  to: SceneNode,
+  textLines?: (node: TextNode) => string[],
+): string[] {
+  if (from.type !== to.type) return ['type']
+  const differs: string[] = []
+  if (mixColor(from.fill, to.fill, 0) === undefined && from.fill !== to.fill)
+    differs.push('fill')
+  if (from.type === 'text' && to.type === 'text') {
+    if (from.text !== to.text) differs.push('text')
+    const a = from.typography
+    const b = to.typography
+    if (a.fontFamily !== b.fontFamily) differs.push('fontFamily')
+    if (a.fontWeight !== b.fontWeight) differs.push('fontWeight')
+    if (a.textAlign !== b.textAlign) differs.push('textAlign')
+    if (a.wrap !== b.wrap) differs.push('wrap')
+    if (
+      differs.length === 0 &&
+      textLines &&
+      !sameLines(textLines(from), textLines(to))
+    ) {
+      differs.push('lineBreaks')
+    }
+  }
+  if (from.type === 'shape' && to.type === 'shape') {
+    const a = from.style?.borderRadius
+    const b = to.style?.borderRadius
+    if (a !== b && mixRadius(from, to, 0) === undefined) differs.push('borderRadius')
+  }
+  return differs
+}
+
+/** Pixel radii interpolate; percentages interpolate with percentages; anything else crossfades. */
+function mixRadius(from: ShapeNode, to: ShapeNode, t: number): string | undefined {
+  const a = parseLength(from.style?.borderRadius ?? '0px')
+  const b = parseLength(to.style?.borderRadius ?? '0px')
+  if (!a || !b) return undefined
+  if (a.unit === b.unit) return `${lerp(a.value, b.value, t)}${a.unit}`
+  if (a.value === 0) return `${lerp(0, b.value, t)}${b.unit}`
+  if (b.value === 0) return `${lerp(a.value, 0, t)}${a.unit}`
+  return undefined
+}
+
+function parseLength(value: string): { value: number; unit: 'px' | '%' } | undefined {
+  const match = /^\s*(-?\d*\.?\d+)\s*(px|%)?\s*$/.exec(value)
+  if (!match) return undefined
+  return { value: Number(match[1]), unit: match[2] === '%' ? '%' : 'px' }
+}
+
+// ---------------------------------------------------------------------------
+// Colour: interpolate in OKLab so midpoints stay perceptually even.
+
+type Rgba = [number, number, number, number]
+
+export function parseHexColor(value: string): Rgba | undefined {
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(value.trim())?.[1]
+  if (!hex) return undefined
+  const full = hex.length <= 4 ? [...hex].map((c) => c + c).join('') : hex
+  const channel = (index: number) =>
+    Number.parseInt(full.slice(index * 2, index * 2 + 2), 16)
+  return [channel(0), channel(1), channel(2), full.length === 8 ? channel(3) / 255 : 1]
+}
+
+const toLinear = (c: number) => {
+  const s = c / 255
+  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+}
+const fromLinear = (l: number) => {
+  const s = l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055
+  return Math.round(Math.min(1, Math.max(0, s)) * 255)
+}
+
+function toOklab([r, g, b]: Rgba): [number, number, number] {
+  const lr = toLinear(r)
+  const lg = toLinear(g)
+  const lb = toLinear(b)
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ]
+}
+
+function fromOklab([L, a, b]: [number, number, number]): [number, number, number] {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  return [
+    fromLinear(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    fromLinear(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    fromLinear(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+  ]
+}
+
+const hex2 = (n: number) => n.toString(16).padStart(2, '0')
+
+/** Mixes two hex colours. Returns undefined if either is not a hex colour. */
+export function mixColor(from: string, to: string, t: number): string | undefined {
+  if (from === to) return from
+  const a = parseHexColor(from)
+  const b = parseHexColor(to)
+  if (!a || !b) return undefined
+  if (t <= 0) return from
+  if (t >= 1) return to
+  const la = toOklab(a)
+  const lb = toOklab(b)
+  const [r, g, bl] = fromOklab([
+    lerp(la[0], lb[0], t),
+    lerp(la[1], lb[1], t),
+    lerp(la[2], lb[2], t),
+  ])
+  const alpha = lerp(a[3], b[3], t)
+  return `#${hex2(r)}${hex2(g)}${hex2(bl)}${alpha < 1 ? hex2(Math.round(alpha * 255)) : ''}`
+}

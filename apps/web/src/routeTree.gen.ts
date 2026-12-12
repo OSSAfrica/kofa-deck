@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ContinuityLabRouteImport } from './routes/continuity-lab'
 import { Route as RendererLabRouteImport } from './routes/renderer-lab'
 import { Route as WorkspaceRouteImport } from './routes/workspace'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContinuityLabRoute = ContinuityLabRouteImport.update({
+  id: '/continuity-lab',
+  path: '/continuity-lab',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RendererLabRoute = RendererLabRouteImport.update({
@@ -31,30 +37,34 @@ const WorkspaceRoute = WorkspaceRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/continuity-lab': typeof ContinuityLabRoute
   '/renderer-lab': typeof RendererLabRoute
   '/workspace': typeof WorkspaceRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/continuity-lab': typeof ContinuityLabRoute
   '/renderer-lab': typeof RendererLabRoute
   '/workspace': typeof WorkspaceRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/continuity-lab': typeof ContinuityLabRoute
   '/renderer-lab': typeof RendererLabRoute
   '/workspace': typeof WorkspaceRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/renderer-lab' | '/workspace'
+  fullPaths: '/' | '/continuity-lab' | '/renderer-lab' | '/workspace'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/renderer-lab' | '/workspace'
-  id: '__root__' | '/' | '/renderer-lab' | '/workspace'
+  to: '/' | '/continuity-lab' | '/renderer-lab' | '/workspace'
+  id: '__root__' | '/' | '/continuity-lab' | '/renderer-lab' | '/workspace'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ContinuityLabRoute: typeof ContinuityLabRoute
   RendererLabRoute: typeof RendererLabRoute
   WorkspaceRoute: typeof WorkspaceRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/continuity-lab': {
+      id: '/continuity-lab'
+      path: '/continuity-lab'
+      fullPath: '/continuity-lab'
+      preLoaderRoute: typeof ContinuityLabRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/renderer-lab': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ContinuityLabRoute: ContinuityLabRoute,
   RendererLabRoute: RendererLabRoute,
   WorkspaceRoute: WorkspaceRoute,
 }

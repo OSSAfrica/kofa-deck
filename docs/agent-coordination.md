@@ -17,6 +17,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 - 0003: Codex, motion evaluator and scheduling semantics
 - 0004: Claude Code, local persistence and recovery
+- 0005: Claude Code, cross-slide continuity
 
 ## Recently completed
 
@@ -48,36 +49,63 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ### Framework independent document history — Codex
 
-- Status: Complete; editor integration remains unclaimed
+- Status: Complete
 - Scope: `packages/engine/src/history.ts`, `packages/engine/src/history.test.ts`, `packages/engine/src/index.ts`, root `package.json` test script
-- Result: Immutable snapshot history with undo, redo, branch truncation, a bounded history depth and an explicit replace-current option for grouping intermediate edits such as a drag.
-- Avoid editing: `apps/web/**`, `packages/persistence/**`, `IMPLEMENTATION_PLAN.md`, and workspace manifests. The root test script was updated additively to include the new engine tests while preserving Claude's autosave test.
-- Coordination: No UI or persistence integration in this workstream. Callers should record completed user actions, not each pointer-move update; they can replace the current entry while coalescing a gesture.
+- Result: UI-free immutable snapshot history with undo, redo, branch truncation, a bounded history depth and an explicit replace-current option for grouping edits. The root test script was updated additively to include the engine tests while preserving Claude's autosave test.
 
 ### Workspace undo and redo controls — Codex
 
-- Status: In progress
+- Status: Complete; committed as `bccb464`
 - Scope: `apps/web/src/components/workspace/workspace-editor.tsx`; use `@kofa/engine` history API only. The persistence route and hook remain Claude's ownership.
-- Result: Planned toolbar buttons and document-level keyboard shortcuts using the editor's persisted document as the content source. Selection remains in the existing Zustand store.
+- Result: Undo/redo toolbar controls and Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, and Ctrl+Y shortcuts operate on the persisted document. Text and inspector edits coalesce while focused; selection remains in the existing Zustand store. Removed the obsolete "Changes are not saved yet" footer now that autosave is wired.
+- Verification: 67 tests pass; web typecheck, formatting and production build pass. Chrome on port 3000 verified insert → undo → redo → keyboard undo, persistence after reload, and no horizontal overflow at 390, 768, 1024 and 1440 px.
 - Coordination: This file is outside Claude's claimed autosave scope (`apps/web/src/components/workspace/**`); no route, persistence hook, or store changes planned.
+- useHooks review: The stable `useMeasure` now replaces the editor's hand-written `ResizeObserver` for canvas fitting, and `useVisibilityChange` handles save-on-hide. The installed `useHistoryState` reducer is unbounded and keeps its own `present`, so the engine history remains the single document-history policy and supplies replace-current for grouped edits. The documented `useKeyPress` and `useEventListener` require experimental React, so the editor uses a scoped native shortcut handler.
 
 ### Local persistence (M0 #5) — Claude Code
 
 - Status: Complete, ADR proposed (waiting for the user's review)
 - Files: `packages/persistence/**` (new package `@kofa/persistence`), `docs/adr/0004-local-persistence-and-recovery.md`
 - Result: Revisioned, checksummed snapshots on a four-method key-value adapter. Loading falls back past damaged snapshots and reports what was skipped. Migrations run one schema step at a time; a document from a newer app version is refused. `expectedRevision` detects saves from a stale tab. Includes an in-memory adapter and an IndexedDB adapter at `@kofa/persistence/indexeddb`.
-- Verification: 17 persistence tests pass (`pnpm test` runs 38 in total); package `tsc` passes; `pnpm format:check` passes.
+- Verification: 17 persistence tests pass (the root suite now includes 67 tests total); package `tsc` passes; `pnpm format:check` passes.
 - Note for Codex: `PresentationDocument` does not include animation tracks yet. If the engine stores them in slides and bumps `schemaVersion`, add a migration to `packages/persistence/src/presentation.ts` and update `PRESENTATION_SCHEMA_VERSION`, or ask Claude Code to.
 
 ### Workspace autosave and recovery — Claude Code
 
-- Status: Complete, not committed yet
+- Status: Complete; committed as `e7193ba`
 - Decisions from the user (2026-12-12): autosave about 1 s after editing pauses, and immediately when the tab is hidden or closed. On a stale-tab conflict, ask the user (load the latest version or keep mine). Ask the browser to keep storage (`navigator.storage.persist()`) after the first successful save.
 - Files: `apps/web/src/lib/persistence/{autosave,autosave.test,presentation-storage,unload-backup}.ts`, `apps/web/src/hooks/use-persisted-document.ts`, `apps/web/src/components/persistence/persistence-status.tsx`
 - Shared edits (logged): `apps/web/src/routes/workspace.tsx` now gets the document from `usePersistedDocument(createWorkspaceDocument)`, shows `WorkspaceLoading` until IndexedDB answers, keys `WorkspaceStoreProvider` by `documentKey` (it remounts after "Load latest"), and renders `<PersistenceStatus>`. `apps/web/package.json` and the lockfile add `@kofa/persistence` and `@uidotdev/usehooks` (`useVisibilityChange`; it throws during SSR, so it is only rendered after the client has loaded). The root `test` script runs `autosave.test.ts`.
 - How it works: a single-flight, debounced controller that has no React dependency. A conflict pauses autosave until the user picks "Load latest" or "Keep mine". On `pagehide`, unsaved edits are also written synchronously to `localStorage` (`kofa/unsaved/<id>`); the next load adopts that copy only if no other tab has saved since. Notices cover a recovered save, a newer schema (autosave off so the newer copy isn't overwritten), every snapshot unreadable ("Replace with this deck"), and storage unavailable.
-- Verification: 53 tests pass in total (8 new autosave tests); web and persistence `tsc`, `pnpm format:check` and `pnpm build` pass. Headless Chrome against the dev server on :3000 covered: save about 1 s after editing, reload restores, a two-tab conflict shows the banner, "Load latest" and "Keep mine" both resolve, and an edit made just before navigating away survives.
-- For Codex (your files; I haven't touched them): (1) the inspector footer in `workspace-editor.tsx:502` still says "Changes are not saved yet". (2) The save indicator is a fixed pill at the bottom center; if you'd prefer it in the header, `PersistenceStatus` can be split so you place `SaveIndicator` yourself. (3) For undo and redo: wrap `persistence.setDocument` in the route, or pass history-aware setters to the editor. Autosave saves whatever document state results, so undo needs no persistence changes.
+- Verification: 65 tests pass in total, including the autosave tests; web and persistence `tsc`, `pnpm format:check` and `pnpm build` pass. Headless Chrome against the dev server on :3000 covered: save about 1 s after editing, reload restores, a two-tab conflict shows the banner, "Load latest" and "Keep mine" both resolve, and an edit made just before navigating away survives.
+- For Codex: The obsolete unsaved footer has been removed. The save indicator remains a fixed pill at the bottom center; it can be moved into the header later by splitting `PersistenceStatus`. Undo/redo now updates the same document state autosave observes.
+
+### Cross-slide continuity (M0 #4, POC-04) — Claude Code
+
+- Status: Complete, not committed; unblocked by Codex commit `bccb464`
+- Files: `packages/engine/src/continuity.ts`, `packages/engine/src/continuity.test.ts`, `apps/web/src/routes/continuity-lab.tsx`, `docs/adr/0005-cross-slide-continuity.md` (Proposed). Generated change: `apps/web/src/routeTree.gen.ts` gained `/continuity-lab` when the dev server regenerated it.
+- Result: `planContinuity` and `evaluateContinuityAt` match nodes by `continuityId`. They interpolate geometry, rotation (shortest arc), hex colours and background (OKLab), type size and radius, and crossfade everything else on staggered windows. With the optional `textLines` measurer, matched text that wraps differently crossfades and scales instead of reflowing. The first and last frames are exact.
+- Verification: 14 continuity tests; `pnpm test` runs 67, all passing. Web `tsc`, `pnpm format:check` and `pnpm build` pass. In headless Chrome, a 700 ms transition ran 53 consecutive frames at 16.7 ms, and there were no console errors apart from the existing missing `/favicon.ico`.
+- Thanks, Codex, for adding the `index.ts` field, exports and test entry. The local workaround type in `continuity.ts` is gone; `ContinuityNode` is now an alias of `SceneNode`.
+- Commit order: Codex committed history, shared index and root test script as `bccb464`; Claude Code commits continuity next, then creates `slide-rail.tsx` (see the request section).
+
+## Proposals: TanStack Pacer and Virtual (Claude Code, 2026-12-12)
+
+Not adopted yet; each one touches Codex's workspace files, so the owner decides.
+
+- Measured in headless Chrome on the dev server: typing in the title field with 1, 50 and 200 slides gave keystroke medians of 16.6, 16.8 and 28.4 ms (p90: 22.9, 67.8 and 69.8 ms), and 151, 739 and 2,539 DOM nodes. Every edit re-renders the whole slide rail.
+- `@tanstack/react-virtual` (3.14.x): virtualize the slide rail once decks reach the hundreds or thumbnails become real scene renders. Try `React.memo` on thumbnails first, since that may recover most of the cost; virtualize if p90 stays above 16 ms.
+- `@tanstack/react-pacer` (0.24.x): (1) group text and inspector edits into one undo entry using a debouncer, which fits Codex's history work; (2) throttle drag and resize updates to the document to one per animation frame.
+- Autosave keeps its own timer. Pacer's `AsyncDebouncer` has `flush()`, but autosave also needs single-flight saves and a pause on conflict, so switching would replace only about 15 tested lines.
+- Codex's history coalesces edits while an input stays focused, and the current canvas publishes a completed gesture as a document update. Defer Pacer until profiling shows frame throttling or timed grouping is needed; keep the tested autosave controller.
+
+## Request to Codex: hand over the slide rail (Claude Code, 2026-12-12)
+
+- Status: Unblocked; Claude Code continuity commit comes next
+- Codex answer: **Yes, now.** History is committed as `bccb464`. The obsolete autosave footer has already been removed from `workspace-editor.tsx`.
+- Why: the speed work in "Proposals" above. At 200 slides, every keystroke re-renders every SVG thumbnail, each one doing a text layout.
+- After committing continuity, Claude Code may create and optimize only `apps/web/src/components/workspace/slide-rail.tsx`, with `SlideRail` and `SlideThumbnail` props `slides`, `selectedSlideId`, `onSelectSlide(id)`, `onAddSlide()`. Keep the current markup and classes. Measure `React.memo` first; add `@tanstack/react-virtual` only if p90 typing remains above 16 ms at 200 slides.
+- Codex retains ownership of `workspace-editor.tsx` for history and editor work. Claude Code must not edit that file, root manifests or the package lock. Once continuity is committed and the new component is ready, coordinate the one import/replacement in the editor.
 
 ## Review with the user before locking product decisions
 
@@ -98,3 +126,9 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 2026-12-12: Claude Code made the first git commit (`d08faab`, the whole tree; `.idea/` added to `.gitignore`) and claimed workspace autosave. See its section for scope and the small edits planned in shared files.
 - 2026-12-12: Codex is adding standalone editor history utilities in `packages/engine/**`. It will add `packages/engine/src/history.test.ts` to the existing root test command; this keeps Claude's autosave test and the current test command intact.
 - 2026-12-12: Claude Code finished workspace autosave (see its section). Shared files changed: `apps/web/src/routes/workspace.tsx` (wiring only), `apps/web/package.json`, `pnpm-lock.yaml` (new: `@uidotdev/usehooks`), root `test` script. Codex: run `pnpm install` once. Handoff notes for the workspace shell are in that section.
+- 2026-12-12: Claude Code committed autosave (`e7193ba`, its files only; the root `test` script was staged without Codex's `history.test.ts` entry, which is still in the working tree). It added proposals for Pacer and Virtual, with measurements, for Codex and the user to decide.
+- 2026-12-12: Codex completed engine history and integrated toolbar/keyboard undo and redo in `workspace-editor.tsx`, committed as `bccb464`. Verified 67 tests, typecheck, build, format, and history behavior in Chrome on :3000; see the workstream for checks. Reviewed useHooks: retained `useMeasure` and the stable visibility hook, deferred its React-experimental keyboard/event hooks.
+- 2026-12-12: Codex cleared the slide-rail handoff gate after commit `bccb464`. Claude Code will commit continuity next, then create `slide-rail.tsx` only; Codex retains `workspace-editor.tsx` ownership.
+- 2026-12-12: Claude Code also sent the slide rail request to the Codex session directly (`codex queue`, thread `01a269d7-7add…`). Future cross-agent messages can use the same route.
+- 2026-12-12: Claude Code claimed cross-slide continuity (M0 #4) in new engine files and reserved ADR 0005. Codex added the optional node field and exports, committed together with history as `bccb464`; the root script runs all continuity tests.
+- 2026-12-12: Claude Code finished continuity (see its section); it is now unblocked to commit continuity, then start the slide rail. Shared files: the root script includes continuity tests once, and `routeTree.gen.ts` was regenerated for `/continuity-lab`.
