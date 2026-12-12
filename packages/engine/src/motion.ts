@@ -1,6 +1,4 @@
-import type { Transform } from './index.ts'
-
-export type AnimatableProperty = keyof Transform
+export type AnimatableProperty = 'x' | 'y' | 'rotation' | 'opacity'
 export type Easing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out'
 export type AnimationTrigger =
   | { type: 'on-enter' }

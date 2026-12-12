@@ -354,7 +354,13 @@ test('fontsUsedIn lists base and run fonts once each', async () => {
   }
   const usages = fontsUsedIn({
     slides: [
-      { id: 's', title: 's', background: '#fff', root: [node, { ...node, id: 'u' }] },
+      {
+        id: 's',
+        title: 's',
+        background: '#fff',
+        root: [node, { ...node, id: 'u' }],
+        timeline: { tracks: [] },
+      },
     ],
   })
   assert.deepEqual(

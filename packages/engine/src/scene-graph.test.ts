@@ -596,3 +596,235 @@ test('selectionBounds wraps several nodes in world space', async () => {
   })
   assert.equal(selectionBounds(root, ['missing']), null)
 })
+
+// ---------------------------------------------------------------------------
+// Timelines follow structure (ADR 0009)
+
+const fade = (
+  id: string,
+  targetNodeId: string,
+  trigger: object = { type: 'on-enter' },
+) => ({
+  id,
+  targetNodeId,
+  property: 'opacity' as const,
+  durationMs: 400,
+  delayMs: 0,
+  easing: 'linear' as const,
+  trigger: trigger as { type: 'on-enter' },
+  keyframes: [
+    { offset: 0, value: 0 },
+    { offset: 1, value: 1 },
+  ],
+})
+const timed = (
+  root: SceneNode[],
+  tracks: ReturnType<typeof fade>[],
+): PresentationDocument => ({
+  ...rendererFixture,
+  slides: [{ ...fixture, root, timeline: { tracks } }],
+})
+const trackIds = (document: PresentationDocument) =>
+  document.slides[0]!.timeline.tracks.map((t) => t.id)
+const clickOf = (document: PresentationDocument, id: string) =>
+  (
+    document.slides[0]!.timeline.tracks.find((t) => t.id === id)!.trigger as {
+      sequence?: number
+    }
+  ).sequence
+
+test('removing nodes drops their tracks and renumbers click steps', async () => {
+  const { removeNodes } = await import('./scene-graph.ts')
+  const before = timed(
+    [
+      box('a'),
+      box('b', { x: 200 }),
+      group('g', [box('c'), box('d', { x: 120 })], { y: 300 }),
+    ],
+    [
+      fade('ta', 'a', { type: 'on-click', sequence: 1 }),
+      fade('tb', 'b', { type: 'on-click', sequence: 2 }),
+      fade('tc', 'c', { type: 'on-click', sequence: 3 }),
+      fade('tg', 'g'),
+    ],
+  )
+  const after = removeNodes(before, ['a', 'g'])
+  assert.deepEqual(
+    trackIds(after),
+    ['tb'],
+    "a's track and the group's tracks (g and its child c) are gone",
+  )
+  assert.equal(clickOf(after, 'tb'), 1, 'click 2 became click 1')
+  const untouched = removeNodes(timed([box('a'), box('b')], [fade('ta', 'a')]), ['b'])
+  assert.deepEqual(trackIds(untouched), ['ta'])
+})
+
+test('ungrouping drops tracks on the group but keeps its children’s tracks', () => {
+  const before = timed(
+    [group('g', [box('a'), box('b', { x: 200 })])],
+    [fade('tg', 'g'), fade('ta', 'a')],
+  )
+  assert.deepEqual(trackIds(ungroupNode(before, 'g')), ['ta'])
+})
+
+test('grouping and reparenting keep tracks; a dissolved source group loses its own', async () => {
+  const { reparentNode } = await import('./scene-graph.ts')
+  const before = timed(
+    [box('a'), box('b', { x: 200 }), group('solo', [box('c')], { y: 300 })],
+    [fade('ta', 'a'), fade('tc', 'c'), fade('ts', 'solo')],
+  )
+  const grouped = groupNodes(before, slideId, ['a', 'b'], { id: 'pair' })
+  assert.deepEqual(trackIds(grouped), ['ta', 'tc', 'ts'])
+  const moved = reparentNode(grouped, 'c', 'pair')
+  assert.deepEqual(
+    trackIds(moved),
+    ['ta', 'tc'],
+    "c keeps its track; 'solo' dissolved, so its track went with it",
+  )
+})
+
+test('pruneTimeline leaves valid slides untouched', async () => {
+  const { pruneTimeline } = await import('./scene-graph.ts')
+  const slide = timed([box('a')], [fade('ta', 'a', { type: 'on-click', sequence: 1 })])
+    .slides[0]!
+  assert.equal(pruneTimeline(slide), slide)
+})
+
+// ---------------------------------------------------------------------------
+// Animation poses
+
+const anim = (
+  id: string,
+  targetNodeId: string,
+  property: 'x' | 'y' | 'rotation' | 'opacity',
+  from: number,
+  to: number,
+  trigger: object = { type: 'on-enter' },
+  durationMs = 1000,
+) => ({
+  id,
+  targetNodeId,
+  property,
+  durationMs,
+  delayMs: 0,
+  easing: 'linear' as const,
+  trigger: trigger as { type: 'on-enter' },
+  keyframes: [
+    { offset: 0, value: from },
+    { offset: 1, value: to },
+  ],
+})
+const slideWith = (root: SceneNode[], tracks: ReturnType<typeof anim>[]) => ({
+  ...fixture,
+  root,
+  timeline: { tracks },
+})
+const nodeIn = (slide: { root: SceneNode[] }, id: string) =>
+  findNode(slide.root, id)!.node
+
+test('poseSlide adds x/y/rotation offsets and sets opacity absolutely', async () => {
+  const { poseSlide } = await import('./scene-graph.ts')
+  const slide = slideWith(
+    [box('a', { x: 100, y: 50, rotation: 10, opacity: 0.9 })],
+    [
+      anim('slide-in', 'a', 'x', -200, 0),
+      anim('lift', 'a', 'y', 20, 0),
+      anim('turn', 'a', 'rotation', -10, 0),
+      anim('fade', 'a', 'opacity', 0, 1),
+    ],
+  )
+  const start = nodeIn(poseSlide(slide, 0), 'a').transform
+  assert.deepEqual([start.x, start.y, start.rotation, start.opacity], [-100, 70, 0, 0])
+  const half = nodeIn(poseSlide(slide, 500), 'a').transform
+  assert.deepEqual([half.x, half.y, half.rotation, half.opacity], [0, 60, 5, 0.5])
+  const end = nodeIn(poseSlide(slide, 1000), 'a').transform
+  assert.deepEqual([end.x, end.y, end.rotation, end.opacity], [100, 50, 10, 1])
+  assert.equal(slide.root[0]!.transform.x, 100, 'the saved slide is untouched')
+})
+
+test('a track waiting for a click shows its first keyframe until the click', async () => {
+  const { poseSlide, clickStepCount, timelineEnd } = await import('./scene-graph.ts')
+  const slide = slideWith(
+    [box('a'), box('b', { x: 200 })],
+    [
+      anim('a-in', 'a', 'opacity', 0, 1, { type: 'on-click', sequence: 1 }),
+      anim('b-in', 'b', 'opacity', 0, 1, { type: 'after-previous' }),
+    ],
+  )
+  assert.equal(clickStepCount(slide), 1)
+  const before = poseSlide(slide, 5000)
+  assert.deepEqual(
+    [nodeIn(before, 'a').transform.opacity, nodeIn(before, 'b').transform.opacity],
+    [0, 0],
+  )
+  const clicked = { clickTimes: [3000] }
+  const during = poseSlide(slide, 3500, clicked)
+  assert.deepEqual(
+    [nodeIn(during, 'a').transform.opacity, nodeIn(during, 'b').transform.opacity],
+    [0.5, 0],
+  )
+  const after = poseSlide(slide, 4500, clicked)
+  assert.deepEqual(
+    [nodeIn(after, 'a').transform.opacity, nodeIn(after, 'b').transform.opacity],
+    [1, 0.5],
+  )
+  assert.equal(timelineEnd(slide, clicked), 5000)
+  assert.equal(timelineEnd(slide), 0, 'nothing scheduled before the click')
+})
+
+test('the last track wins, missing targets are skipped, and untouched nodes keep identity', async () => {
+  const { poseSlide } = await import('./scene-graph.ts')
+  const other = box('other', { x: 400 })
+  const slide = slideWith(
+    [box('a'), other],
+    [
+      anim('first', 'a', 'opacity', 0, 0),
+      anim('second', 'a', 'opacity', 1, 1),
+      anim('ghost', 'deleted', 'x', 0, 50),
+    ],
+  )
+  const posed = poseSlide(slide, 0)
+  assert.equal(nodeIn(posed, 'a').transform.opacity, 1)
+  assert.equal(posed.root[1], other)
+  const still = slideWith([box('a')], [])
+  assert.equal(poseSlide(still, 0), still, 'no timeline, same slide')
+})
+
+test('poseSlide animates locked nodes and children of groups without refitting the group', async () => {
+  const { poseSlide } = await import('./scene-graph.ts')
+  const g = group('g', [{ ...box('a'), locked: true }, box('b', { x: 150 })], {
+    x: 300,
+    y: 100,
+  })
+  const slide = slideWith([g], [anim('drop', 'a', 'y', -400, 0)])
+  const posed = poseSlide(slide, 0)
+  const posedGroup = posed.root[0] as GroupNode
+  assert.equal(
+    findNode(posed.root, 'a')!.node.transform.y,
+    -400,
+    'locked nodes still animate',
+  )
+  assert.deepEqual(posedGroup.transform, g.transform, 'the group is not refitted')
+  assert.equal(posedGroup.children[1], g.children[1], 'siblings are untouched')
+})
+
+test('settledPose shows every step fired and finished', async () => {
+  const { settledPose } = await import('./scene-graph.ts')
+  const slide = slideWith(
+    [box('a'), box('b', { x: 200 })],
+    [
+      anim('a-in', 'a', 'x', -300, 0),
+      anim('b-in', 'b', 'opacity', 0, 1, { type: 'on-click', sequence: 1 }),
+      anim('b-turn', 'b', 'rotation', 0, 45, { type: 'after-previous' }, 500),
+    ],
+  )
+  const settled = settledPose(slide)
+  assert.deepEqual(
+    [
+      nodeIn(settled, 'a').transform.x,
+      nodeIn(settled, 'b').transform.opacity,
+      nodeIn(settled, 'b').transform.rotation,
+    ],
+    [0, 1, 45],
+  )
+})

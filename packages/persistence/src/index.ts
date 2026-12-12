@@ -17,6 +17,7 @@ export {
   type Migrator,
 } from './migrations.ts'
 export {
+  InvalidDocumentError,
   RevisionConflictError,
   UnreadableDocumentError,
   createDocumentStore,

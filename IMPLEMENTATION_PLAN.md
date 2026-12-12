@@ -17,10 +17,10 @@ Turborepo.
 3. **Typography — complete for the first editor slice.** Rich-text runs,
    font selection, measurement-driven layout and inspector formatting are
    implemented. Bundled fonts and export parity remain open.
-4. **Motion — evaluator and continuity complete; authoring integration next.**
-   Deterministic numeric timelines and cross-slide continuity are implemented.
-   The next slice persists per-slide tracks, lets users author a basic track,
-   and plays click-triggered animations in Present mode. See ADR 0009.
+4. **Motion — authoring and persistence integrated; Present playback in progress.**
+   Schema 3 stores per-slide tracks, the engine can compute animation poses,
+   and the workspace inspector can author basic tracks. Finish click-triggered
+   playback in Present and verify the full author-preview flow. See ADR 0009.
 5. **Local persistence and offline use — complete for the web slice.**
    IndexedDB snapshots, schema migration, recovery, autosave, conflict
    handling and production offline loading are implemented.
@@ -37,16 +37,14 @@ continuity authoring, autosave and offline reopening. Present mode plays
 cross-slide continuity. This is a functional vertical slice, not yet the full
 professional editor described in `IDEA.MD`.
 
-## Next slice — saved animation authoring and playback
+## Current slice — saved animation authoring and playback
 
-1. Add `AnimationTimeline` to each slide and migrate document schema 2 to 3.
-2. Add simple selected-layer controls for a numeric property, start/end values,
-   duration, easing and `on-enter` or `on-click` trigger.
-3. Apply evaluated samples in Present mode without mutating the saved scene.
-   Forward input consumes pending click-trigger steps before changing slides;
-   direct navigation and reduced-motion behavior must remain predictable.
-4. Verify migration, invalid/missing targets, exact start/end frames, click
-   sequencing, continuity transitions, undo/redo and storage recovery.
+1. Schema 3 timelines, the 2 → 3 migration, save validation and track cleanup
+   are integrated.
+2. The workspace inspector can add and edit x/y/rotation/opacity tracks.
+3. Finish Present playback, including click-step input, continuity endpoints,
+   direct navigation and reduced-motion behavior.
+4. Verify the full author-preview flow, persistence recovery and undo/redo.
 
 Implementation details and agent ownership are in
 [`docs/adr/0009-slide-animation-authoring.md`](docs/adr/0009-slide-animation-authoring.md)

@@ -1,4 +1,5 @@
 import type { TextRun } from './rich-text.ts'
+import type { AnimationTimeline } from './motion.ts'
 import { updateNodeDeep } from './scene-graph.ts'
 
 export type Point = { x: number; y: number }
@@ -37,9 +38,15 @@ export type ShapeNode = BaseSceneNode & {
 /** Children use group-local coordinates (ADR 0008). */
 export type GroupNode = BaseSceneNode & { type: 'group'; children: SceneNode[] }
 export type SceneNode = TextNode | ShapeNode | GroupNode
-export type Slide = { id: string; title: string; root: SceneNode[]; background: string }
+export type Slide = {
+  id: string
+  title: string
+  root: SceneNode[]
+  background: string
+  timeline: AnimationTimeline
+}
 export type PresentationDocument = {
-  schemaVersion: 2
+  schemaVersion: 3
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -47,7 +54,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
@@ -56,6 +63,7 @@ export const rendererFixture: PresentationDocument = {
       id: 'slide-01',
       title: 'Make ideas visible.',
       background: '#e9dfcd',
+      timeline: { tracks: [] },
       root: [
         {
           id: 'panel',

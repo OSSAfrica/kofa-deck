@@ -38,6 +38,7 @@ const slideA: Slide = {
   ...source,
   id: 'continuity-a',
   root: source.root.map((item) => tagged(item, item.id)),
+  timeline: { tracks: [] },
 }
 
 const headline = node('headline') as TextNode
@@ -46,6 +47,7 @@ const slideB: Slide = {
   id: 'continuity-b',
   title: 'Identity carries across slides.',
   background: '#f3eee4',
+  timeline: { tracks: [] },
   root: [
     tagged(
       {

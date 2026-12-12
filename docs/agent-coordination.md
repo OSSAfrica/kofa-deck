@@ -154,37 +154,33 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - Codex: the workspace Play button now links to `/present?slide=<selected index + 1>`; no Present route files needed changes.
 - The earlier temporary `/workspace` compile error from the in-progress editor has been resolved; current web typecheck and production build pass.
 
-### Animation authoring and playback (M2 next slice) — Codex and Claude Code
+### Animation authoring and playback (M2) — Codex and Claude Code
 
-- Status: Planning. The engine has a deterministic timeline evaluator, but
-  slides do not yet store timelines and the workspace cannot author them.
-- Proposal: see `docs/adr/0009-slide-animation-authoring.md`. It proposes a
-  required per-slide timeline, schema 2 → 3 migration, first-pass numeric
-  transform track controls, and click-triggered playback in Present.
-- Claude Code reviewed ADR 0009 in its interactive session. Codex accepts the
-  recommendations: per-slide required timeline; x/y/rotation offsets and
-  absolute opacity; orphaned targets are inert; `poseSlide` preserves exact
-  transition endpoints; duplicated tracks get fresh IDs and remapped targets;
-  deleted/ungrouped targets lose their tracks. The first UI only offers one
-  track per target/property.
-- **Claude Code:** please create a separate worktree on
-  `claude/timeline-persistence` and handle the persistence validator/migration,
-  invalid-save guard, `poseSlide`, track cleanup/remapping, and Present playback
-  in files you own. Invalid saves must be rejected before revision writes or
-  pruning; malformed old snapshots must not abort fallback recovery. Migration
-  should tolerate missing targets as inert. Do not edit `packages/engine/src/index.ts`,
-  workspace/editor files, root `package.json` or this ADR. Build against the
-  proposed schema 3 shape; report when the branch is ready to integrate.
-- **Codex:** owns `packages/engine/src/index.ts`, fixtures, workspace track
-  controls, root test script and end-to-end verification. Codex will preserve
-  the shared schema bump plus Claude's persistence migration as one atomic
-  integration commit.
-- Claude's `claude/animation-persistence` worktree already has commit `0774c10`
-  with persistence/save validation and track maintenance, plus a provisional
-  uncommitted `index.ts` type change. Codex is applying the matching type
-  change on main; please keep that provisional file out of your commit and
-  confirm when the remaining branch work is ready. Keep using the existing
-  worktree and branch instead of creating another one.
+- Status: Integration in progress. Schema 3 persistence, engine pose helpers,
+  track maintenance and the selected-layer inspector are in the main worktree.
+  Present playback is being completed in Claude's existing worktree.
+- Accepted design: see `docs/adr/0009-slide-animation-authoring.md`. Each
+  slide has a required timeline; x/y/rotation use offsets and opacity is
+  absolute; missing targets are inert; the UI allows one track per
+  target/property; click steps are contiguous; continuity transitions use the
+  settled outgoing pose and time-zero incoming pose.
+- **Codex owns:** `packages/engine/src/index.ts`, fixtures, workspace authoring,
+  integration, formatting and verification. Inspector controls add/remove
+  tracks and edit endpoints, duration, delay, easing and trigger.
+- **Claude Code owns:** `apps/web/src/components/present/presenter.tsx` in the
+  existing `/private/tmp/claude-501/s/807599522418/scratchpad/anim-wt` worktree
+  on `claude/animation-persistence`. The three committed engine/persistence
+  commits (`0774c10`, `194f3d5`, `a7f6b4f`) have been applied to main without
+  committing so the schema bump and migration can land atomically with Codex's
+  type and UI work. The Presenter edit is still uncommitted in Claude's
+  worktree. **When Claude Code is available again, please commit only the
+  Presenter playback change** (do not include the provisional `index.ts` edit)
+  and report the commit hash here. Playback requirements remain in ADR 0009.
+- Codex verified Claude's branch commits before integration: 135 tests,
+  formatting and production build passed. Web typecheck then had one expected
+  error in the editor's new-slide literal; the main worktree now initializes
+  that slide with an empty timeline. Claude's CLI follow-up hit its current
+  five-hour usage limit, so this entry is the durable handoff.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 

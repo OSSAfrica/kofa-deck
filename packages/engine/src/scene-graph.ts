@@ -8,6 +8,13 @@ import type {
   TextNode,
   Transform,
 } from './index.ts'
+import {
+  evaluateAnimationTrack,
+  resolveTimelineStartTimes,
+  type AnimatableProperty,
+  type AnimationTrack,
+  type TimelineSchedule,
+} from './motion.ts'
 
 /**
  * Scene graph for nested groups (ADR 0008). Pure functions over the document:
@@ -462,16 +469,20 @@ export function ungroupNode(
     return document
   const group = found.node
   if (group.locked) return document
-  return updateChildren(
+  // Tracks aimed at the dissolved group itself are dropped (ADR 0009).
+  return pruneChangedSlides(
     document,
-    found.slide.id,
-    found.parents.at(-1)?.id ?? null,
-    (siblings) =>
-      siblings.flatMap((node) =>
-        node.id === groupId
-          ? group.children.map((child) => bakeIntoParent(group, child))
-          : [node],
-      ),
+    updateChildren(
+      document,
+      found.slide.id,
+      found.parents.at(-1)?.id ?? null,
+      (siblings) =>
+        siblings.flatMap((node) =>
+          node.id === groupId
+            ? group.children.map((child) => bakeIntoParent(group, child))
+            : [node],
+        ),
+    ),
   )
 }
 
@@ -600,6 +611,64 @@ function flattenGroup(group: GroupNode): LeafNode[] {
 }
 
 // ---------------------------------------------------------------------------
+// Timelines follow structure (ADR 0009)
+
+/**
+ * Drops tracks whose target is no longer on the slide and renumbers on-click
+ * steps to 1…n, keeping their order, so the saved timeline stays valid.
+ * Returns the slide unchanged when nothing needs pruning.
+ */
+export function pruneTimeline(slide: Slide): Slide {
+  if (!slide.timeline) return slide
+  const ids = new Set([...walkNodes(slide.root)].map((entry) => entry.node.id))
+  const kept = slide.timeline.tracks.filter((track) => ids.has(track.targetNodeId))
+  const sequences = [
+    ...new Set(
+      kept.flatMap((track) =>
+        track.trigger.type === 'on-click' ? [track.trigger.sequence] : [],
+      ),
+    ),
+  ].sort((a, b) => a - b)
+  const renumber = new Map(sequences.map((sequence, index) => [sequence, index + 1]))
+  const resequenced = sequences.some((sequence, index) => sequence !== index + 1)
+  if (kept.length === slide.timeline.tracks.length && !resequenced) return slide
+  return {
+    ...slide,
+    timeline: {
+      ...slide.timeline,
+      tracks: kept.map((track) =>
+        track.trigger.type === 'on-click' &&
+        renumber.get(track.trigger.sequence) !== track.trigger.sequence
+          ? {
+              ...track,
+              trigger: {
+                ...track.trigger,
+                sequence: renumber.get(track.trigger.sequence)!,
+              },
+            }
+          : track,
+      ),
+    },
+  }
+}
+
+/** Prunes the timelines of slides that an edit replaced; unchanged slides keep their identity. */
+function pruneChangedSlides(
+  before: PresentationDocument,
+  after: PresentationDocument,
+): PresentationDocument {
+  if (before === after) return after
+  let changed = false
+  const slides = after.slides.map((slide, index) => {
+    if (slide === before.slides[index]) return slide
+    const pruned = pruneTimeline(slide)
+    if (pruned !== slide) changed = true
+    return pruned
+  })
+  return changed ? { ...after, slides } : after
+}
+
+// ---------------------------------------------------------------------------
 // Structure editing (layers panel, delete, drag in and out of groups)
 
 /**
@@ -608,6 +677,14 @@ function flattenGroup(group: GroupNode): LeafNode[] {
  * nodes, and nodes inside locked groups, are kept.
  */
 export function removeNodes(
+  document: PresentationDocument,
+  ids: readonly string[],
+): PresentationDocument {
+  return pruneChangedSlides(document, removeWithoutPruning(document, ids))
+}
+
+/** Removal without timeline pruning, for moves where the node comes straight back. */
+function removeWithoutPruning(
   document: PresentationDocument,
   ids: readonly string[],
 ): PresentationDocument {
@@ -710,7 +787,8 @@ export function reparentNode(
   const worldCentre = applyToPoint(world, { x: width / 2, y: height / 2 })
   const worldRotation = (Math.atan2(world[1], world[0]) * 180) / Math.PI
 
-  const removed = removeNodes(document, [id])
+  // Remove without pruning: the node comes straight back, and its tracks with it.
+  const removed = removeWithoutPruning(document, [id])
   const slide = removed.slides.find((item) => item.id === found.slide.id)!
   const parentEntry = newParentId === null ? null : findNode(slide.root, newParentId)
   if (newParentId !== null && !parentEntry) return document // the target dissolved when emptied
@@ -719,7 +797,9 @@ export function reparentNode(
   const parentRotation = (Math.atan2(toParent[1], toParent[0]) * 180) / Math.PI
   const centre = applyToPoint(invert(toParent), worldCentre)
 
-  return updateChildren(removed, slide.id, newParentId, (siblings) => [
+  // Prune at the end: the moved node is back with its tracks, but a group it
+  // emptied may have dissolved.
+  const moved = updateChildren(removed, slide.id, newParentId, (siblings) => [
     ...siblings,
     {
       ...found.node,
@@ -736,6 +816,7 @@ export function reparentNode(
       },
     },
   ])
+  return pruneChangedSlides(document, moved)
 }
 
 // ---------------------------------------------------------------------------
@@ -814,4 +895,109 @@ export function selectionBounds(
     ]
   })
   return corners.length ? boundsOfPoints(corners) : null
+}
+
+// ---------------------------------------------------------------------------
+// Animation poses (ADR 0009)
+
+/** Properties whose keyframes are offsets from the authored value; all others are absolute. */
+const OFFSET_PROPERTIES = new Set<AnimatableProperty>(['x', 'y', 'rotation'])
+
+const firstKeyframe = (track: AnimationTrack) => track.keyframes[0]?.value
+
+/**
+ * The slide as it looks at `timeMs` of its timeline, given the click times so
+ * far. A pure copy: the saved slide is never changed. x, y and rotation
+ * keyframes are offsets from the authored transform; opacity (and any other
+ * property) is absolute. A track that hasn't started yet, such as one waiting
+ * for a click, shows its first keyframe. Tracks apply in order, so the last
+ * one wins for a shared property. Missing targets are skipped. Locked nodes
+ * still animate, and groups are not refitted, so animating one child never
+ * moves its siblings. Untouched slides and subtrees keep their identity.
+ */
+export function poseSlide(
+  slide: Slide,
+  timeMs: number,
+  schedule: TimelineSchedule = { clickTimes: [] },
+): Slide {
+  const tracks = slide.timeline?.tracks ?? []
+  if (tracks.length === 0) return slide
+  const starts = resolveTimelineStartTimes(slide.timeline, schedule)
+  const values = new Map<string, Partial<Record<AnimatableProperty, number>>>()
+  for (const track of tracks) {
+    const start = starts[track.id]
+    const value =
+      start === undefined
+        ? firstKeyframe(track)
+        : (evaluateAnimationTrack(track, Math.max(0, timeMs - start)) ??
+          firstKeyframe(track))
+    if (value === undefined || !Number.isFinite(value)) continue
+    const props = values.get(track.targetNodeId) ?? {}
+    props[track.property] = value
+    values.set(track.targetNodeId, props)
+  }
+  if (values.size === 0) return slide
+
+  const visit = (nodes: SceneNode[]): SceneNode[] => {
+    let changed = false
+    const next = nodes.map((node) => {
+      let posed = node
+      const props = values.get(node.id)
+      if (props) {
+        const transform = { ...node.transform }
+        for (const [property, value] of Object.entries(props) as [
+          AnimatableProperty,
+          number,
+        ][]) {
+          transform[property] = OFFSET_PROPERTIES.has(property)
+            ? node.transform[property] + value
+            : value
+        }
+        posed = { ...node, transform }
+      }
+      if (isGroup(posed)) {
+        const children = visit(posed.children)
+        if (children !== posed.children) posed = { ...posed, children }
+      }
+      if (posed !== node) changed = true
+      return posed
+    })
+    return changed ? next : nodes
+  }
+  const root = visit(slide.root)
+  return root === slide.root ? slide : { ...slide, root }
+}
+
+/** Number of click steps on a slide: on-click sequences run 1…n. */
+export function clickStepCount(slide: Slide): number {
+  const sequences = new Set(
+    (slide.timeline?.tracks ?? []).flatMap((track) =>
+      track.trigger.type === 'on-click' ? [track.trigger.sequence] : [],
+    ),
+  )
+  return sequences.size
+}
+
+/** When the last scheduled track finishes, in timeline milliseconds (0 if nothing is scheduled). */
+export function timelineEnd(
+  slide: Slide,
+  schedule: TimelineSchedule = { clickTimes: [] },
+): number {
+  const tracks = slide.timeline?.tracks ?? []
+  if (tracks.length === 0) return 0
+  const starts = resolveTimelineStartTimes(slide.timeline, schedule)
+  return tracks.reduce((end, track) => {
+    const start = starts[track.id]
+    return start === undefined
+      ? end
+      : Math.max(end, start + track.delayMs + track.durationMs)
+  }, 0)
+}
+
+/** The slide once every click step has fired and every track has finished. */
+export function settledPose(slide: Slide): Slide {
+  const schedule = {
+    clickTimes: Array.from({ length: clickStepCount(slide) }, () => 0),
+  }
+  return poseSlide(slide, timelineEnd(slide, schedule), schedule)
 }

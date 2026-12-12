@@ -557,15 +557,28 @@ export function duplicateSlide(
       ? { ...withId, children: withId.children.map(link) }
       : withId
   }
+  const copiedIds = new Map<string, string>()
   const copy = (node: SceneNode): SceneNode => {
     const copied = { ...node, id: createId() }
+    copiedIds.set(node.id, copied.id)
     return copied.type === 'group'
       ? { ...copied, children: copied.children.map(copy) }
       : copied
   }
 
   const linked: Slide = { ...source, root: source.root.map(link) }
-  const duplicate: Slide = { ...linked, id: createId(), root: linked.root.map(copy) }
+  const root = linked.root.map(copy)
+  // Animations come along, aimed at the copies, with fresh track ids (ADR 0009).
+  const timeline = source.timeline
+    ? {
+        ...source.timeline,
+        tracks: source.timeline.tracks.flatMap((track) => {
+          const targetNodeId = copiedIds.get(track.targetNodeId)
+          return targetNodeId ? [{ ...track, id: createId(), targetNodeId }] : []
+        }),
+      }
+    : source.timeline
+  const duplicate: Slide = { ...linked, id: createId(), root, timeline }
   const slides = [...document.slides]
   slides.splice(index, 1, linked, duplicate)
   return { document: { ...document, slides }, slideId: duplicate.id }

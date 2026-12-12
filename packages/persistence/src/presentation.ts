@@ -5,7 +5,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 2
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 3
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -20,6 +20,25 @@ export const presentationMigrations: readonly Migration[] = [
     // is unchanged; the bump makes older builds refuse decks that contain groups.
     from: 1,
     migrate: (document) => ({ ...document, schemaVersion: 2 }),
+  },
+  {
+    // 2 → 3: per-slide animation timelines (ADR 0009). Existing slides get an
+    // empty timeline; nothing else changes.
+    from: 2,
+    migrate: (document) => {
+      const slides = (document as { slides?: unknown }).slides
+      return {
+        ...document,
+        schemaVersion: 3,
+        slides: Array.isArray(slides)
+          ? slides.map((slide) =>
+              isObject(slide) && !('timeline' in slide)
+                ? { ...slide, timeline: { tracks: [] } }
+                : slide,
+            )
+          : slides,
+      } as VersionedDocument
+    },
   },
 ]
 
@@ -71,6 +90,82 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
   }
 }
 
+const EASINGS = new Set(['linear', 'ease-in', 'ease-out', 'ease-in-out'])
+const ANIMATABLE = new Set<string>(TRANSFORM_KEYS)
+
+/** Same rules as the engine's `isValidAnimationTrack` (motion.ts), so saved and evaluated tracks agree. */
+function isValidTrack(value: unknown): boolean {
+  if (!isObject(value)) return false
+  const {
+    id,
+    targetNodeId,
+    property,
+    durationMs,
+    delayMs,
+    easing,
+    trigger,
+    keyframes,
+  } = value
+  if (typeof id !== 'string' || id.length === 0) return false
+  // A missing target is inert, not an error (ADR 0009): playback skips it.
+  if (typeof targetNodeId !== 'string' || targetNodeId.length === 0) return false
+  if (typeof property !== 'string' || !ANIMATABLE.has(property)) return false
+  if (!Number.isFinite(durationMs) || (durationMs as number) <= 0) return false
+  if (!Number.isFinite(delayMs) || (delayMs as number) < 0) return false
+  if (typeof easing !== 'string' || !EASINGS.has(easing)) return false
+  if (!isObject(trigger)) return false
+  if (trigger.type === 'on-click') {
+    if (!Number.isInteger(trigger.sequence) || (trigger.sequence as number) < 1)
+      return false
+  } else if (
+    trigger.type !== 'on-enter' &&
+    trigger.type !== 'with-previous' &&
+    trigger.type !== 'after-previous'
+  ) {
+    return false
+  }
+  return (
+    Array.isArray(keyframes) &&
+    keyframes.length >= 2 &&
+    keyframes.every(
+      (keyframe, index) =>
+        isObject(keyframe) &&
+        Number.isFinite(keyframe.offset) &&
+        (keyframe.offset as number) >= 0 &&
+        (keyframe.offset as number) <= 1 &&
+        Number.isFinite(keyframe.value) &&
+        (index === 0 ||
+          (keyframe.offset as number) >
+            (keyframes[index - 1] as { offset: number }).offset),
+    )
+  )
+}
+
+/**
+ * A slide's timeline (ADR 0009): every track well formed (its target may be
+ * missing; that track is simply inert), track ids unique, and on-click sequences contiguous from 1. Several
+ * tracks may animate the same property; the last sample wins (ADR 0009).
+ */
+function isValidTimeline(value: unknown): boolean {
+  if (!isObject(value) || !Array.isArray(value.tracks)) return false
+  const trackIds = new Set<string>()
+  const clicks = new Set<number>()
+  for (const track of value.tracks) {
+    if (!isValidTrack(track)) return false
+    const { id, trigger } = track as {
+      id: string
+      trigger: { type: string; sequence?: number }
+    }
+    if (trackIds.has(id)) return false
+    trackIds.add(id)
+    if (trigger.type === 'on-click') clicks.add(trigger.sequence!)
+  }
+  for (let sequence = 1; sequence <= clicks.size; sequence += 1) {
+    if (!clicks.has(sequence)) return false
+  }
+  return true
+}
+
 /** Structural check for the fields persistence and rendering depend on; not a full schema validator. */
 export function isPresentationDocument(
   value: VersionedDocument,
@@ -89,7 +184,10 @@ export function isPresentationDocument(
       )
         return false
       const ids = new Set<string>()
-      return slide.root.every((node) => isValidNode(node, ids, 0))
+      return (
+        slide.root.every((node) => isValidNode(node, ids, 0)) &&
+        isValidTimeline(slide.timeline)
+      )
     })
   )
 }

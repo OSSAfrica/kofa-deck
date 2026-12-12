@@ -23,7 +23,7 @@ const circle = byName('circle') as ShapeNode
 const panel = byName('panel') as ShapeNode
 
 function slide(id: string, root: SceneNode[], background = base.background): Slide {
-  return { id, title: id, root, background }
+  return { id, title: id, root, background, timeline: { tracks: [] } }
 }
 
 const from = slide('from', [tag(headline, 'title'), tag(circle, 'dot'), panel])
@@ -565,4 +565,45 @@ test('linkContinuity pairs two nodes one-to-one; unlinkContinuity removes the li
   assert.equal(unlinked.slides[1]!.root[1]!.continuityId, undefined)
   assert.equal('continuityId' in unlinked.slides[1]!.root[1]!, false)
   assert.equal(linkContinuity(document, 'headline', 'missing'), document)
+})
+
+test('duplicateSlide copies the timeline, aimed at the copied nodes', async () => {
+  const { duplicateSlide } = await import('./continuity.ts')
+  const source = {
+    ...base,
+    timeline: {
+      tracks: [
+        {
+          id: 'fade',
+          targetNodeId: 'headline',
+          property: 'opacity' as const,
+          durationMs: 400,
+          delayMs: 0,
+          easing: 'linear' as const,
+          trigger: { type: 'on-click' as const, sequence: 1 },
+          keyframes: [
+            { offset: 0, value: 0 },
+            { offset: 1, value: 1 },
+          ],
+        },
+      ],
+    },
+  }
+  let n = 0
+  const { document, slideId } = duplicateSlide(
+    { ...rendererFixture, slides: [source] },
+    base.id,
+    () => `new-${++n}`,
+  )
+  const copy = document.slides.find((slide) => slide.id === slideId)!
+  const copiedHeadline = copy.root.find((node) => node.continuityId === 'headline')!
+  assert.equal(copy.timeline.tracks.length, 1)
+  assert.equal(copy.timeline.tracks[0]!.targetNodeId, copiedHeadline.id)
+  assert.notEqual(copy.timeline.tracks[0]!.id, 'fade', 'fresh track id')
+  assert.deepEqual(copy.timeline.tracks[0]!.trigger, { type: 'on-click', sequence: 1 })
+  assert.equal(
+    document.slides[0]!.timeline.tracks[0]!.targetNodeId,
+    'headline',
+    'the source is unchanged',
+  )
 })

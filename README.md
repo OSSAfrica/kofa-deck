@@ -20,7 +20,7 @@ The offline service worker only registers in production builds, so try offline b
 | Route             | What it is                                                                                                                                                           |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/workspace`      | The editor prototype: slide rail, canvas, inspector, rich text formatting, undo and redo, and autosave to this device with recovery and stale-tab conflict handling. |
-| `/present`        | Full-screen presenting with continuity transitions between slides. `?slide=` deep links; arrows, Space or click to move, F for fullscreen, Esc to exit.              |
+| `/present`        | Full-screen presenting with continuity transitions and saved animation timelines. `?slide=` deep links; arrows, Space or click to advance, F for fullscreen, Esc to exit. |
 | `/continuity-lab` | Play, scrub and inspect one continuity transition.                                                                                                                   |
 | `/renderer-lab`   | The same scene rendered through DOM and SVG, for comparison.                                                                                                         |
 | `/`               | Lab home.                                                                                                                                                            |
@@ -30,7 +30,7 @@ Decks are saved in the browser (IndexedDB) and the app keeps working offline aft
 ## Packages
 
 - **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage.
-  - The versioned document model: schema 2, with nested groups.
+  - The versioned document model: schema 3, with nested groups and per-slide animation timelines.
   - Editing commands and undo history.
   - Text layout, including styled runs.
   - The deterministic motion timeline.
@@ -54,7 +54,7 @@ Architecture decisions are recorded in [`docs/adr`](docs/adr):
 | 0006 | Offline app loading              | Proposed |
 | 0007 | Rich text runs and fonts         | Proposed |
 | 0008 | Nested groups                    | Accepted |
-| 0009 | Slide animation authoring        | Draft    |
+| 0009 | Slide animation authoring        | Accepted |
 
 ## Working on this repository
 

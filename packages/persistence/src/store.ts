@@ -1,6 +1,6 @@
 import type { StorageAdapter } from './adapter.ts'
 import { decodeSnapshot, encodeSnapshot, type VersionedDocument } from './envelope.ts'
-import type { Migrator } from './migrations.ts'
+import { FutureSchemaError, type Migrator } from './migrations.ts'
 
 export class RevisionConflictError extends Error {
   readonly documentId: string
@@ -104,6 +104,12 @@ export function createDocumentStore<TDocument extends VersionedDocument>(
   }
 
   async function save(document: TDocument, saveOptions: SaveOptions = {}) {
+    // Refuse to write a document that load would reject: otherwise the newest
+    // revision would be skipped and the reader would quietly fall back.
+    const documentId = document.id
+    if (validate && !validate(document)) {
+      return Promise.reject(new InvalidDocumentError(documentId))
+    }
     return enqueue(document.id, async () => {
       const revisions = await storedRevisions(document.id)
       const head = (await headRevision(document.id)) ?? 0
@@ -162,8 +168,20 @@ export function createDocumentStore<TDocument extends VersionedDocument>(
         })
         continue
       }
-      // FutureSchemaError is not corruption: surface it instead of silently loading older data.
-      const migrated = migrate(decoded.document)
+      // FutureSchemaError is not corruption: surface it instead of silently loading
+      // older data. Any other migration failure means this snapshot is damaged,
+      // so skip it and let an older one load (ADR 0009).
+      let migrated: VersionedDocument
+      try {
+        migrated = migrate(decoded.document)
+      } catch (error) {
+        if (error instanceof FutureSchemaError) throw error
+        skipped.push({
+          revision,
+          reason: `migration failed: ${error instanceof Error ? error.message : String(error)}`,
+        })
+        continue
+      }
       if (validate && !validate(migrated)) {
         skipped.push({ revision, reason: 'document failed validation' })
         continue
@@ -210,5 +228,16 @@ export class UnreadableDocumentError extends Error {
     this.name = 'UnreadableDocumentError'
     this.documentId = documentId
     this.skipped = skipped
+  }
+}
+
+export class InvalidDocumentError extends Error {
+  readonly documentId: string
+  constructor(documentId: string) {
+    super(
+      `Document ${documentId} failed validation, so it was not saved. Earlier saves are unchanged.`,
+    )
+    this.name = 'InvalidDocumentError'
+    this.documentId = documentId
   }
 }

@@ -3,6 +3,7 @@ import test from 'node:test'
 import { rendererFixture, type PresentationDocument } from '@kofa/engine'
 import {
   FutureSchemaError,
+  InvalidDocumentError,
   PRESENTATION_SCHEMA_VERSION,
   isPresentationDocument,
   RevisionConflictError,
@@ -258,7 +259,13 @@ test('createMigrator rejects gaps and duplicates in the chain', () => {
 // ---------------------------------------------------------------------------
 // Schema 2: nested groups (ADR 0008)
 
-const v1Deck = { ...rendererFixture, schemaVersion: 1 } as unknown as VersionedDocument
+const withoutTimelines = (version: number) =>
+  ({
+    ...rendererFixture,
+    schemaVersion: version,
+    slides: rendererFixture.slides.map(({ timeline: _timeline, ...slide }) => slide),
+  }) as unknown as VersionedDocument
+const v1Deck = withoutTimelines(1)
 
 const nestedDeck = (): PresentationDocument => {
   const [panel, orb, eyebrow, headline] = rendererFixture.slides[0]!.root
@@ -314,13 +321,25 @@ const nestedDeck = (): PresentationDocument => {
   }
 }
 
-test('a schema 1 deck saved by an older build opens as schema 2 with its content unchanged', async () => {
+test('a schema 1 deck saved by an older build opens at the current schema with its content unchanged', async () => {
   const adapter = createMemoryAdapter()
   await createDocumentStore({ adapter, migrate: createMigrator(1, []) }).save(v1Deck)
   const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
   assert.equal(loaded?.migrated, true)
-  assert.equal(loaded?.document.schemaVersion, 2)
-  assert.deepEqual({ ...loaded!.document, schemaVersion: 1 }, v1Deck)
+  assert.equal(loaded?.document.schemaVersion, 3)
+  const withoutTimelines = {
+    ...loaded!.document,
+    schemaVersion: 1,
+    slides: loaded!.document.slides.map(({ timeline, ...slide }) => {
+      assert.deepEqual(
+        timeline,
+        { tracks: [] },
+        'migration 2 → 3 adds an empty timeline',
+      )
+      return slide
+    }),
+  }
+  assert.deepEqual(withoutTimelines, v1Deck)
 })
 
 test('nested groups round-trip through storage', async () => {
@@ -406,4 +425,170 @@ test('a deck whose newest save has an invalid group falls back to the previous s
   assert.deepEqual(loaded?.skipped, [
     { revision: 2, reason: 'document failed validation' },
   ])
+})
+
+// ---------------------------------------------------------------------------
+// Schema 3: slide animation timelines (ADR 0009)
+
+const track = (overrides: Record<string, unknown> = {}) => ({
+  id: 'fade-headline',
+  targetNodeId: 'headline',
+  property: 'opacity',
+  durationMs: 600,
+  delayMs: 0,
+  easing: 'ease-out',
+  trigger: { type: 'on-enter' },
+  keyframes: [
+    { offset: 0, value: 0 },
+    { offset: 1, value: 1 },
+  ],
+  ...overrides,
+})
+const animated = (tracks: unknown[]): PresentationDocument =>
+  ({
+    ...rendererFixture,
+    slides: [{ ...rendererFixture.slides[0]!, timeline: { tracks } }],
+  }) as unknown as PresentationDocument
+
+test('a schema 2 deck gains empty timelines when opened', async () => {
+  const adapter = createMemoryAdapter()
+  const v2 = createDocumentStore({ adapter, migrate: createMigrator(2, [], 2) })
+  await v2.save(withoutTimelines(2))
+  const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
+  assert.equal(loaded?.document.schemaVersion, 3)
+  assert.deepEqual(
+    loaded?.document.slides.map((slide) => slide.timeline),
+    [{ tracks: [] }],
+  )
+})
+
+test('a deck with a valid timeline round-trips', async () => {
+  const deck = animated([
+    track(),
+    track({
+      id: 'orb-in',
+      targetNodeId: 'orb',
+      property: 'x',
+      trigger: { type: 'on-click', sequence: 1 },
+    }),
+    track({
+      id: 'orb-turn',
+      targetNodeId: 'orb',
+      property: 'rotation',
+      trigger: { type: 'with-previous' },
+    }),
+    track({
+      id: 'panel',
+      targetNodeId: 'panel',
+      property: 'y',
+      trigger: { type: 'on-click', sequence: 2 },
+    }),
+  ])
+  assert.equal(isPresentationDocument(deck), true)
+  const store = createPresentationStore(createMemoryAdapter())
+  await store.save(deck)
+  assert.deepEqual((await store.load(rendererFixture.id))?.document, deck)
+})
+
+test('several tracks may animate the same property (the last sample wins)', () => {
+  assert.equal(
+    isPresentationDocument(animated([track(), track({ id: 'second', delayMs: 600 })])),
+    true,
+  )
+})
+
+test('tracks may target nodes inside groups', () => {
+  const grouped = nestedDeck()
+  const deck = {
+    ...grouped,
+    slides: [{ ...grouped.slides[0]!, timeline: { tracks: [track()] } }],
+  }
+  assert.equal(isPresentationDocument(deck), true, "'headline' lives in a nested group")
+})
+
+test('the validator enforces the ADR 0009 timeline rules', () => {
+  const cases: [string, unknown[] | 'missing'][] = [
+    ['a slide without a timeline', 'missing'],
+    ['duplicate track ids', [track(), track({ property: 'x' })]],
+    [
+      'click sequences with a gap',
+      [track({ trigger: { type: 'on-click', sequence: 2 } })],
+    ],
+    [
+      'descending keyframes',
+      [
+        track({
+          keyframes: [
+            { offset: 1, value: 0 },
+            { offset: 0.5, value: 1 },
+          ],
+        }),
+      ],
+    ],
+    ['a single keyframe', [track({ keyframes: [{ offset: 0, value: 0 }] })]],
+    ['an unknown easing', [track({ easing: 'bounce' })]],
+    ['an unknown property', [track({ property: 'colour' })]],
+    ['a zero duration', [track({ durationMs: 0 })]],
+    ['an unknown trigger', [track({ trigger: { type: 'on-hover' } })]],
+  ]
+  for (const [name, tracks] of cases) {
+    const deck = tracks === 'missing' ? withoutTimelines(3) : animated(tracks)
+    assert.equal(isPresentationDocument(deck as VersionedDocument), false, name)
+  }
+})
+
+test('a track whose target is missing is inert, not a reason to reject the deck', () => {
+  assert.equal(
+    isPresentationDocument(animated([track({ targetNodeId: 'deleted-layer' })])),
+    true,
+  )
+})
+
+test('a snapshot whose migration throws is skipped and an older one loads', async () => {
+  const adapter = createMemoryAdapter()
+  const current = PRESENTATION_SCHEMA_VERSION as number
+  await createPresentationStore(adapter).save(animated([track()]))
+  // A later save from a buggy build: right schema number, unmigratable shape.
+  await createDocumentStore({
+    adapter,
+    migrate: createMigrator(current, [], current),
+  }).save({
+    id: rendererFixture.id,
+    schemaVersion: 1,
+  } as VersionedDocument)
+  const brokenChain = createDocumentStore<PresentationDocument>({
+    adapter,
+    migrate: createMigrator(
+      current,
+      [
+        ...[...Array(current - 1).keys()].map((index) => ({
+          from: index + 1,
+          migrate: () => {
+            throw new Error('cannot migrate')
+          },
+        })),
+      ],
+      1,
+    ),
+    validate: isPresentationDocument,
+  })
+  const loaded = await brokenChain.load(rendererFixture.id)
+  assert.equal(loaded?.revision, 1)
+  assert.match(loaded!.skipped[0]!.reason, /migration failed: cannot migrate/)
+})
+
+test('the save guard refuses an invalid document and leaves earlier saves untouched', async () => {
+  const adapter = createMemoryAdapter()
+  const store = createPresentationStore(adapter)
+  await store.save(animated([track()]))
+  const before = new Map(adapter.entries)
+  await assert.rejects(
+    store.save(animated([track({ durationMs: 0 })])),
+    (error: unknown) =>
+      error instanceof InvalidDocumentError && error.documentId === rendererFixture.id,
+  )
+  assert.deepEqual(new Map(adapter.entries), before, 'nothing written, nothing pruned')
+  const loaded = await store.load(rendererFixture.id)
+  assert.equal(loaded?.revision, 1)
+  assert.equal(loaded?.recovered, false)
 })

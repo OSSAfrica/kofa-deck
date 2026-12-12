@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { rendererFixture } from '@kofa/engine'
+import { PRESENTATION_SCHEMA_VERSION } from '@kofa/persistence'
 import { prepareBackup } from './presentation-backup.ts'
 import { takeUnloadBackup, writeUnloadBackup } from './unload-backup.ts'
 
@@ -11,12 +12,17 @@ globalThis.localStorage = {
   removeItem: (key: string) => void memory.delete(key),
 } as Storage
 
-const v1 = { ...rendererFixture, schemaVersion: 1, title: 'Closed on the old build' }
+const v1 = {
+  ...rendererFixture,
+  schemaVersion: 1,
+  title: 'Closed on the old build',
+  slides: rendererFixture.slides.map(({ timeline: _timeline, ...slide }) => slide),
+}
 
 test('a backup written by a schema 1 build is upgraded on the next load', () => {
   writeUnloadBackup(v1 as never, 3)
   const restored = takeUnloadBackup(rendererFixture.id, 3, prepareBackup)
-  assert.equal(restored?.schemaVersion, 2)
+  assert.equal(restored?.schemaVersion, PRESENTATION_SCHEMA_VERSION)
   assert.equal(restored?.title, 'Closed on the old build')
   assert.equal(memory.size, 0, 'the backup is consumed')
 })

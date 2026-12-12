@@ -58,6 +58,10 @@ import {
   worldDeltaToParent,
   type History,
   type HistoryCommitOptions,
+  type AnimatableProperty,
+  type AnimationTimeline,
+  type AnimationTrack,
+  type Easing,
   type PresentationDocument,
   type SceneNode,
   type TextNode,
@@ -112,6 +116,8 @@ export function WorkspaceEditor({
   })
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
   const [continuityTargetId, setContinuityTargetId] = useState('')
+  const [newAnimationProperty, setNewAnimationProperty] =
+    useState<AnimatableProperty>('opacity')
   useEffect(() => setContinuityTargetId(''), [selectedNodeId, selectedSlideId])
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
@@ -126,6 +132,17 @@ export function WorkspaceEditor({
   const selectedNode = selectedNodeId
     ? findNode(slide.root, selectedNodeId)?.node
     : undefined
+  const animationTracks = selectedNode
+    ? slide.timeline.tracks.filter((track) => track.targetNodeId === selectedNode.id)
+    : []
+  const availableAnimationProperties = animationProperties.filter(
+    (property) => !animationTracks.some((track) => track.property === property),
+  )
+  const selectedAnimationProperty = availableAnimationProperties.includes(
+    newAnimationProperty,
+  )
+    ? newAnimationProperty
+    : (availableAnimationProperties[0] ?? 'opacity')
   const continuityMatches = selectedNode?.continuityId
     ? document.slides.flatMap((item) =>
         item.id === slide.id
@@ -490,6 +507,7 @@ export function WorkspaceEditor({
       title: `Slide ${current.slides.length + 1}`,
       background: '#fbfaf7',
       root: [] as SceneNode[],
+      timeline: { tracks: [] },
     }
     commitDocument((document) => ({
       ...document,
@@ -520,6 +538,109 @@ export function WorkspaceEditor({
   const unlinkSelectedNode = () => {
     if (!selectedNode) return
     commitDocument((current) => unlinkContinuity(current, selectedNode.id))
+  }
+
+  const addAnimationTrack = (property: AnimatableProperty) => {
+    if (!selectedNode || animationTracks.some((track) => track.property === property))
+      return
+
+    const fromValue =
+      property === 'opacity' ? 0 : property === 'x' ? -120 : property === 'y' ? -80 : -8
+    const toValue = property === 'opacity' ? selectedNode.transform.opacity : 0
+    const track: AnimationTrack = {
+      id: crypto.randomUUID(),
+      targetNodeId: selectedNode.id,
+      property,
+      durationMs: 550,
+      delayMs: 0,
+      easing: 'ease-out',
+      trigger: { type: 'on-enter' },
+      keyframes: [
+        { offset: 0, value: fromValue },
+        { offset: 1, value: toValue },
+      ],
+    }
+
+    commitEdit((current) =>
+      updateSlideTimeline(current, slide.id, (timeline) => ({
+        ...timeline,
+        tracks: [...timeline.tracks, track],
+      })),
+    )
+  }
+
+  const updateAnimationTrack = (
+    trackId: string,
+    update: (track: AnimationTrack) => AnimationTrack,
+  ) => {
+    commitEdit((current) =>
+      updateSlideTimeline(current, slide.id, (timeline) => ({
+        ...timeline,
+        tracks: timeline.tracks.map((track) =>
+          track.id === trackId ? update(track) : track,
+        ),
+      })),
+    )
+  }
+
+  const removeAnimationTrack = (trackId: string) => {
+    commitEdit((current) =>
+      updateSlideTimeline(current, slide.id, (timeline) => {
+        const tracks = timeline.tracks.filter((track) => track.id !== trackId)
+        return { ...timeline, tracks: compactClickSequences(tracks) }
+      }),
+    )
+  }
+
+  const setAnimationTrigger = (
+    track: AnimationTrack,
+    trigger: 'on-enter' | 'on-click',
+  ) => {
+    const sequence =
+      trigger === 'on-click'
+        ? track.trigger.type === 'on-click'
+          ? track.trigger.sequence
+          : Math.max(
+              0,
+              ...slide.timeline.tracks.flatMap((item) =>
+                item.trigger.type === 'on-click' ? [item.trigger.sequence] : [],
+              ),
+            ) + 1
+        : undefined
+
+    commitEdit((current) =>
+      updateSlideTimeline(current, slide.id, (timeline) => ({
+        ...timeline,
+        tracks: compactClickSequences(
+          timeline.tracks.map((item) =>
+            item.id === track.id
+              ? {
+                  ...item,
+                  trigger:
+                    trigger === 'on-enter'
+                      ? { type: 'on-enter' as const }
+                      : { type: 'on-click' as const, sequence: sequence! },
+                }
+              : item,
+          ),
+        ),
+      })),
+    )
+  }
+
+  const setAnimationSequence = (trackId: string, sequence: number) => {
+    commitEdit((current) =>
+      updateSlideTimeline(current, slide.id, (timeline) => ({
+        ...timeline,
+        tracks: compactClickSequences(
+          timeline.tracks.map((track) =>
+            track.id === trackId && track.trigger.type === 'on-click'
+              ? { ...track, trigger: { type: 'on-click', sequence } }
+              : track,
+          ),
+        ),
+      })),
+    )
   }
 
   const addNode = (type: 'text' | 'shape') => {
@@ -989,6 +1110,260 @@ export function WorkspaceEditor({
                   )}
                 </section>
 
+                <section
+                  className="border-t border-[var(--border)] pt-4"
+                  aria-labelledby="animation-heading"
+                >
+                  <h3
+                    id="animation-heading"
+                    className="mb-2 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
+                  >
+                    Animation
+                  </h3>
+                  <p className="mb-3 text-[10px] leading-4 text-[var(--foreground-muted)]">
+                    Add a fade or motion offset. Present plays the timeline.
+                  </p>
+                  <div className="mb-3 flex items-center gap-2">
+                    <select
+                      aria-label="Animation property"
+                      className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-50"
+                      value={selectedAnimationProperty}
+                      disabled={availableAnimationProperties.length === 0}
+                      onChange={(event) =>
+                        setNewAnimationProperty(
+                          event.target.value as AnimatableProperty,
+                        )
+                      }
+                    >
+                      {availableAnimationProperties.map((property) => (
+                        <option key={property} value={property}>
+                          {animationPropertyLabel(property)}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={availableAnimationProperties.length === 0}
+                      onClick={() => addAnimationTrack(selectedAnimationProperty)}
+                    >
+                      Add track
+                    </Button>
+                  </div>
+                  {animationTracks.length === 0 ? (
+                    <p className="text-[10px] text-[var(--foreground-faint)]">
+                      No animation tracks on this layer.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {animationTracks.map((track) => {
+                        const isOpacity = track.property === 'opacity'
+                        const maxClickSequence = Math.max(
+                          0,
+                          ...slide.timeline.tracks.flatMap((item) =>
+                            item.trigger.type === 'on-click'
+                              ? [item.trigger.sequence]
+                              : [],
+                          ),
+                        )
+                        const from = track.keyframes[0]?.value ?? 0
+                        const to = track.keyframes.at(-1)?.value ?? 0
+                        const updateEndpoint = (index: number, value: number) => {
+                          if (!Number.isFinite(value)) return
+                          const nextValue = isOpacity
+                            ? Math.min(1, Math.max(0, value))
+                            : value
+                          updateAnimationTrack(track.id, (current) => ({
+                            ...current,
+                            keyframes: current.keyframes.map((keyframe, at) =>
+                              at === index
+                                ? { ...keyframe, value: nextValue }
+                                : keyframe,
+                            ),
+                          }))
+                        }
+
+                        return (
+                          <div
+                            key={track.id}
+                            className="space-y-2 rounded-md border border-[var(--border)] p-2.5"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="min-w-0 flex-1 truncate text-[10px] font-medium">
+                                {animationPropertyLabel(track.property)}
+                              </span>
+                              <button
+                                type="button"
+                                className="text-[10px] text-[var(--foreground-faint)] hover:text-[var(--foreground)]"
+                                aria-label={`Remove ${animationPropertyLabel(track.property)} animation`}
+                                onClick={() => removeAnimationTrack(track.id)}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
+                                <span>From {isOpacity ? 'opacity' : 'offset'}</span>
+                                <Input
+                                  type="number"
+                                  step="any"
+                                  min={isOpacity ? 0 : undefined}
+                                  max={isOpacity ? 1 : undefined}
+                                  value={from}
+                                  onFocus={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onBlur={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onChange={(event) =>
+                                    updateEndpoint(0, Number(event.target.value))
+                                  }
+                                />
+                              </label>
+                              <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
+                                <span>To {isOpacity ? 'opacity' : 'offset'}</span>
+                                <Input
+                                  type="number"
+                                  step="any"
+                                  min={isOpacity ? 0 : undefined}
+                                  max={isOpacity ? 1 : undefined}
+                                  value={to}
+                                  onFocus={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onBlur={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onChange={(event) =>
+                                    updateEndpoint(
+                                      track.keyframes.length - 1,
+                                      Number(event.target.value),
+                                    )
+                                  }
+                                />
+                              </label>
+                              <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
+                                <span>Duration (ms)</span>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  step={50}
+                                  value={track.durationMs}
+                                  onFocus={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onBlur={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onChange={(event) => {
+                                    const durationMs = Number(event.target.value)
+                                    if (!Number.isFinite(durationMs) || durationMs <= 0)
+                                      return
+                                    updateAnimationTrack(track.id, (current) => ({
+                                      ...current,
+                                      durationMs,
+                                    }))
+                                  }}
+                                />
+                              </label>
+                              <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
+                                <span>Trigger</span>
+                                <select
+                                  aria-label={`${animationPropertyLabel(track.property)} trigger`}
+                                  className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                                  value={
+                                    track.trigger.type === 'on-click'
+                                      ? 'on-click'
+                                      : 'on-enter'
+                                  }
+                                  onChange={(event) =>
+                                    setAnimationTrigger(
+                                      track,
+                                      event.target.value as 'on-enter' | 'on-click',
+                                    )
+                                  }
+                                >
+                                  <option value="on-enter">On enter</option>
+                                  <option value="on-click">On click</option>
+                                </select>
+                              </label>
+                              <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
+                                <span>Easing</span>
+                                <select
+                                  aria-label={`${animationPropertyLabel(track.property)} easing`}
+                                  className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                                  value={track.easing}
+                                  onChange={(event) =>
+                                    updateAnimationTrack(track.id, (current) => ({
+                                      ...current,
+                                      easing: event.target.value as Easing,
+                                    }))
+                                  }
+                                >
+                                  <option value="linear">Linear</option>
+                                  <option value="ease-in">Ease in</option>
+                                  <option value="ease-out">Ease out</option>
+                                  <option value="ease-in-out">Ease in and out</option>
+                                </select>
+                              </label>
+                              {track.trigger.type === 'on-click' && (
+                                <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
+                                  <span>Click step</span>
+                                  <select
+                                    aria-label={`${animationPropertyLabel(track.property)} click step`}
+                                    className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                                    value={track.trigger.sequence}
+                                    onChange={(event) =>
+                                      setAnimationSequence(
+                                        track.id,
+                                        Number(event.target.value),
+                                      )
+                                    }
+                                  >
+                                    {Array.from(
+                                      { length: maxClickSequence + 1 },
+                                      (_, index) => index + 1,
+                                    ).map((sequence) => (
+                                      <option key={sequence} value={sequence}>
+                                        {sequence}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
+                              <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
+                                <span>Delay (ms)</span>
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  step={50}
+                                  value={track.delayMs}
+                                  onFocus={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onBlur={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onChange={(event) => {
+                                    const delayMs = Number(event.target.value)
+                                    if (!Number.isFinite(delayMs) || delayMs < 0) return
+                                    updateAnimationTrack(track.id, (current) => ({
+                                      ...current,
+                                      delayMs,
+                                    }))
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </section>
+
                 {selectedNode.type === 'text' && (
                   <section
                     className="border-t border-[var(--border)] pt-4"
@@ -1259,6 +1634,65 @@ function updateTextNode(
   return updateNodeDeep(document, nodeId, (node) =>
     node.type === 'text' ? update(node) : node,
   )
+}
+
+const animationProperties = [
+  'opacity',
+  'x',
+  'y',
+  'rotation',
+] as const satisfies readonly AnimatableProperty[]
+
+function compactClickSequences(tracks: AnimationTrack[]) {
+  const sequences = [
+    ...new Set(
+      tracks.flatMap((track) =>
+        track.trigger.type === 'on-click' ? [track.trigger.sequence] : [],
+      ),
+    ),
+  ].sort((a, b) => a - b)
+  const compact = new Map(sequences.map((sequence, index) => [sequence, index + 1]))
+
+  return tracks.map((track) =>
+    track.trigger.type === 'on-click'
+      ? {
+          ...track,
+          trigger: {
+            type: 'on-click' as const,
+            sequence: compact.get(track.trigger.sequence)!,
+          },
+        }
+      : track,
+  )
+}
+
+function animationPropertyLabel(property: AnimatableProperty) {
+  switch (property) {
+    case 'x':
+      return 'Horizontal motion'
+    case 'y':
+      return 'Vertical motion'
+    case 'rotation':
+      return 'Rotation'
+    case 'opacity':
+      return 'Fade'
+  }
+}
+
+function updateSlideTimeline(
+  document: PresentationDocument,
+  slideId: string,
+  update: (timeline: AnimationTimeline) => AnimationTimeline,
+): PresentationDocument {
+  let changed = false
+  const slides = document.slides.map((slide) => {
+    if (slide.id !== slideId) return slide
+    const timeline = update(slide.timeline)
+    if (timeline === slide.timeline) return slide
+    changed = true
+    return { ...slide, timeline }
+  })
+  return changed ? { ...document, slides } : document
 }
 
 function withTextState(node: TextNode, text: string, runs: TextNode['runs']) {
