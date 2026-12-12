@@ -1,0 +1,35 @@
+import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import { LabStoreProvider } from '../state/lab-store'
+import appCss from '../styles.css?url'
+
+export const Route = createRootRoute({
+  head: () => ({
+    meta: [
+      { charSet: 'utf-8' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { title: 'Kofa Deck · Creative Engine Lab' },
+      {
+        name: 'description',
+        content: 'Experiments for the open source Kofa Deck presentation engine.',
+      },
+    ],
+    links: [{ rel: 'stylesheet', href: appCss }],
+  }),
+  component: RootDocument,
+})
+
+function RootDocument() {
+  return (
+    <html lang="en">
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        <LabStoreProvider>
+          <Outlet />
+        </LabStoreProvider>
+        <Scripts />
+      </body>
+    </html>
+  )
+}

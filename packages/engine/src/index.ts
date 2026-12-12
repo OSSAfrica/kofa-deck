@@ -1,0 +1,239 @@
+export type Point = { x: number; y: number }
+export type Size = { width: number; height: number }
+export type Transform = Point &
+  Size & { rotation: number; opacity: number; zIndex: number }
+export type TextStyle = {
+  fontFamily: string
+  fontSize: number
+  fontWeight: number
+  lineHeight: number
+  letterSpacing: number
+  textAlign: 'left' | 'center' | 'right'
+  wrap: boolean
+}
+export type BaseSceneNode = {
+  id: string
+  name: string
+  visible: boolean
+  locked: boolean
+  transform: Transform
+}
+export type TextNode = BaseSceneNode & {
+  type: 'text'
+  text: string
+  fill: string
+  typography: TextStyle
+}
+export type ShapeNode = BaseSceneNode & {
+  type: 'shape'
+  fill: string
+  style?: { borderRadius?: string }
+}
+export type SceneNode = TextNode | ShapeNode
+export type Slide = { id: string; title: string; root: SceneNode[]; background: string }
+export type PresentationDocument = {
+  schemaVersion: 1
+  id: string
+  title: string
+  format: { type: 'fixed'; width: number; height: number }
+  slides: Slide[]
+}
+
+export const rendererFixture: PresentationDocument = {
+  schemaVersion: 1,
+  id: 'renderer-study',
+  title: 'Make ideas visible',
+  format: { type: 'fixed', width: 960, height: 540 },
+  slides: [
+    {
+      id: 'slide-01',
+      title: 'Make ideas visible.',
+      background: '#e9dfcd',
+      root: [
+        {
+          id: 'panel',
+          type: 'shape',
+          name: 'Warm panel',
+          visible: true,
+          locked: false,
+          transform: {
+            x: 538,
+            y: 0,
+            width: 422,
+            height: 540,
+            rotation: 0,
+            opacity: 1,
+            zIndex: 0,
+          },
+          fill: '#d5a17f',
+        },
+        {
+          id: 'orb',
+          type: 'shape',
+          name: 'Accent circle',
+          visible: true,
+          locked: false,
+          transform: {
+            x: 660,
+            y: 105,
+            width: 110,
+            height: 110,
+            rotation: 0,
+            opacity: 1,
+            zIndex: 1,
+          },
+          fill: '#c77d5c',
+          style: { borderRadius: '50%' },
+        },
+        {
+          id: 'eyebrow',
+          type: 'text',
+          name: 'Eyebrow',
+          visible: true,
+          locked: false,
+          transform: {
+            x: 110,
+            y: 175,
+            width: 360,
+            height: 24,
+            rotation: 0,
+            opacity: 1,
+            zIndex: 2,
+          },
+          text: 'SCENE FIXTURE · 16:9',
+          fill: '#945b40',
+          typography: {
+            fontFamily: 'monospace',
+            fontSize: 13,
+            fontWeight: 400,
+            lineHeight: 1.2,
+            letterSpacing: 2,
+            textAlign: 'left',
+            wrap: false,
+          },
+        },
+        {
+          id: 'headline',
+          type: 'text',
+          name: 'Headline',
+          visible: true,
+          locked: false,
+          transform: {
+            x: 110,
+            y: 210,
+            width: 470,
+            height: 230,
+            rotation: 0,
+            opacity: 1,
+            zIndex: 3,
+          },
+          text: 'Make ideas visible.',
+          fill: '#282925',
+          typography: {
+            fontFamily: 'Georgia, serif',
+            fontSize: 76,
+            fontWeight: 400,
+            lineHeight: 0.96,
+            letterSpacing: 0,
+            textAlign: 'left',
+            wrap: true,
+          },
+        },
+      ],
+    },
+  ],
+}
+
+export function moveNode(
+  document: PresentationDocument,
+  nodeId: string,
+  position: Point,
+): PresentationDocument {
+  return updateNode(document, nodeId, (node) => ({
+    ...node,
+    transform: { ...node.transform, ...position },
+  }))
+}
+
+export function resizeNode(
+  document: PresentationDocument,
+  nodeId: string,
+  size: Size,
+): PresentationDocument {
+  if (
+    !Number.isFinite(size.width) ||
+    !Number.isFinite(size.height) ||
+    size.width <= 0 ||
+    size.height <= 0
+  )
+    return document
+  return updateNode(document, nodeId, (node) => ({
+    ...node,
+    transform: { ...node.transform, width: size.width, height: size.height },
+  }))
+}
+
+export function updateText(
+  document: PresentationDocument,
+  nodeId: string,
+  text: string,
+): PresentationDocument {
+  return updateNode(document, nodeId, (node) =>
+    node.type === 'text' ? { ...node, text } : node,
+  )
+}
+
+export function updateTextStyle(
+  document: PresentationDocument,
+  nodeId: string,
+  typography: Partial<TextStyle>,
+): PresentationDocument {
+  return updateNode(document, nodeId, (node) =>
+    node.type === 'text' && isValidTextStyle(typography)
+      ? { ...node, typography: { ...node.typography, ...typography } }
+      : node,
+  )
+}
+
+function isValidTextStyle(style: Partial<TextStyle>) {
+  return (
+    (style.fontSize === undefined ||
+      (Number.isFinite(style.fontSize) && style.fontSize > 0)) &&
+    (style.lineHeight === undefined ||
+      (Number.isFinite(style.lineHeight) && style.lineHeight > 0)) &&
+    (style.letterSpacing === undefined || Number.isFinite(style.letterSpacing))
+  )
+}
+
+function updateNode(
+  document: PresentationDocument,
+  nodeId: string,
+  update: (node: SceneNode) => SceneNode,
+): PresentationDocument {
+  let changed = false
+  const slides = document.slides.map((slide) => ({
+    ...slide,
+    root: slide.root.map((node) => {
+      if (node.id !== nodeId || node.locked) return node
+      const next = update(node)
+      if (next !== node) changed = true
+      return next
+    }),
+  }))
+  return changed ? { ...document, slides } : document
+}
+
+export { layoutText } from './text-layout.ts'
+export type { FontMetrics, MeasureText, TextLayout } from './text-layout.ts'
+export { evaluateAnimationTrack, evaluateTimelineAt } from './motion.ts'
+export type {
+  AnimatableProperty,
+  AnimationSample,
+  AnimationTimeline,
+  AnimationTrack,
+  AnimationTrigger,
+  Easing,
+  Keyframe,
+  TimelineSchedule,
+} from './motion.ts'
+export { resolveTimelineStartTimes } from './motion.ts'

@@ -1,0 +1,123 @@
+'use client'
+
+import {
+  createChange,
+  createResize,
+  createViewport,
+  css,
+  definePrimitive,
+  live,
+} from '@ui-sdk/core'
+import { createParts } from '@ui-sdk/react/primitive'
+
+type Box = { x: number; y: number; width: number; height: number }
+type Viewport = { x: number; y: number; zoom: number }
+type CanvasOptions = {
+  boxes: Record<string, Box>
+  viewport: Viewport
+  onBoxesChange: (boxes: Record<string, Box>) => void
+  onViewportChange: (viewport: Viewport) => void
+}
+type CanvasState = CanvasOptions & { draft: import('@ui-sdk/core').ResizeDraft | null }
+
+export const canvasPrimitive = definePrimitive({
+  name: 'presentation-canvas',
+  options: {
+    boxes: 'value',
+    viewport: 'value',
+    onBoxesChange: 'callback',
+    onViewportChange: 'callback',
+  },
+  state: (options: CanvasOptions): CanvasState => ({ ...options, draft: null }),
+  controlled: ['boxes', 'viewport'],
+  live: ['draft', 'viewport'],
+  sync: (options: CanvasOptions) => ({
+    boxes: options.boxes,
+    viewport: options.viewport,
+  }),
+  api: (context) => {
+    const change = createChange(context)
+
+    return {
+      resize: createResize(context, {
+        boxes: (state) => state.boxes,
+        draft: 'draft',
+        set: (boxes, details) => change('boxes', boxes, details),
+      }),
+      viewport: createViewport(context, {
+        key: 'viewport',
+        surface: () => context.element('frame'),
+        set: (viewport, details) => change('viewport', viewport, details),
+      }),
+    }
+  },
+  slots: (slot) => ({
+    root: slot({
+      live: live((state) => ({
+        'data-dragging': state.draft ? '' : undefined,
+      })),
+    }),
+    frame: slot({
+      attrs: () => ({
+        tabindex: '0',
+        'aria-label':
+          'Presentation canvas. Drag empty space to pan and use Control or Command with the wheel to zoom.',
+        style: css({ position: 'relative', overflow: 'clip', 'touch-action': 'none' }),
+      }),
+      on: {
+        wheel: (event, { api }) => api.viewport.wheel(event),
+        pointerdown: (event, { el, api }) => {
+          if (event.target === el) api.viewport.pointerdown(event)
+        },
+        keydown: (event, { api }) => api.viewport.keydown(event),
+      },
+    }),
+    world: slot({
+      attrs: () => ({ style: css({ position: 'absolute', left: 0, top: 0 }) }),
+      live: live((state, { api }) => ({ style: api.viewport.style(state) })),
+      on: {
+        pointerdown: (event, { el, api }) => {
+          if (event.target === el) api.viewport.pointerdown(event)
+        },
+      },
+    }),
+    box: slot<{ id: string }>({
+      props: { id: 'string' },
+      attrs: (state, { props, api }) => ({
+        'data-node-id': props.id,
+        style: api.resize.boxStyle(state, props.id),
+      }),
+      live: live((state, { props, api }) => ({
+        style: api.resize.style(state, props.id),
+      })),
+      on: {
+        pointerdown: (event, { el, api, props }) =>
+          api.resize.pointerdown(event, props.id, 'move', el!),
+      },
+    }),
+    handle: slot<{ id: string; edge: import('@ui-sdk/core').ResizeHandle }>({
+      props: { id: 'string', edge: 'string' },
+      attrs: (_state, { props, api }) => api.resize.handleAttrs(props.edge),
+      on: {
+        pointerdown: (event, { el, api, props }) =>
+          api.resize.pointerdown(event, props.id, props.edge, el!),
+        keydown: (event, { api, props }) =>
+          api.resize.keydown(event, props.id, props.edge),
+      },
+    }),
+  }),
+})
+
+export const {
+  Root: CanvasRoot,
+  Frame: CanvasFrame,
+  World: CanvasWorld,
+  Box: CanvasBox,
+  Handle: CanvasHandle,
+} = createParts(canvasPrimitive, {
+  root: 'div',
+  frame: 'div',
+  world: 'div',
+  box: 'div',
+  handle: 'button',
+})

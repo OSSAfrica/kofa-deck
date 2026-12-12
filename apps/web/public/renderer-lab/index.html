@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f5f1" />
+    <title>Renderer Lab · Kofa Deck</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Kofa Deck Lab home"
+        ><span class="brand-mark">K</span><span>Kofa <b>Deck</b></span></a
+      >
+      <div class="breadcrumb">
+        <span>Creative Engine Lab</span><span class="slash">/</span
+        ><strong>Renderer study</strong>
+      </div>
+      <div class="top-meta">
+        <span class="live-dot"></span>Local experiment
+        <span class="version">M0 · 01</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="rail" aria-label="Lab experiments">
+        <div class="rail-label">LAB</div>
+        <button class="rail-item active" aria-label="Renderer study">
+          <span>◫</span><small>Render</small>
+        </button>
+        <button class="rail-item" disabled aria-label="Typography study coming later">
+          <span>¶</span><small>Type</small>
+        </button>
+        <button class="rail-item" disabled aria-label="Motion study coming later">
+          <span>⌁</span><small>Motion</small>
+        </button>
+        <div class="rail-bottom">
+          <span class="rail-dot"></span><small>offline</small>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">EXPERIMENT 01 <span>·</span> MILESTONE ZERO</p>
+            <h1>Renderer study</h1>
+            <p class="subhead">
+              One scene, two rendering approaches. Compare geometry and interaction
+              before we commit.
+            </p>
+          </div>
+          <button id="resetButton" class="quiet-button">
+            <span>↺</span> Reset scene
+          </button>
+        </div>
+
+        <div class="study-bar">
+          <div class="study-title">
+            <span class="study-index">01</span>
+            <div>
+              <strong>Editorial cover</strong
+              ><small>Shared scene fixture <span>·</span> 16:9</small>
+            </div>
+          </div>
+          <div class="renderer-switch" role="group" aria-label="Choose renderer">
+            <button class="switch-option selected" data-renderer="dom">DOM</button>
+            <button class="switch-option" data-renderer="svg">SVG</button>
+          </div>
+          <div class="study-meta">
+            <span id="rendererLabel">HTML renderer</span
+            ><span class="meta-divider"></span><span>Scene v0.1</span>
+          </div>
+        </div>
+
+        <div class="stage-wrap">
+          <div class="stage-toolbar">
+            <span><i class="tiny-grid"></i> STAGE</span
+            ><span class="zoom-label">100%</span>
+          </div>
+          <div class="stage-area">
+            <div
+              id="stage"
+              class="slide-stage"
+              aria-label="Presentation slide preview"
+            ></div>
+          </div>
+          <div class="stage-footer">
+            <span
+              ><b class="keycap">⌘</b> + drag to pan
+              <span class="footer-sep">·</span> drag object to reposition</span
+            ><span>1920 × 1080 <span class="footer-sep">·</span> 16:9</span>
+          </div>
+        </div>
+
+        <section class="notes-row">
+          <span class="notes-icon">i</span>
+          <p>
+            <strong>What we're measuring</strong> — fidelity, selection behavior,
+            pointer interaction and how cleanly the scene model stays independent from
+            its renderer.
+          </p>
+          <span class="notes-tag">POC-01</span>
+        </section>
+      </section>
+
+      <aside class="inspector">
+        <div class="inspector-head">
+          <div>
+            <p class="eyebrow">SCENE INSPECTOR</p>
+            <h2>Fixture</h2>
+          </div>
+          <button class="more-button" aria-label="More options">···</button>
+        </div>
+        <div class="inspector-section">
+          <div class="section-head"><span>OBJECTS</span><span>03</span></div>
+          <div id="objectList" class="object-list"></div>
+        </div>
+        <div class="inspector-section properties">
+          <div class="section-head">
+            <span>SELECTED OBJECT</span><span class="selection-state">READY</span>
+          </div>
+          <label class="field-label" for="objectId">Node ID</label>
+          <div id="objectId" class="code-field">—</div>
+          <div class="field-grid">
+            <div>
+              <label class="field-label" for="posX">X position</label>
+              <div class="number-field">
+                <input id="posX" type="number" /><span>px</span>
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="posY">Y position</label>
+              <div class="number-field">
+                <input id="posY" type="number" /><span>px</span>
+              </div>
+            </div>
+          </div>
+          <p class="hint">Drag the object on the slide or edit coordinates here.</p>
+        </div>
+        <div class="inspector-section model-section">
+          <div class="section-head"><span>CANONICAL SCENE</span><span>JSON</span></div>
+          <pre id="sceneJson"></pre>
+        </div>
+        <div class="inspector-foot">
+          <span class="saved-mark">✓</span> Fixture state held in this tab
+        </div>
+      </aside>
+    </main>
+    <script src="./main.js"></script>
+  </body>
+</html>

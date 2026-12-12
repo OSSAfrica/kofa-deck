@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.output/
+.tanstack/
+.data/
+.env
+.env.*
+!.env.example
+drizzle/meta/_journal.json
+
+.references/
+.idea/

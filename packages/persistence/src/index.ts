@@ -1,0 +1,34 @@
+export { createMemoryAdapter, type StorageAdapter } from './adapter.ts'
+export {
+  SNAPSHOT_ENVELOPE_VERSION,
+  SNAPSHOT_FORMAT,
+  checksum,
+  decodeSnapshot,
+  encodeSnapshot,
+  isVersionedDocument,
+  type DecodedSnapshot,
+  type SnapshotEnvelope,
+  type VersionedDocument,
+} from './envelope.ts'
+export {
+  FutureSchemaError,
+  createMigrator,
+  type Migration,
+  type Migrator,
+} from './migrations.ts'
+export {
+  RevisionConflictError,
+  UnreadableDocumentError,
+  createDocumentStore,
+  type DocumentStore,
+  type DocumentStoreOptions,
+  type LoadResult,
+  type SaveOptions,
+  type SkippedSnapshot,
+} from './store.ts'
+export {
+  PRESENTATION_SCHEMA_VERSION,
+  createPresentationStore,
+  isPresentationDocument,
+  presentationMigrations,
+} from './presentation.ts'

@@ -1,0 +1,254 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { rendererFixture, type PresentationDocument } from '@kofa/engine'
+import {
+  FutureSchemaError,
+  RevisionConflictError,
+  UnreadableDocumentError,
+  createDocumentStore,
+  createMemoryAdapter,
+  createMigrator,
+  createPresentationStore,
+  decodeSnapshot,
+  encodeSnapshot,
+  type StorageAdapter,
+  type VersionedDocument,
+} from './index.ts'
+
+const fixedClock = () => new Date('2026-12-12T12:00:00.000Z')
+const retitled = (title: string): PresentationDocument => ({
+  ...rendererFixture,
+  title,
+})
+
+test('save then load round-trips the presentation document', async () => {
+  const store = createPresentationStore(createMemoryAdapter(), { now: fixedClock })
+  const { revision } = await store.save(rendererFixture)
+  const loaded = await store.load(rendererFixture.id)
+  assert.equal(revision, 1)
+  assert.deepEqual(loaded?.document, rendererFixture)
+  assert.equal(loaded?.revision, 1)
+  assert.equal(loaded?.savedAt, '2026-12-12T12:00:00.000Z')
+  assert.equal(loaded?.recovered, false)
+  assert.equal(loaded?.migrated, false)
+})
+
+test('load returns undefined for an unknown document', async () => {
+  const store = createPresentationStore(createMemoryAdapter())
+  assert.equal(await store.load('missing'), undefined)
+})
+
+test('each save increments the revision and keeps only the configured history', async () => {
+  const adapter = createMemoryAdapter()
+  const store = createPresentationStore(adapter, { keepPreviousRevisions: 1 })
+  for (const title of ['a', 'b', 'c', 'd']) await store.save(retitled(title))
+  const revisionKeys = [...adapter.entries.keys()].filter((key) =>
+    key.includes('/rev/'),
+  )
+  assert.equal(revisionKeys.length, 2)
+  const loaded = await store.load(rendererFixture.id)
+  assert.equal(loaded?.revision, 4)
+  assert.equal(loaded?.document.title, 'd')
+})
+
+test('expectedRevision rejects a save made from a stale copy', async () => {
+  const store = createPresentationStore(createMemoryAdapter())
+  await store.save(rendererFixture, { expectedRevision: 0 })
+  await store.save(retitled('tab A'), { expectedRevision: 1 })
+  await assert.rejects(
+    store.save(retitled('tab B'), { expectedRevision: 1 }),
+    (error: unknown) =>
+      error instanceof RevisionConflictError &&
+      error.expectedRevision === 1 &&
+      error.actualRevision === 2,
+  )
+  assert.equal((await store.load(rendererFixture.id))?.document.title, 'tab A')
+})
+
+test('overlapping saves are serialized and never reuse a revision', async () => {
+  const store = createPresentationStore(createMemoryAdapter())
+  const results = await Promise.all(
+    ['x', 'y', 'z'].map((title) => store.save(retitled(title))),
+  )
+  assert.deepEqual(
+    results.map((result) => result.revision),
+    [1, 2, 3],
+  )
+  assert.equal((await store.load(rendererFixture.id))?.document.title, 'z')
+})
+
+test('a corrupted newest snapshot falls back to the previous revision', async () => {
+  const adapter = createMemoryAdapter()
+  const store = createPresentationStore(adapter)
+  await store.save(retitled('good'))
+  await store.save(retitled('newest'))
+  const newestKey = [...adapter.entries.keys()].find((key) =>
+    key.endsWith('/rev/0000000002'),
+  )!
+  adapter.entries.set(newestKey, adapter.entries.get(newestKey)!.slice(0, 40))
+
+  const loaded = await store.load(rendererFixture.id)
+  assert.equal(loaded?.document.title, 'good')
+  assert.equal(loaded?.revision, 1)
+  assert.equal(loaded?.recovered, true)
+  assert.deepEqual(loaded?.skipped, [
+    { revision: 2, reason: 'envelope is not valid JSON' },
+  ])
+})
+
+test('a payload edited without updating the checksum is rejected', async () => {
+  const raw = encodeSnapshot(rendererFixture, 1, fixedClock())
+  const envelope = JSON.parse(raw)
+  envelope.payload = envelope.payload.replace('Make ideas visible', 'Tampered')
+  assert.deepEqual(decodeSnapshot(JSON.stringify(envelope)), {
+    ok: false,
+    reason: 'checksum mismatch',
+  })
+})
+
+test('a crash after writing the snapshot but before moving head still loads the new revision', async () => {
+  const adapter = createMemoryAdapter()
+  let failHead = false
+  const flaky: StorageAdapter = {
+    ...adapter,
+    async set(key, value) {
+      if (failHead && key.endsWith('/head')) throw new Error('power loss')
+      return adapter.set(key, value)
+    },
+  }
+  const store = createPresentationStore(flaky)
+  await store.save(retitled('first'))
+  failHead = true
+  await assert.rejects(store.save(retitled('second')), /power loss/)
+  failHead = false
+
+  const loaded = await store.load(rendererFixture.id)
+  assert.equal(
+    loaded?.document.title,
+    'first',
+    'head still points at the committed revision',
+  )
+  const { revision } = await store.save(retitled('third'))
+  assert.equal(revision, 3, 'the orphaned revision number is not reused')
+})
+
+test('a crash before the snapshot is written leaves the previous revision intact', async () => {
+  const adapter = createMemoryAdapter()
+  const store = createPresentationStore(adapter)
+  await store.save(retitled('safe'))
+  const broken = createPresentationStore({
+    ...adapter,
+    async set() {
+      throw new Error('quota exceeded')
+    },
+  })
+  await assert.rejects(broken.save(retitled('lost')), /quota exceeded/)
+  assert.equal((await store.load(rendererFixture.id))?.document.title, 'safe')
+})
+
+test('load throws UnreadableDocumentError when every snapshot is damaged', async () => {
+  const adapter = createMemoryAdapter()
+  const store = createPresentationStore(adapter)
+  await store.save(rendererFixture)
+  for (const key of adapter.entries.keys()) {
+    if (key.includes('/rev/')) adapter.entries.set(key, '{}')
+  }
+  await assert.rejects(
+    store.load(rendererFixture.id),
+    (error: unknown) =>
+      error instanceof UnreadableDocumentError && error.skipped.length === 1,
+  )
+})
+
+test('documents that fail validation are skipped', async () => {
+  const adapter = createMemoryAdapter()
+  const store = createPresentationStore(adapter)
+  await store.save(retitled('valid'))
+  const generic = createDocumentStore({ adapter, migrate: createMigrator(1, []) })
+  await generic.save({ id: rendererFixture.id, schemaVersion: 1 } as VersionedDocument)
+  const loaded = await store.load(rendererFixture.id)
+  assert.equal(loaded?.document.title, 'valid')
+  assert.deepEqual(loaded?.skipped, [
+    { revision: 2, reason: 'document failed validation' },
+  ])
+})
+
+test('list and remove manage stored documents, including ids with slashes', async () => {
+  const store = createPresentationStore(createMemoryAdapter())
+  await store.save(rendererFixture)
+  await store.save({ ...rendererFixture, id: 'team/q3 plan' })
+  assert.deepEqual(await store.list(), ['renderer-study', 'team/q3 plan'])
+  await store.remove('team/q3 plan')
+  assert.deepEqual(await store.list(), ['renderer-study'])
+  assert.equal(await store.load('team/q3 plan'), undefined)
+})
+
+type V1 = { id: string; schemaVersion: 1; name: string }
+type V3 = { id: string; schemaVersion: 3; title: string; tags: string[] }
+
+const migrations = [
+  {
+    from: 1,
+    migrate: (doc: VersionedDocument) => ({
+      id: doc.id,
+      schemaVersion: 2,
+      title: (doc as V1).name,
+    }),
+  },
+  {
+    from: 2,
+    migrate: (doc: VersionedDocument) => ({ ...doc, schemaVersion: 3, tags: [] }),
+  },
+]
+
+test('older snapshots are migrated step by step on load', async () => {
+  const adapter = createMemoryAdapter()
+  const v1Store = createDocumentStore<V1>({ adapter, migrate: createMigrator(1, []) })
+  await v1Store.save({ id: 'doc', schemaVersion: 1, name: 'Old deck' } satisfies V1)
+
+  const v3Store = createDocumentStore<V3>({
+    adapter,
+    migrate: createMigrator(3, migrations, 1),
+  })
+  const loaded = await v3Store.load('doc')
+  assert.deepEqual(loaded?.document, {
+    id: 'doc',
+    schemaVersion: 3,
+    title: 'Old deck',
+    tags: [],
+  })
+  assert.equal(loaded?.migrated, true)
+})
+
+test('a document from a newer app version is refused, not silently downgraded', async () => {
+  const adapter = createMemoryAdapter()
+  await createDocumentStore({ adapter, migrate: createMigrator(1, []) }).save(
+    retitled('v1'),
+  )
+  await createDocumentStore({
+    adapter,
+    migrate: createMigrator(
+      2,
+      [{ from: 1, migrate: (d) => ({ ...d, schemaVersion: 2 }) }],
+      1,
+    ),
+  }).save({
+    ...rendererFixture,
+    schemaVersion: 2,
+  } as unknown as VersionedDocument)
+  await assert.rejects(
+    createPresentationStore(adapter).load(rendererFixture.id),
+    FutureSchemaError,
+  )
+})
+
+test('createMigrator rejects gaps and duplicates in the chain', () => {
+  assert.throws(
+    () => createMigrator(3, [migrations[0]!], 1),
+    /Missing migration from schema 2/,
+  )
+  assert.throws(
+    () => createMigrator(2, [migrations[0]!, migrations[0]!], 1),
+    /Duplicate migration/,
+  )
+})

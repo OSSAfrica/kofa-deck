@@ -1,0 +1,68 @@
+@import '@ui-sdk/core/layer.css';
+@import 'tailwindcss';
+
+@theme {
+  --color-background: #f6f5f1;
+  --color-surface: #fbfaf7;
+  --color-surface-muted: #f0efea;
+  --color-foreground: #282925;
+  --color-foreground-muted: #777970;
+  --color-foreground-faint: #999990;
+  --color-border: #e4e2dc;
+  --color-accent: #a45139;
+  --color-accent-strong: #8b452f;
+  --color-ring: #a45139;
+  --font-editorial: Georgia, 'Times New Roman', serif;
+}
+
+:root {
+  color-scheme: light;
+  --background: #f6f5f1;
+  --surface: #fbfaf7;
+  --surface-muted: #f0efea;
+  --foreground: #282925;
+  --foreground-muted: #777970;
+  --foreground-faint: #999990;
+  --border: #e4e2dc;
+  --accent: #a45139;
+  --accent-strong: #8b452f;
+  --ring: #a45139;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.presentation-canvas[data-dragging],
+.presentation-canvas[data-dragging] * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

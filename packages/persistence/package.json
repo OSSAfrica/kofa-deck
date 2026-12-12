@@ -1,0 +1,22 @@
+{
+  "name": "@kofa/persistence",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./indexeddb": "./src/indexeddb-adapter.ts"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test src/index.test.ts src/indexeddb-adapter.test.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@kofa/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "~5.8.3"
+  }
+}
