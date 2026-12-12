@@ -1,5 +1,6 @@
 import type { SceneNode, ShapeNode, Slide, TextNode, Transform } from './index.ts'
 import { evaluateAnimationTrack, type Easing } from './motion.ts'
+import { normalizeRuns, type TextRun } from './rich-text.ts'
 
 /**
  * Cross-slide continuity ("smart animate"): nodes that share a `continuityId`
@@ -310,11 +311,44 @@ function crossfadeCopy(
       rotation: geometry.rotation,
       opacity,
     },
+    ...withScaledRuns(node, scale),
     typography: {
       ...node.typography,
       fontSize: node.typography.fontSize * scale,
       letterSpacing: node.typography.letterSpacing * scale,
     },
+  }
+}
+
+/** Runs compared in canonical form, so equivalent spellings of the same styling match. */
+function sameRuns(a: TextNode, b: TextNode) {
+  return (
+    JSON.stringify(normalizeRuns(a.text, a.runs)) ===
+    JSON.stringify(normalizeRuns(b.text, b.runs))
+  )
+}
+
+/**
+ * For crossfade copies, which scale as a whole: run font sizes and letter
+ * spacing are absolute, so they scale with the copy. (A morph needs no
+ * scaling: it only happens when both slides have identical runs.) At a scale
+ * of 1 the original runs pass through, keeping end frames exact.
+ */
+function withScaledRuns(node: TextNode, scale: number): { runs?: TextRun[] } {
+  if (!node.runs || scale === 1) return node.runs ? { runs: node.runs } : {}
+  return {
+    runs: node.runs.map((run) => ({
+      ...run,
+      style: {
+        ...run.style,
+        ...(run.style.fontSize === undefined
+          ? {}
+          : { fontSize: run.style.fontSize * scale }),
+        ...(run.style.letterSpacing === undefined
+          ? {}
+          : { letterSpacing: run.style.letterSpacing * scale }),
+      },
+    })),
   }
 }
 
@@ -332,13 +366,14 @@ function mixNode(
   const fill = mixColor(from.fill, to.fill, t) ?? base.fill
   if (from.type === 'text' && to.type === 'text') {
     const text = t < 0.5 ? from : to
+    const fontSize = lerp(from.typography.fontSize, to.typography.fontSize, t)
     return {
       ...text,
       transform,
       fill,
       typography: {
         ...text.typography,
-        fontSize: lerp(from.typography.fontSize, to.typography.fontSize, t),
+        fontSize,
         lineHeight: lerp(from.typography.lineHeight, to.typography.lineHeight, t),
         letterSpacing: lerp(
           from.typography.letterSpacing,
@@ -381,6 +416,7 @@ function nonInterpolable(
     if (a.fontWeight !== b.fontWeight) differs.push('fontWeight')
     if (a.textAlign !== b.textAlign) differs.push('textAlign')
     if (a.wrap !== b.wrap) differs.push('wrap')
+    if (differs.length === 0 && !sameRuns(from, to)) differs.push('runs')
     if (
       differs.length === 0 &&
       textLines &&

@@ -87,7 +87,9 @@ const slideB: Slide = {
         ...headline,
         transform: { ...headline.transform, x: 430, y: 124, width: 440, height: 150 },
         typography: { ...headline.typography, fontSize: 52 },
-        fill: '#8b452f',
+        fill: '#282925',
+        // Mixed styles: "visible." in italic terracotta (ADR 0007).
+        runs: [{ start: 11, end: 19, style: { fontStyle: 'italic', fill: '#a45139' } }],
       },
       'headline',
     ),

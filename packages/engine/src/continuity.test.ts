@@ -347,3 +347,81 @@ test('mixColor interpolates hex colours in OKLab and rejects others', () => {
     'linear-gradient(red, blue)',
   )
 })
+
+test('different text runs crossfade; equal runs morph unchanged', () => {
+  const styled = tag(
+    {
+      ...headline,
+      runs: [
+        { start: 11, end: 19, style: { fontStyle: 'italic' as const, fontSize: 90 } },
+      ],
+    },
+    'title',
+  )
+  const plainVersion = tag(headline, 'title')
+  assert.deepEqual(
+    planContinuity(slide('a', [plainVersion]), slide('b', [styled])).matched[0]!
+      .crossfade,
+    ['runs'],
+  )
+
+  const smaller = tag(
+    {
+      ...styled,
+      typography: { ...styled.typography, fontSize: styled.typography.fontSize / 2 },
+    },
+    'title',
+  )
+  const plan = planContinuity(slide('a', [styled]), slide('b', [smaller]), {
+    durationMs: 1000,
+    easing: 'linear',
+  })
+  assert.deepEqual(plan.matched[0]!.crossfade, [], 'same runs on both sides morph')
+  const mid = layer(evaluateContinuityAt(plan, 500), 'match:title')!.node as TextNode
+  assert.equal(mid.typography.fontSize, styled.typography.fontSize * 0.75)
+  assert.equal(
+    mid.runs?.[0]?.style.fontSize,
+    90,
+    'absolute run sizes equal on both slides stay put',
+  )
+  assert.deepEqual(
+    layer(evaluateContinuityAt(plan, 0), 'match:title')!.node,
+    styled,
+    'first frame exact',
+  )
+  assert.deepEqual(
+    layer(evaluateContinuityAt(plan, 1000), 'match:title')!.node,
+    smaller,
+    'last frame exact',
+  )
+})
+
+test('crossfade copies scale their run sizes with the copy', () => {
+  const big = tag(
+    {
+      ...headline,
+      text: 'Old',
+      runs: [{ start: 0, end: 3, style: { fontSize: 100, letterSpacing: 4 } }],
+    },
+    'title',
+  )
+  const small = tag(
+    {
+      ...headline,
+      text: 'New',
+      typography: {
+        ...headline.typography,
+        fontSize: headline.typography.fontSize / 2,
+      },
+    },
+    'title',
+  )
+  const plan = planContinuity(slide('a', [big]), slide('b', [small]), {
+    durationMs: 1000,
+    easing: 'linear',
+  })
+  const out = layer(evaluateContinuityAt(plan, 500), 'match:title:out')!
+    .node as TextNode
+  assert.equal(out.runs?.[0]?.style.fontSize, 75)
+  assert.equal(out.runs?.[0]?.style.letterSpacing, 3)
+})
