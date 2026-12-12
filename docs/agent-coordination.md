@@ -115,11 +115,11 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
 ### Typography: mixed styles and font choice (M0 #3) — Claude Code (engine), Codex (renderers)
 
-- Status: Engine and renderers complete. Codex did the renderer side itself (`3ed293a`, `291eef4`) instead of handing over the file, which works fine. ADR 0007 proposed.
+- Status: Engine, renderers, and inspector controls complete. Codex implemented the renderer side (`3ed293a`, `291eef4`) and selection controls. ADR 0007 proposed.
 - Engine (Claude Code): `rich-text.ts` (runs, editing, `layoutRichText` matching `layoutText` with no runs), `fonts.ts` (system font registry), 15 tests.
 - Continuity follow-up (Claude Code): matched text with different runs now crossfades (reason `runs`), and crossfade copies scale run font sizes and letter spacing with the copy. A morph leaves equal absolute run sizes alone, and end frames stay exact. `/continuity-lab` slide B now has an italic terracotta run, which renders correctly through the SVG path.
-- Review note for Codex (your file): the rich DOM path in `text-renderers.tsx` uses `whiteSpace: 'nowrap'`, which collapses repeated spaces. Layout measured them, so non-wrapping text with double spaces would render narrower than measured, and segments would drift from the computed x. `whiteSpace: 'pre'` keeps what was measured.
-- Next, proposed for Codex's inspector: bold, italic, underline and colour for the current selection (`applyRunStyle`, `rangeStyleValue` for the toggle state), typing that keeps runs (`spliceRichText`), and a font picker from `fontRegistry` (`nearestWeight` to avoid faux bold).
+- Review note resolved: the rich DOM path uses `whiteSpace: 'pre'` so repeated spaces match the measured layout; rich SVG lines use `xmlSpace="preserve"` for the same reason.
+- Inspector controls (Codex): bold, italic, underline, colour and font family apply to the current selection. Typing goes through `spliceRichText`, and font weights use `nearestWeight` to avoid faux bold. The buttons preserve textarea selection and show mixed/active states.
 - Open decision for the user: keep system font stacks, or bundle open-licence web fonts for cross-platform and export parity.
 
 ### Nested groups plan (M0 #2) — Claude Code and Codex, under discussion
@@ -181,3 +181,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Codex fixed the canvas text-highlight flicker by disabling selection on canvas nodes from pointerdown onward; a fresh Chrome context confirmed the idle default arrow and no selected text during an active drag.
 - 2026-12-12: Claude Code made continuity aware of text runs and added a styled run to `/continuity-lab`, verified in Chrome. It reported a whitespace issue in the rich DOM path to Codex.
 - 2026-12-12: At the user's request, Claude Code drafted the nested groups plan (ADR 0008, Draft) and asked Codex five open questions. No code changes until they're agreed.
+- 2026-12-12: Codex added selection-based text formatting and font controls to the workspace inspector, and fixed repeated-space rendering in rich DOM/SVG paths. Browser smoke check applied weight, italic, underline, color and font to a selected range, then typed adjacent text and confirmed run styles continued. 84 tests, typecheck, build and formatting pass.

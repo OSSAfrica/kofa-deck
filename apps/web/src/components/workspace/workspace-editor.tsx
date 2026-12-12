@@ -2,27 +2,38 @@
 
 import {
   ArrowLeft,
+  Bold,
+  Italic,
   Play,
   Presentation,
   Redo,
   Shapes3,
   TextTool,
   Undo,
+  Underline,
 } from 'reicon-react'
 import {
+  applyRunStyle,
   commitHistory,
   createHistory,
+  findFont,
+  fontRegistry,
   moveNode,
   redoHistory,
+  nearestWeight,
+  primaryFamily,
+  rangeStyleValue,
   rendererFixture,
   resizeNode,
+  spliceRichText,
   undoHistory,
-  updateText,
   updateTextStyle,
   type History,
   type HistoryCommitOptions,
   type PresentationDocument,
   type SceneNode,
+  type TextNode,
+  type TextRunStylePatch,
 } from '@kofa/engine'
 import { useMeasure } from '@uidotdev/usehooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -60,10 +71,97 @@ export function WorkspaceEditor({
   const historyRef = useRef(history)
   const documentRef = useRef(document)
   const editGroup = useRef(false)
+  const [textSelection, setTextSelection] = useState({
+    nodeId: '',
+    start: 0,
+    end: 0,
+  })
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
   const nodes = slide.root
   const selectedNode = nodes.find((node) => node.id === selectedNodeId)
+  const selectedTextNode = selectedNode?.type === 'text' ? selectedNode : null
+  const currentTextSelection =
+    selectedTextNode && textSelection.nodeId === selectedTextNode.id
+      ? textSelection
+      : { nodeId: selectedTextNode?.id ?? '', start: 0, end: 0 }
+  const hasTextSelection = currentTextSelection.end > currentTextSelection.start
+  const selectedFontFamily = selectedTextNode
+    ? hasTextSelection
+      ? rangeStyleValue(
+          selectedTextNode.text,
+          selectedTextNode.runs ?? [],
+          selectedTextNode.typography,
+          selectedTextNode.fill,
+          currentTextSelection.start,
+          currentTextSelection.end,
+          'fontFamily',
+        )
+      : selectedTextNode.typography.fontFamily
+    : ''
+  const selectedFontWeight =
+    selectedTextNode && hasTextSelection
+      ? rangeStyleValue(
+          selectedTextNode.text,
+          selectedTextNode.runs ?? [],
+          selectedTextNode.typography,
+          selectedTextNode.fill,
+          currentTextSelection.start,
+          currentTextSelection.end,
+          'fontWeight',
+        )
+      : (selectedTextNode?.typography.fontWeight ?? 400)
+  const selectedFontStyle =
+    selectedTextNode && hasTextSelection
+      ? rangeStyleValue(
+          selectedTextNode.text,
+          selectedTextNode.runs ?? [],
+          selectedTextNode.typography,
+          selectedTextNode.fill,
+          currentTextSelection.start,
+          currentTextSelection.end,
+          'fontStyle',
+        )
+      : 'normal'
+  const selectedUnderline =
+    selectedTextNode && hasTextSelection
+      ? rangeStyleValue(
+          selectedTextNode.text,
+          selectedTextNode.runs ?? [],
+          selectedTextNode.typography,
+          selectedTextNode.fill,
+          currentTextSelection.start,
+          currentTextSelection.end,
+          'underline',
+        )
+      : false
+  const selectedTextFill =
+    selectedTextNode && hasTextSelection
+      ? rangeStyleValue(
+          selectedTextNode.text,
+          selectedTextNode.runs ?? [],
+          selectedTextNode.typography,
+          selectedTextNode.fill,
+          currentTextSelection.start,
+          currentTextSelection.end,
+          'fill',
+        )
+      : (selectedTextNode?.fill ?? '#282925')
+  const isBold = typeof selectedFontWeight === 'number' && selectedFontWeight >= 600
+  const isItalic = selectedFontStyle === 'italic'
+  const isUnderlined = selectedUnderline === true
+  const selectedFont =
+    typeof selectedFontFamily === 'string' ? findFont(selectedFontFamily) : undefined
+  const fontWeightNormal = selectedFont ? nearestWeight(selectedFont, 400) : 400
+  const fontWeightBold = selectedFont ? nearestWeight(selectedFont, 700) : 700
+  const fontFamilyValue =
+    selectedFontFamily === 'mixed' ? '__mixed__' : selectedFontFamily
+  const customFontFamily =
+    typeof selectedFontFamily === 'string' && !selectedFont ? selectedFontFamily : null
+  const colorValue =
+    typeof selectedTextFill === 'string' && /^#[\da-f]{6}$/i.test(selectedTextFill)
+      ? selectedTextFill
+      : '#282925'
   const stageWidth = stageSize.width ?? 640
   const stageHeight = stageSize.height ?? 360
   const widthForHeight = stageHeight * (document.format.width / document.format.height)
@@ -97,6 +195,48 @@ export function WorkspaceEditor({
     },
     [commitDocument],
   )
+
+  const recordTextSelection = (nodeId: string, start: number, end: number) => {
+    const next = { nodeId, start, end }
+    setTextSelection(next)
+  }
+
+  const applyTextStyle = (patch: TextRunStylePatch) => {
+    if (!selectedTextNode || !hasTextSelection) return
+
+    const { start, end } = currentTextSelection
+    editGroup.current = false
+    commitDocument((current) =>
+      updateTextNode(current, selectedTextNode.id, (node) => ({
+        ...node,
+        runs: applyRunStyle(node.text, node.runs ?? [], start, end, patch),
+      })),
+    )
+  }
+
+  const updateSelectedText = (
+    text: string,
+    selectionStart: number,
+    selectionEnd: number,
+  ) => {
+    if (!selectedTextNode) return
+
+    const nodeId = selectedTextNode.id
+    commitEdit((current) =>
+      updateTextNode(current, nodeId, (node) => {
+        const change = findTextChange(node.text, text)
+        const updated = spliceRichText(
+          node.text,
+          node.runs ?? [],
+          change.start,
+          change.deleteCount,
+          change.insert,
+        )
+        return withTextState(node, updated.text, updated.runs)
+      }),
+    )
+    recordTextSelection(nodeId, selectionStart, selectionEnd)
+  }
 
   const restoreHistory = useCallback(
     (
@@ -520,13 +660,131 @@ export function WorkspaceEditor({
                         onBlur={() => {
                           editGroup.current = false
                         }}
+                        onSelect={(event) =>
+                          recordTextSelection(
+                            selectedNode.id,
+                            event.currentTarget.selectionStart,
+                            event.currentTarget.selectionEnd,
+                          )
+                        }
                         onChange={(event) =>
-                          commitEdit((current) =>
-                            updateText(current, selectedNode.id, event.target.value),
+                          updateSelectedText(
+                            event.currentTarget.value,
+                            event.currentTarget.selectionStart,
+                            event.currentTarget.selectionEnd,
                           )
                         }
                       />
                     </label>
+                    <div
+                      className="mt-3 flex items-center gap-1"
+                      role="group"
+                      aria-label="Text formatting"
+                    >
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className={`size-7 ${isBold ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                        aria-label="Bold"
+                        aria-pressed={selectedFontWeight === 'mixed' ? 'mixed' : isBold}
+                        disabled={!hasTextSelection}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() =>
+                          applyTextStyle({
+                            fontWeight: isBold ? fontWeightNormal : fontWeightBold,
+                          })
+                        }
+                      >
+                        <Bold size={14} weight={isBold ? 'Filled' : 'Outline'} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className={`size-7 ${isItalic ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                        aria-label="Italic"
+                        aria-pressed={
+                          selectedFontStyle === 'mixed' ? 'mixed' : isItalic
+                        }
+                        disabled={!hasTextSelection}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() =>
+                          applyTextStyle({
+                            fontStyle: isItalic ? 'normal' : 'italic',
+                          })
+                        }
+                      >
+                        <Italic size={14} weight={isItalic ? 'Filled' : 'Outline'} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className={`size-7 ${isUnderlined ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                        aria-label="Underline"
+                        aria-pressed={
+                          selectedUnderline === 'mixed' ? 'mixed' : isUnderlined
+                        }
+                        disabled={!hasTextSelection}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => applyTextStyle({ underline: !isUnderlined })}
+                      >
+                        <Underline
+                          size={14}
+                          weight={isUnderlined ? 'Filled' : 'Outline'}
+                        />
+                      </Button>
+                      <label className="ml-auto flex shrink-0 items-center">
+                        <span className="sr-only">Text color</span>
+                        <Input
+                          aria-label={
+                            selectedTextFill === 'mixed'
+                              ? 'Text color, mixed selection'
+                              : 'Text color'
+                          }
+                          type="color"
+                          className="size-7 cursor-pointer p-1"
+                          value={colorValue}
+                          disabled={!hasTextSelection}
+                          onFocus={() => {
+                            editGroup.current = false
+                          }}
+                          onChange={(event) =>
+                            applyTextStyle({ fill: event.currentTarget.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        <span className="sr-only">Font family</span>
+                        <select
+                          aria-label="Font family"
+                          className="h-7 max-w-24 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-50"
+                          value={fontFamilyValue}
+                          disabled={!hasTextSelection}
+                          onFocus={() => {
+                            editGroup.current = false
+                          }}
+                          onChange={(event) =>
+                            applyTextStyle({ fontFamily: event.currentTarget.value })
+                          }
+                        >
+                          {selectedFontFamily === 'mixed' ? (
+                            <option value="__mixed__">Mixed fonts</option>
+                          ) : null}
+                          {customFontFamily ? (
+                            <option value={customFontFamily}>
+                              {primaryFamily(customFontFamily)}
+                            </option>
+                          ) : null}
+                          {fontRegistry.map((font) => (
+                            <option key={font.id} value={font.stack}>
+                              {font.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
                     <label className="mt-3 block space-y-1 text-[10px] text-[var(--foreground-muted)]">
                       <span>Font size</span>
                       <Input
@@ -618,6 +876,64 @@ export function WorkspaceEditor({
       </div>
     </main>
   )
+}
+
+function updateTextNode(
+  document: PresentationDocument,
+  nodeId: string,
+  update: (node: TextNode) => TextNode,
+): PresentationDocument {
+  let changed = false
+  const slides = document.slides.map((slide) => {
+    let slideChanged = false
+    const root = slide.root.map((node) => {
+      if (node.type !== 'text' || node.id !== nodeId) return node
+
+      const next = update(node)
+      if (next !== node) {
+        changed = true
+        slideChanged = true
+      }
+      return next
+    })
+    return slideChanged ? { ...slide, root } : slide
+  })
+
+  return changed ? { ...document, slides } : document
+}
+
+function withTextState(node: TextNode, text: string, runs: TextNode['runs']) {
+  if (runs?.length) return { ...node, text, runs }
+
+  const { runs: _runs, ...plainNode } = node
+  return { ...plainNode, text }
+}
+
+function findTextChange(previous: string, next: string) {
+  let start = 0
+  while (
+    start < previous.length &&
+    start < next.length &&
+    previous[start] === next[start]
+  )
+    start += 1
+
+  let previousEnd = previous.length
+  let nextEnd = next.length
+  while (
+    previousEnd > start &&
+    nextEnd > start &&
+    previous[previousEnd - 1] === next[nextEnd - 1]
+  ) {
+    previousEnd -= 1
+    nextEnd -= 1
+  }
+
+  return {
+    start,
+    deleteCount: previousEnd - start,
+    insert: next.slice(start, nextEnd),
+  }
 }
 
 function LayerRow({

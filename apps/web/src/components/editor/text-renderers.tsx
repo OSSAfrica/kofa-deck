@@ -137,10 +137,7 @@ export function DomText({ node }: { node: TextNode }) {
       }}
     >
       {layout.lines.map((line, index) => (
-        <div
-          key={index}
-          style={{ height: `${line.lineHeight}px`, whiteSpace: 'nowrap' }}
-        >
+        <div key={index} style={{ height: `${line.lineHeight}px`, whiteSpace: 'pre' }}>
           {line.segments.length > 0
             ? line.segments.map((segment, segmentIndex) => (
                 <span
@@ -205,6 +202,7 @@ export function SvgText({ node }: { node: TextNode }) {
           key={index}
           y={node.transform.y + line.baseline}
           dominantBaseline="alphabetic"
+          xmlSpace="preserve"
         >
           {line.segments.length > 0 ? (
             line.segments.map((segment, segmentIndex) => (
