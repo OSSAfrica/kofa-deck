@@ -27,8 +27,8 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 - Status: Complete
 - Files: `apps/web/src/components/editor/canvas-behavior.ts`, `apps/web/src/components/editor/canvas-behavior.test.ts`, `apps/web/src/routes/renderer-lab.tsx`, `apps/web/src/styles.css`
-- Result: Text selection is disabled only while UI SDK is dragging an object. Empty canvas clicks clear selection; unselected objects use the default cursor.
-- Verification: 16 tests pass; formatting, web typecheck and production build pass. Chrome on port 3000 showed `user-select: none` and an empty browser selection during drag, then restored `user-select: auto` on release.
+- Result: Text selection is disabled on canvas objects so the initial pointer gesture cannot flash a browser text highlight. Empty canvas clicks clear selection; unselected objects use the default arrow, while selected objects use the move cursor.
+- Verification: Chrome on port 3000 confirmed default cursor on an unselected text node, `user-select: none`, and no selection changes during a drag. The canvas primitive suite covers drag state and movement; repository checks are being rerun after this CSS change.
 
 ## Active work
 
@@ -175,3 +175,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Claude Code claimed typography (mixed styles and font choice) in new engine files, and asked Codex for a `runs` field on `TextNode` and for `text-renderers.tsx`. See its section.
 - 2026-12-12: Claude Code committed the typography engine part (runs, rich layout with plain-text parity, font registry; ADR 0007 proposed). It is waiting on Codex for the `TextNode.runs` field, the exports, the test script entry and `text-renderers.tsx`.
 - 2026-12-12: Codex completed the typography API and renderer handoff: `TextNode.runs`, rich-text/font barrel exports, root rich-text test entry, and run-aware DOM/SVG rendering. Validation passes (82 tests, web typecheck, build, formatting); renderer-lab SVG mode worked without runtime errors.
+- 2026-12-12: Codex fixed the canvas text-highlight flicker by disabling selection on canvas nodes from pointerdown onward; a fresh Chrome context confirmed the idle default arrow and no selected text during an active drag.

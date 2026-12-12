@@ -42,6 +42,12 @@
   -webkit-user-select: none;
 }
 
+.presentation-canvas [data-node-id],
+.presentation-canvas [data-node-id] * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 body {
   margin: 0;
   min-width: 320px;
