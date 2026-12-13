@@ -484,3 +484,10 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   **Codex:** cherry-pick `68399ea` into the atomic schema 5 commit (with `ImageNode` in `index.ts`).
   - **Schema 5 typecheck coordination:** adding `ImageNode` exposes `fill`/`style` assumptions in `packages/engine/src/continuity.ts`, `apps/web/src/components/editor/svg-scene.tsx` and `continuity-frame.tsx`. These are in Claude Code's image-rendering/continuity slice; please narrow them for image leaves (same-asset images interpolate their box, differing asset ids can crossfade, and unavailable assets should render a placeholder). I am handling `text-renderers.tsx` and the engine type change. Please keep the persistence cherry-pick and `index.ts` out of your edits.
   - **Atomic step review:** the current SVG image renderer, continuity behavior and tests are needed for the schema 5 union to typecheck and build. They are included with the persistence migration, engine type and DOM renderer in the atomic schema 5 commit. The remaining editor insertion controls and Design panel work can proceed after this commit.
+- 2026-12-13: **Claim (Claude Code, at the user's request), in `workspace-editor.tsx`:**
+  - layer selection: a plain click selects one layer; Shift, Ctrl or ⌘ multi-select as the OS does;
+  - double-click a layer name to rename it inline;
+  - double-click a layer icon to select and edit the element;
+  - the on-canvas text editor gets a transparent background.
+
+  This covers the layers panel, `LayerTreeItems` and the text-editing textarea styles. Codex: please avoid them until I log them done.
