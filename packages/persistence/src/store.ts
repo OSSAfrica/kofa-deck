@@ -52,6 +52,12 @@ export type DocumentStore<TDocument extends VersionedDocument> = {
   load(documentId: string): Promise<LoadResult<TDocument> | undefined>
   list(): Promise<string[]>
   remove(documentId: string): Promise<void>
+  /**
+   * Every readable stored revision, as saved (not migrated or validated).
+   * For housekeeping that must see what an older revision still refers to,
+   * such as the image sweep (ADR 0014).
+   */
+  rawRevisions(documentId: string): Promise<VersionedDocument[]>
 }
 
 /**
@@ -217,7 +223,18 @@ export function createDocumentStore<TDocument extends VersionedDocument>(
     })
   }
 
-  return { save, load, list, remove }
+  async function rawRevisions(documentId: string) {
+    const documents: VersionedDocument[] = []
+    for (const revision of await storedRevisions(documentId)) {
+      const raw = await adapter.get(revisionKey(documentId, revision))
+      if (raw === undefined) continue
+      const decoded = decodeSnapshot(raw)
+      if (decoded.ok) documents.push(decoded.document)
+    }
+    return documents
+  }
+
+  return { save, load, list, remove, rawRevisions }
 }
 
 export class UnreadableDocumentError extends Error {

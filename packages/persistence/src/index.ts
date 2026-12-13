@@ -1,5 +1,17 @@
 export { createMemoryAdapter, type StorageAdapter } from './adapter.ts'
 export {
+  SWEEP_GRACE_MS,
+  assetIdOf,
+  collectAssetIds,
+  createAssetStore,
+  createMemoryAssetAdapter,
+  isAssetId,
+  sweepAssets,
+  type AssetAdapter,
+  type AssetStore,
+  type StoredAsset,
+} from './assets.ts'
+export {
   SNAPSHOT_ENVELOPE_VERSION,
   SNAPSHOT_FORMAT,
   checksum,

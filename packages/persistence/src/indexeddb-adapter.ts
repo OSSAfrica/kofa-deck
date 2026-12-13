@@ -1,4 +1,5 @@
 import type { StorageAdapter } from './adapter.ts'
+import type { AssetAdapter, StoredAsset } from './assets.ts'
 
 export type IndexedDbAdapterOptions = {
   databaseName?: string
@@ -66,6 +67,46 @@ export async function createIndexedDbAdapter(
       const store = database.transaction(storeName, 'readonly').objectStore(storeName)
       const range = keyRange.bound(prefix, `${prefix}￿`)
       const keys = await request(store.getAllKeys(range))
+      return keys.filter((key): key is string => typeof key === 'string')
+    },
+    close: () => database.close(),
+  }
+}
+
+/**
+ * Image assets (ADR 0014) in their own database, so adding them never bumps
+ * the documents database's version under tabs that already have it open.
+ * Values are stored as structured clones: bytes stay binary.
+ */
+export async function createIndexedDbAssetAdapter(
+  options: Omit<IndexedDbAdapterOptions, 'keyRange'> = {},
+): Promise<AssetAdapter & { close(): void }> {
+  const factory = options.factory ?? globalThis.indexedDB
+  if (!factory) throw new Error('IndexedDB is not available in this environment')
+  const storeName = options.storeName ?? 'assets'
+  const open = factory.open(options.databaseName ?? 'kofa-assets', 1)
+  open.onupgradeneeded = () => {
+    if (!open.result.objectStoreNames.contains(storeName))
+      open.result.createObjectStore(storeName)
+  }
+  const database = await request(open)
+  const write = async (run: (store: IDBObjectStore) => void) => {
+    const transaction = database.transaction(storeName, 'readwrite', {
+      durability: 'strict',
+    })
+    run(transaction.objectStore(storeName))
+    await completed(transaction)
+  }
+  const read = () => database.transaction(storeName, 'readonly').objectStore(storeName)
+  return {
+    async get(key) {
+      const value = (await request(read().get(key))) as StoredAsset | undefined
+      return value && value.bytes instanceof Uint8Array ? value : undefined
+    },
+    set: (key, value) => write((store) => void store.put(value, key)),
+    delete: (key) => write((store) => void store.delete(key)),
+    async keys() {
+      const keys = await request(read().getAllKeys())
       return keys.filter((key): key is string => typeof key === 'string')
     },
     close: () => database.close(),
