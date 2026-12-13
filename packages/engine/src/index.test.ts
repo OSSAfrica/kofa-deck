@@ -312,6 +312,23 @@ test('timeline triggers schedule click, with-previous and after-previous tracks'
   )
 })
 
+test('a first with-previous or after-previous track starts when the slide enters', () => {
+  for (const type of ['with-previous', 'after-previous'] as const) {
+    const timeline = {
+      tracks: [{ ...fadeTrack, id: type, trigger: { type } }],
+    }
+
+    assert.deepEqual(resolveTimelineStartTimes(timeline, { clickTimes: [] }), {
+      [type]: 0,
+    })
+    assert.equal(evaluateTimelineAt(timeline, 0)[0]?.value, 0)
+    assert.equal(
+      evaluateTimelineAt(timeline, fadeTrack.delayMs + fadeTrack.durationMs)[0]?.value,
+      1,
+    )
+  }
+})
+
 test('invalid animation tracks do not produce a sample', () => {
   const invalidTrack = {
     ...fadeTrack,

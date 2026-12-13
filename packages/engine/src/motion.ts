@@ -100,7 +100,12 @@ export function resolveTimelineStartTimes(
     }
 
     const previous = timeline.tracks[index - 1]
-    const previousStart = previous && startTimes[previous.id]
+    if (!previous) {
+      startTimes[track.id] = 0
+      return
+    }
+
+    const previousStart = startTimes[previous.id]
     if (previousStart === undefined) return
 
     startTimes[track.id] =
