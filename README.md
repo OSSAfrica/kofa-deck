@@ -87,4 +87,4 @@ The project is in an early, fast-moving phase. Read [`AGENTS.md`](AGENTS.md) for
 
 ## Licence
 
-Not chosen yet. [`IDEA.MD`](IDEA.MD) §32 compares Apache 2.0 and AGPL. Until a `LICENSE` file is added, default copyright applies, so please ask before reusing the code.
+[Apache License 2.0](LICENSE). See [`NOTICE`](NOTICE) for third-party material that keeps its own licence: the agent skills from Emil Kowalski (MIT) and Vercel (Apache-2.0), and the open-licence fonts (SIL OFL 1.1).

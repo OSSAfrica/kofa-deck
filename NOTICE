@@ -1,0 +1,12 @@
+Kofa Deck
+Copyright 2026 The Kofa Deck Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party material in this repository keeps its own licence:
+- agent-skills/animate, animation-performance, emil-design-eng, learn-taste and
+  review-animations: MIT, from github.com/emilkowalski/skills (see LICENSE in each folder).
+- agent-skills/ui-sdk: Apache-2.0, from github.com/vercel-labs/ui (see its LICENSE).
+- agent-skills/frontend-design: Apache-2.0 (see its LICENSE.txt).
+- Fonts installed through @fontsource packages: SIL Open Font License 1.1, as
+  recorded per family in packages/engine/src/fonts.ts.
