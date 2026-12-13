@@ -1,5 +1,7 @@
 import {
   Add,
+  ArrowDown3,
+  ArrowUp3,
   ClipboardText,
   Copy,
   DocumentCopy,
@@ -22,6 +24,8 @@ export type CanvasMenuAction =
   | 'duplicate'
   | 'group'
   | 'ungroup'
+  | 'bring-to-front'
+  | 'send-to-back'
   | 'delete'
   | 'add-text'
   | 'add-shape'
@@ -37,12 +41,15 @@ export function CanvasContextMenu({
   canGroup,
   canUngroup,
   canDelete,
+  canArrange,
 }: {
   selectionCount: number
   canEditText: boolean
   canGroup: boolean
   canUngroup: boolean
   canDelete: boolean
+  /** Bring to front and Send to back work on one element at a time. */
+  canArrange: boolean
 }) {
   const many = selectionCount > 1
   return (
@@ -79,6 +86,17 @@ export function CanvasContextMenu({
           <Item value="duplicate" icon={DocumentCopy} shortcut="Mod+D">
             Duplicate
           </Item>
+          {canArrange ? (
+            <>
+              <Separator />
+              <Item value="bring-to-front" icon={ArrowUp3}>
+                Bring to front
+              </Item>
+              <Item value="send-to-back" icon={ArrowDown3}>
+                Send to back
+              </Item>
+            </>
+          ) : null}
           {canGroup || canUngroup ? <Separator /> : null}
           {canGroup ? (
             <Item value="group" icon={Group} shortcut="Mod+G">

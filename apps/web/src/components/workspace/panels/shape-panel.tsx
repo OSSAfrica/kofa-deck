@@ -419,7 +419,8 @@ export function TextAlignmentControl({
   )
 }
 
-function ArrangeControls({
+/** To front, To back and Group, for any element's panel. */
+export function ArrangeControls({
   onArrange,
   onGroup,
   canGroup,

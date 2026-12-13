@@ -148,7 +148,12 @@ import { imageFilesFrom } from '@/lib/assets/ingest'
 import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
 import { TransitionControl } from './panels/transition-control'
-import { ShapePanel, StickyNotePanel, TextAlignmentControl } from './panels/shape-panel'
+import {
+  ArrangeControls,
+  ShapePanel,
+  StickyNotePanel,
+  TextAlignmentControl,
+} from './panels/shape-panel'
 import { panelStyles } from './panels/panel-styles'
 import { Field } from './panels/panel-parts'
 import { SlideRail } from './slide-rail'
@@ -1132,6 +1137,10 @@ export function WorkspaceEditor({
         return groupSelection()
       case 'ungroup':
         return ungroupSelection()
+      case 'bring-to-front':
+        return arrangeSelectedNode('front')
+      case 'send-to-back':
+        return arrangeSelectedNode('back')
       case 'delete':
         return deleteSelection()
       case 'add-text':
@@ -2392,6 +2401,7 @@ export function WorkspaceEditor({
                           selectedNodeIds.length === 1 && selectedNode?.type === 'group'
                         }
                         canDelete={canDeleteSelection}
+                        canArrange={selectedNodeIds.length === 1}
                       />
                     </Menu>
                   </div>
@@ -2493,6 +2503,9 @@ export function WorkspaceEditor({
                               }
                               onReplace={(files) => void replaceImageFiles(files)}
                               replaceMessage={replaceImageMessage}
+                              onArrange={arrangeSelectedNode}
+                              onGroup={groupSelection}
+                              canGroup={selectedNodeIds.length > 1}
                             />
                           ) : null}
 
@@ -2608,6 +2621,11 @@ export function WorkspaceEditor({
                               >
                                 Text
                               </h3>
+                              <ArrangeControls
+                                onArrange={arrangeSelectedNode}
+                                onGroup={groupSelection}
+                                canGroup={selectedNodeIds.length > 1}
+                              />
                               <label className={panelStyles.field}>
                                 <span>Content</span>
                                 <Textarea

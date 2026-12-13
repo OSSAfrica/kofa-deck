@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/select'
 import { ImageInsertButton } from '@/components/workspace/image-insert-control'
 import { Field, InlineField, PanelSection } from './panel-parts'
+import { ArrangeControls } from './shape-panel'
 import { Switch } from '@/components/ui/switch'
 
 export function ImagePanel({
@@ -17,17 +18,30 @@ export function ImagePanel({
   onFocus,
   onReplace,
   replaceMessage,
+  onArrange,
+  onGroup,
+  canGroup = false,
 }: {
   node: ImageNode
   onUpdate: (patch: Partial<Pick<ImageNode, 'fit' | 'alt'>>) => void
   onFocus: () => void
   onReplace: (files: readonly File[]) => void
   replaceMessage: string
+  onArrange?: (position: 'front' | 'back') => void
+  onGroup?: () => void
+  canGroup?: boolean
 }) {
   const decorative = node.alt.length === 0
 
   return (
     <PanelSection title="Image">
+      {onArrange ? (
+        <ArrangeControls
+          onArrange={onArrange}
+          onGroup={onGroup ?? (() => {})}
+          canGroup={canGroup}
+        />
+      ) : null}
       <Field label="Fit">
         <Select
           value={node.fit}
