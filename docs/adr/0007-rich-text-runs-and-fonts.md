@@ -1,6 +1,6 @@
 # ADR 0007: Styled text runs and a curated system font registry
 
-- Status: Proposed
+- Status: Accepted by the user on 2026-12-13 (decisions below)
 - Date: 2026-12-12
 
 ## Context
@@ -36,3 +36,15 @@ M0 #3 leaves "font choice, mixed styles and export parity" open. A text node has
 - Editors need selection-aware controls (bold, italic, colour, font picker) that call `applyRunStyle` and `spliceRichText`.
 - System stacks look slightly different on each platform. Exact export parity needs embedded or bundled fonts, which raises questions this ADR doesn't answer: which open-licence families, bundle size, and subsetting.
 - Not covered yet: per-run `lineHeight`, superscript and subscript, links, bidirectional text and complex-script shaping (no line breaking beyond whitespace and code points), and hyphenation.
+
+## Decisions (user, 2026-12-13)
+
+1. **Run styles are enough for now:** weight, italic, underline, colour, family, size and letter spacing per range; line height per text box.
+2. **Fonts: a three-layer blend.**
+   - **System font stacks** stay as instant fallbacks, so text always renders.
+   - **A small bundled core set** ships with the app (served and cached like other assets), so it works offline and for export. Proposed core, all SIL Open Font License: Fraunces (display serif), Source Serif 4 (text serif), Instrument Sans (sans), Bricolage Grotesque (display sans), IBM Plex Mono (mono). Variable WOFF2 files, Latin subset first.
+   - **A larger catalogue is downloaded on first use** from Kofa's own server or CDN (self-hosted open-licence files, not linked from Google Fonts, for privacy and reliability), then kept on the device so it works offline afterwards.
+
+   A deck opened offline with a never-downloaded catalogue font shows its fallback until the font arrives, then re-measures. Text is measured only after a deck's fonts are loaded (`fontsUsedIn`). Font delivery gets its own ADR (0010).
+
+3. **Next text feature:** bullet and numbered lists. Links, superscript and subscript, and right-to-left or complex scripts follow later.

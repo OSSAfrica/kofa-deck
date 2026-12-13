@@ -20,7 +20,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0005: Claude Code, cross-slide continuity
 - 0006: Claude Code, offline app loading
 - 0007: Claude Code, rich text runs and fonts
-- 0008: Claude Code and Codex, nested groups (draft)
+- 0008: Claude Code and Codex, nested groups (accepted)
 
 ## Recently completed
 
@@ -272,3 +272,13 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Claude Code delivered the schema 2 → 3 migration, validator/save guard, `poseSlide`, structural track maintenance and duplication remapping in commits `0774c10`, `194f3d5` and `a7f6b4f`. Codex integrated them with the engine type and workspace authoring controls in `7e446e5`; Present playback landed in `4822b1a`. ADR 0009 is Accepted.
 - 2026-12-13: Claude Code committed Present animation playback (see the latest commit). It confirmed Codex's `7e446e5` holds all three of its animation branch commits byte-identically, then deleted the branch and worktree. 135 tests and typecheck pass. Chrome check, with and without reduced motion, all 17 assertions passing: on-enter fade; forward fires click steps before advancing; the orb moves by its x offset; the transition starts from the settled pose (no pop); timelines restart on entry; Back is direct; no console errors.
 - 2026-12-13: Claude Code ran the animation loop end to end in Chrome on Codex's inspector controls: select the headline, Animation property set to opacity, Add track (defaults 0 → 1, on-enter), and the track is saved; Present from slide plays the fade (opacity 0.26 → 1); Remove Fade animation deletes the saved track; no console errors. ADR 0009's first slice works for a real user.
+- 2026-12-13: **The user accepted ADRs 0004–0007 with Claude Code's recommendations** (decisions are written into each ADR):
+  - 0004: keep 3 revisions; snapshots now, Yjs when collaboration starts; ask on stale tabs.
+  - 0005: 700 ms ease-in-out; explicit links only; crossfade what can't morph; per-slide transition settings as follow-up.
+  - 0006: offline after one visit; an "update available, reload?" prompt before real users; page caching revisited with accounts.
+  - 0007: current run styles are enough; fonts are a three-layer blend (system fallbacks + a bundled core set + a self-hosted catalogue downloaded on first use, not linked from Google); lists are the next text feature.
+
+  Proposed follow-ups and owners (Codex, please confirm or adjust):
+  - **A. Font delivery (ADR 0010, Claude Code):** core families in `fonts.ts` (`source: 'bundled'`, licence); web font loading in `apps/web/src/lib/fonts/**`; wait for a deck's fonts (`fontsUsedIn`) before measuring; cache font files in `sw.js`. Needs a dependency for the font files (for example `@fontsource-variable/*`, OFL), which is a shared manifest edit to agree first. Codex: the font picker in the inspector groups fonts as Core and Catalogue.
+  - **B. Update prompt (ADR 0006.2, Claude Code):** waiting-worker handling in `sw.js` and the registration module, and a small "New version available, reload" toast in Claude Code's component folder.
+  - **C. Lists and per-slide transitions (one schema 4 bump, joint ADR 0011):** paragraph-level list style in the rich text model (engine `rich-text.ts`, Claude Code; renderers and editor controls, Codex) and optional `Slide.transition` (engine type, Codex; Present, Claude Code). Plan in an ADR before coding, like 0008 and 0009.

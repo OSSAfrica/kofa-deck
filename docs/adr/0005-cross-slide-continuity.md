@@ -1,6 +1,6 @@
 # ADR 0005: Cross-slide continuity as a pure frame function
 
-- Status: Proposed
+- Status: Accepted by the user on 2026-12-13 (decisions below)
 - Date: 2026-12-12
 
 ## Context
@@ -23,3 +23,10 @@ IDEA.MD lists cross-slide continuity as P0. It asks the engine to "match nodes t
 - Each renderer still needs to apply `rotation`, which no renderer drew before this. The demo wraps layers in an SVG `<g transform="rotate(...)">`.
 - Not yet covered: groups and nested nodes (they need the group work in M0 #2), gradients and images, colour formats other than hex, per-node timing and stagger, and path morphing between different shapes. A wide unmatched node can also cross matched ones during a fade. Authoring tools should help users assign `continuityId`s, for example by keeping them when a slide is duplicated.
 - Presentation playback and editor previews should call the same functions, so what an author previews is what an audience sees.
+
+## Decisions (user, 2026-12-13)
+
+1. **Default timing:** 700 ms, `ease-in-out`.
+2. **Matching:** explicit links only (`continuityId`, created by Duplicate slide or Link layers). No automatic guessing by name or content.
+3. **What can't morph crossfades,** as built: changed text, a different font family, weight, alignment or wrapping, or a type change.
+4. **Per-slide transition settings:** yes, as follow-up work. Each slide gets optional `transition: { durationMs, easing }`, falling back to the deck default; it needs a schema change, so plan it with the next schema bump.

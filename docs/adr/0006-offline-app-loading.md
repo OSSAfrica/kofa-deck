@@ -1,6 +1,6 @@
 # ADR 0006: Keep the app available offline with a hand-written service worker
 
-- Status: Proposed
+- Status: Accepted by the user on 2026-12-13 (decisions below)
 - Date: 2026-12-12
 
 ## Context
@@ -28,3 +28,9 @@ ADR 0004 keeps presentation content in IndexedDB, but the app itself still neede
 - `pnpm --filter @kofa/web start` now runs `vite preview`, so the production build can be served locally (Codex fixed the script).
 - Once accounts exist, server-rendered pages may carry per-user data. Page caching must then be revisited, for example by caching only an anonymous app shell.
 - Hosting must serve `/sw.js` from the site root, with `Cache-Control: no-cache` or similar, so updates are picked up.
+
+## Decisions (user, 2026-12-13)
+
+1. **Offline after one online visit,** as built.
+2. **Updates:** for now a new build takes over on the next load. Before real users arrive, switch to a "New version available, reload?" prompt: the waiting worker activates only when the user agrees, so an open editor never swaps code under unsaved work.
+3. **Page caching** stays as is until accounts exist, then it's revisited so one user's server-rendered data is never cached for another (for example by caching only an anonymous app shell).

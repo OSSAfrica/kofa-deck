@@ -1,6 +1,6 @@
 # ADR 0004: Store presentations locally as revisioned, checksummed snapshots
 
-- Status: Proposed
+- Status: Accepted by the user on 2026-12-13 (decisions below)
 - Date: 2026-12-12
 
 ## Context
@@ -25,3 +25,9 @@ M0 #5 asks whether browser storage can hold presentation content safely, recover
 - The validator checks structure only. If the engine adds a full schema validator, it should replace `isPresentationDocument`.
 - When the engine bumps `schemaVersion` (for example, to embed motion tracks in slides), the same change must add a migration to `presentationMigrations` with a fixture test.
 - Not yet decided: autosave timing, the recovery UI, storage quota handling, and whether the browser should be asked to keep storage permanently (`navigator.storage.persist()`). These belong to the web integration slice.
+
+## Decisions (user, 2026-12-13)
+
+1. **History depth:** keep the newest save plus 2 previous revisions per deck (`keepPreviousRevisions: 2`), for crash recovery. A user-facing version history is separate future work.
+2. **Snapshots now, Yjs with collaboration:** whole-document snapshots stay the storage format. IDEA.MD's Yjs model is adopted when real-time collaboration starts. The switch is contained in `@kofa/persistence` behind the same store API, with a one-off import of the latest snapshot into a Yjs document.
+3. **Stale tabs:** autosave pauses and asks "Load latest" or "Keep mine", as built.

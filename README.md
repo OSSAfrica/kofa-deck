@@ -17,13 +17,13 @@ The offline service worker only registers in production builds, so try offline b
 
 ## What's here
 
-| Route             | What it is                                                                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/workspace`      | The editor prototype: slide rail, canvas, inspector, rich text formatting, undo and redo, and autosave to this device with recovery and stale-tab conflict handling. |
+| Route             | What it is                                                                                                                                                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/workspace`      | The editor prototype: slide rail, canvas, inspector, rich text formatting, undo and redo, and autosave to this device with recovery and stale-tab conflict handling.                                                              |
 | `/present`        | Full-screen presenting with continuity transitions and saved animation timelines. Advancing with arrows, Space, Enter or click fires animation steps before changing slides. `?slide=` deep links; F for fullscreen, Esc to exit. |
-| `/continuity-lab` | Play, scrub and inspect one continuity transition.                                                                                                                   |
-| `/renderer-lab`   | The same scene rendered through DOM and SVG, for comparison.                                                                                                         |
-| `/`               | Lab home.                                                                                                                                                            |
+| `/continuity-lab` | Play, scrub and inspect one continuity transition.                                                                                                                                                                                |
+| `/renderer-lab`   | The same scene rendered through DOM and SVG, for comparison.                                                                                                                                                                      |
+| `/`               | Lab home.                                                                                                                                                                                                                         |
 
 Decks are saved in the browser (IndexedDB) and the app keeps working offline after one online visit.
 
@@ -49,10 +49,10 @@ Architecture decisions are recorded in [`docs/adr`](docs/adr):
 | 0001 | Browser-first engine lab         | Accepted |
 | 0002 | Shared text layout for renderers | Accepted |
 | 0003 | Deterministic motion timeline    | Accepted |
-| 0004 | Local persistence and recovery   | Proposed |
-| 0005 | Cross-slide continuity           | Proposed |
-| 0006 | Offline app loading              | Proposed |
-| 0007 | Rich text runs and fonts         | Proposed |
+| 0004 | Local persistence and recovery   | Accepted |
+| 0005 | Cross-slide continuity           | Accepted |
+| 0006 | Offline app loading              | Accepted |
+| 0007 | Rich text runs and fonts         | Accepted |
 | 0008 | Nested groups                    | Accepted |
 | 0009 | Slide animation authoring        | Accepted |
 
