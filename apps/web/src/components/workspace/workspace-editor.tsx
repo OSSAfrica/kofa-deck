@@ -20,7 +20,6 @@ import {
   Underline,
   UnorderedList,
 } from 'reicon-react'
-import { matchesShortcut } from '@ui-sdk/core'
 import {
   Menu,
   MenuContent,
@@ -120,7 +119,7 @@ import {
   CanvasWorld,
 } from '@/components/editor/canvas-behavior'
 import { DomScene } from '@/components/editor/text-renderers'
-import { detectPlatform } from '@tanstack/react-hotkeys'
+import { detectPlatform, useHotkeys } from '@tanstack/react-hotkeys'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
 import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable'
 import {
@@ -215,6 +214,21 @@ const RESIZE_HANDLES = [
 /** A hairline between panes that shows the accent while hovered or dragged. */
 const RESIZE_HANDLE =
   'w-px shrink-0 bg-transparent transition-colors hover:bg-[var(--accent)] focus-visible:bg-[var(--accent)] focus-visible:outline-none data-[dragging]:bg-[var(--accent)] max-[760px]:hidden'
+
+function canHandleWorkspaceShortcut(event: KeyboardEvent) {
+  const target = event.target
+  if (!(target instanceof HTMLElement)) return true
+  if (
+    target.isContentEditable ||
+    target.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')
+  )
+    return false
+
+  return (
+    !target.closest('button, a, select, [role="menuitem"]') ||
+    !!target.closest('[data-node-id]')
+  )
+}
 
 export function WorkspaceEditor({
   document,
@@ -479,6 +493,28 @@ export function WorkspaceEditor({
     commitDocument,
     selectNodes,
   })
+
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target
+      if (
+        !(target instanceof Element) ||
+        target.closest(
+          'input, textarea, [contenteditable]:not([contenteditable="false"])',
+        )
+      )
+        return
+
+      const files = clipboardImageFiles(event.clipboardData)
+      if (files.length === 0) return
+
+      event.preventDefault()
+      void importFiles(files)
+    }
+
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [importFiles])
   const { importFiles: replaceImageFiles, message: replaceImageMessage } =
     useImageReplacement({
       documentRef,
@@ -879,80 +915,79 @@ export function WorkspaceEditor({
     [selectNodes, setActiveGroupPath, slide.root],
   )
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target instanceof HTMLInputElement ||
-          target instanceof HTMLTextAreaElement)
-      ) {
-        return
-      }
-
-      if (
-        target instanceof HTMLElement &&
-        target.closest('button, a, select, [role="menuitem"]') &&
-        !target.closest('[data-node-id]')
-      ) {
-        return
-      }
-
-      if (event.key === 'Delete' || event.key === 'Backspace') {
-        if (selectedNodeIds.length === 0) return
-        event.preventDefault()
-        deleteSelection()
-        return
-      }
-
-      if (event.key === 'Escape' && activeGroupPath.length > 0) {
-        event.preventDefault()
-        exitGroup()
-        return
-      }
-
-      if (matchesShortcut(event, 'mod+shift+g')) {
-        if (selectedNodeIds.length === 1) {
+  useHotkeys(
+    [
+      {
+        hotkey: 'Delete',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event) || selectedNodeIds.length === 0) return
+          event.preventDefault()
+          deleteSelection()
+        },
+      },
+      {
+        hotkey: 'Backspace',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event) || selectedNodeIds.length === 0) return
+          event.preventDefault()
+          deleteSelection()
+        },
+      },
+      {
+        hotkey: 'Escape',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event) || activeGroupPath.length === 0) return
+          event.preventDefault()
+          exitGroup()
+        },
+      },
+      {
+        hotkey: 'Mod+Shift+G',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event) || selectedNodeIds.length !== 1) return
           event.preventDefault()
           ungroupSelection()
-        }
-        return
-      }
-      if (matchesShortcut(event, 'mod+g')) {
-        if (selectedNodeIds.length > 1) {
+        },
+      },
+      {
+        hotkey: 'Mod+G',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event) || selectedNodeIds.length < 2) return
           event.preventDefault()
           groupSelection()
-        }
-        return
-      }
-
-      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
-      const key = event.key.toLowerCase()
-      if (key === 'z' && event.shiftKey) {
-        event.preventDefault()
-        redo()
-      } else if (key === 'z') {
-        event.preventDefault()
-        undo()
-      } else if (key === 'y') {
-        event.preventDefault()
-        redo()
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [
-    activeGroupPath.length,
-    exitGroup,
-    groupSelection,
-    redo,
-    deleteSelection,
-    selectedNodeIds.length,
-    undo,
-    ungroupSelection,
-  ])
+        },
+      },
+      {
+        hotkey: 'Mod+Shift+Z',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event)) return
+          event.preventDefault()
+          redo()
+        },
+      },
+      {
+        hotkey: 'Mod+Z',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event)) return
+          event.preventDefault()
+          undo()
+        },
+      },
+      {
+        hotkey: 'Mod+Y',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event)) return
+          event.preventDefault()
+          redo()
+        },
+      },
+    ],
+    {
+      preventDefault: false,
+      stopPropagation: false,
+      ignoreDefaultPrevented: true,
+    },
+  )
 
   const entries = useMemo(
     () =>
@@ -1505,20 +1540,6 @@ export function WorkspaceEditor({
                             className="aspect-video max-w-full border border-black/5 shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
                             style={{ width: canvasWidth, background: slide.background }}
                             onContextMenuCapture={handleCanvasContextMenu}
-                            onPaste={(event) => {
-                              const target = event.target
-                              if (
-                                target instanceof HTMLElement &&
-                                target.closest(
-                                  'input, textarea, [contenteditable="true"]',
-                                )
-                              )
-                                return
-                              const files = clipboardImageFiles(event.clipboardData)
-                              if (files.length === 0) return
-                              event.preventDefault()
-                              void importFiles(files)
-                            }}
                             onClick={(event) => {
                               if (event.target === event.currentTarget) selectNode(null)
                             }}
