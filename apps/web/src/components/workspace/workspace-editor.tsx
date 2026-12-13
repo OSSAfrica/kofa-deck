@@ -11,6 +11,7 @@ import {
   Layers,
   OrderedList,
   Play,
+  Presentation2,
   Redo,
   Shapes3,
   Sliders,
@@ -169,6 +170,7 @@ const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] 
   { panel: 'design', label: 'Design', Icon: Sliders },
   { panel: 'layers', label: 'Layers', Icon: Layers },
   { panel: 'animate', label: 'Animate', Icon: Play },
+  { panel: 'transition', label: 'Transition', Icon: Presentation2 },
 ]
 
 const RESIZE_HANDLES = [
@@ -2218,6 +2220,20 @@ export function WorkspaceEditor({
                         </section>
                       )}
                     </div>
+                  ) : activePanel === 'transition' ? (
+                    <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                      <TransitionControl
+                        slide={slide}
+                        deckTransition={document.defaultTransition}
+                        onChange={(scope, transition) =>
+                          commitDocument((current) =>
+                            scope === 'slide'
+                              ? setSlideTransition(current, slide.id, transition)
+                              : setDeckTransition(current, transition),
+                          )
+                        }
+                      />
+                    </div>
                   ) : activePanel === 'layers' ? (
                     <div className="min-h-0 flex-1 overflow-y-auto p-3">
                       {slide.root.length > 0 ? (
@@ -2316,42 +2332,6 @@ export function WorkspaceEditor({
           </TooltipProvider>
         </nav>
       </div>
-
-      <footer className="flex h-12 shrink-0 items-center justify-end border-t border-[var(--border)] bg-[var(--surface)] px-4">
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button variant="outline" size="sm" className="h-8 text-xs font-medium" />
-            }
-          >
-            Slide transition
-            <ChevronRight size={13} weight="Outline" className="rotate-90" />
-          </PopoverTrigger>
-          <PopoverContent
-            side="top"
-            align="end"
-            sideOffset={8}
-            className="z-50 w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--foreground)] shadow-xl"
-          >
-            <PopoverTitle className="mb-3 text-sm font-semibold">
-              Slide transition
-            </PopoverTitle>
-            <div className="max-h-[min(70vh,34rem)] overflow-y-auto">
-              <TransitionControl
-                slide={slide}
-                deckTransition={document.defaultTransition}
-                onChange={(scope, transition) =>
-                  commitDocument((current) =>
-                    scope === 'slide'
-                      ? setSlideTransition(current, slide.id, transition)
-                      : setDeckTransition(current, transition),
-                  )
-                }
-              />
-            </div>
-          </PopoverContent>
-        </Popover>
-      </footer>
     </main>
   )
 }
