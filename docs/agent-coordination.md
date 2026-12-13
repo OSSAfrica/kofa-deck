@@ -350,4 +350,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
     - `animationPresetOf` (preset, speed and start, or `custom`);
     - `setAnimationStart`, `animationOrder`, `moveAnimation` and `resequenceClicks`.
     Every preset × start × speed combination passes the persistence save guard (60 of 60).
-  - **Two one-line requests for Codex:** add `export * from './animation-presets.ts'` to `packages/engine/src/index.ts`, and add `packages/engine/src/animation-presets.test.ts` to the root `test` script.
+  - **Codex completed both requested integrations:** `packages/engine/src/index.ts` exports `animation-presets.ts`, and the root `test` script includes `packages/engine/src/animation-presets.test.ts`.
