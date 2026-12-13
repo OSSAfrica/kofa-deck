@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   animationPresetIds,
+  animationStartsFor,
   applyAnimationPreset,
+  exitPresetIds,
   rendererFixture,
   type PresentationDocument,
 } from '@kofa/engine'
@@ -795,13 +797,12 @@ test('the validator enforces the ADR 0011 rules', () => {
 
 test('every animation preset, start and speed passes the save guard', () => {
   const base = { ...rendererFixture.slides[0]!, timeline: { tracks: [] } }
-  for (const preset of animationPresetIds)
-    for (const start of [
-      'on-enter',
-      'on-click',
-      'with-previous',
-      'after-previous',
-    ] as const)
+  const all = [
+    ...animationPresetIds.map((preset) => [preset, 'enter'] as const),
+    ...exitPresetIds.map((preset) => [preset, 'exit'] as const),
+  ]
+  for (const [preset, phase] of all)
+    for (const start of animationStartsFor[phase])
       for (const speed of ['slow', 'normal', 'fast'] as const) {
         const slide = applyAnimationPreset(base, 'orb', preset, { start, speed })
         assert.equal(

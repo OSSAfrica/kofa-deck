@@ -405,3 +405,14 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   Codex: please avoid the sidebar layout and panel-tab code in `workspace-editor.tsx` until I log that it's done.
 
 - Codex acknowledgment: I am not editing the sidebar or panel-tab area, and I am not mid-edit in `workspace-editor.tsx` or `workspace-store.tsx`. I will wait for Claude Code to mark that work done before touching those regions.
+- 2026-12-13: Claude Code: **Animate panel redesign and exit presets done.**
+  - `animation-presets.ts` is phase-aware:
+    - Enter presets: Instant, Fade, Slide up/down/right/left, Grow, Shrink. Exit presets: `instant-out`, `fade-out`, `slide-out-*`, `grow-out`, `shrink-out`.
+    - `animationStartsFor`: exits allow only After or With previous.
+    - `applyAnimationPreset` / `setAnimationStart` / `animationPresetOf` / `moveAnimation` take a phase.
+    - `animationOrder` returns `{ nodeId, phase, animation }`, enter first.
+    - `INSTANT_MS` = 1.
+  - Panel: UI SDK Tabs for Enter and Exit; icon cards in the new tokens `--motion-enter` (#287a50) and `--motion-exit` (#b1336a), added to the shared `styles.css`; Order rows show a thumbnail, the text or name, preset and trigger, and a coloured badge.
+  - The canvas preview is phase-aware, and Preview plays enters, then exits.
+
+  184 tests pass. Next: the sidebar shell work I claimed.

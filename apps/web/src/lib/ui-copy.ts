@@ -5,16 +5,58 @@
  * straight from data to words.
  */
 
+/**
+ * Element animation cards and Order rows (ADR 0011, ADR 0012). `label` is the
+ * card's short name; `long` names it in the Order list, where enter and exit
+ * sit side by side and must not rely on colour alone.
+ */
 export const elementAnimationLabels = {
-  none: { label: 'None', hint: 'No animation' },
-  'fade-in': { label: 'Fade in', hint: 'Appears gently' },
-  'slide-up': { label: 'Slide up', hint: 'Rises into place' },
-  'slide-down': { label: 'Slide down', hint: 'Drops into place' },
-  'slide-left': { label: 'Slide left', hint: 'Comes in from the right' },
-  'slide-right': { label: 'Slide right', hint: 'Comes in from the left' },
-  grow: { label: 'Grow', hint: 'Grows gently into place' },
-  shrink: { label: 'Shrink', hint: 'Settles down to size' },
-  custom: { label: 'Custom', hint: 'Edited in Advanced' },
+  none: { label: 'None', long: 'None', hint: 'No animation' },
+  instant: { label: 'Instant', long: 'Appear', hint: 'Appears at once' },
+  'fade-in': { label: 'Fade in', long: 'Fade in', hint: 'Appears gently' },
+  'slide-up': { label: 'Slide up', long: 'Slide in up', hint: 'Rises into place' },
+  'slide-down': {
+    label: 'Slide down',
+    long: 'Slide in down',
+    hint: 'Drops into place',
+  },
+  'slide-right': {
+    label: 'Slide right',
+    long: 'Slide in right',
+    hint: 'Comes in from the left',
+  },
+  'slide-left': {
+    label: 'Slide left',
+    long: 'Slide in left',
+    hint: 'Comes in from the right',
+  },
+  grow: { label: 'Grow', long: 'Grow in', hint: 'Grows gently into place' },
+  shrink: { label: 'Shrink', long: 'Shrink in', hint: 'Settles down to size' },
+  'instant-out': { label: 'Instant', long: 'Disappear', hint: 'Disappears at once' },
+  'fade-out': { label: 'Fade out', long: 'Fade out', hint: 'Fades away' },
+  'slide-out-up': { label: 'Slide up', long: 'Slide out up', hint: 'Leaves upwards' },
+  'slide-out-down': {
+    label: 'Slide down',
+    long: 'Slide out down',
+    hint: 'Leaves downwards',
+  },
+  'slide-out-right': {
+    label: 'Slide right',
+    long: 'Slide out right',
+    hint: 'Leaves to the right',
+  },
+  'slide-out-left': {
+    label: 'Slide left',
+    long: 'Slide out left',
+    hint: 'Leaves to the left',
+  },
+  'grow-out': { label: 'Grow', long: 'Grow out', hint: 'Swells slightly as it fades' },
+  'shrink-out': {
+    label: 'Shrink',
+    long: 'Shrink out',
+    hint: 'Shrinks slightly as it fades',
+  },
+  custom: { label: 'Custom', long: 'Custom', hint: 'Edited in Advanced' },
 } as const
 
 export const animationSpeedLabels = {

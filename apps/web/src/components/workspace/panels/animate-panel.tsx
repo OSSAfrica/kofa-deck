@@ -1,23 +1,38 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Menu, Play } from 'reicon-react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  findNode,
-  type AnimationTrack,
-  type Easing,
-  type SceneNode,
-  type Slide,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Maximize,
+  Menu,
+  Minimize,
+  Play,
+  Slash,
+} from 'reicon-react'
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
+import {
   animationOrder,
   animationPresetIds,
   animationPresetOf,
   animationSpeedMs,
+  animationStartsFor,
   applyAnimationPreset,
+  exitPresetIds,
+  findNode,
   moveAnimation,
   setAnimationStart,
+  type AnimationOrderEntry,
+  type AnimationPhase,
   type AnimationPresetId,
   type AnimationSpeed,
   type AnimationStart,
-  type NodeAnimation,
+  type AnimationTrack,
+  type Easing,
+  type SceneNode,
+  type Slide,
 } from '@kofa/engine'
+import { SvgScene } from '@/components/editor/svg-scene'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -53,12 +68,6 @@ export type AnimatePanelProps = {
   onSelectNode?: (nodeId: string) => void
 }
 
-const START_OPTIONS: AnimationStart[] = [
-  'on-click',
-  'with-previous',
-  'after-previous',
-  'on-enter',
-]
 const SPEEDS: AnimationSpeed[] = ['slow', 'normal', 'fast']
 const EASINGS: { value: Easing; label: string }[] = [
   { value: 'ease-out', label: 'Ease out' },
@@ -66,11 +75,21 @@ const EASINGS: { value: Easing; label: string }[] = [
   { value: 'linear', label: 'Linear' },
   { value: 'ease-in', label: 'Ease in' },
 ]
+const PHASE_COLOR: Record<AnimationPhase, string> = {
+  enter: 'var(--motion-enter)',
+  exit: 'var(--motion-exit)',
+}
+const PHASE_LABEL: Record<AnimationPhase, string> = { enter: 'Enter', exit: 'Exit' }
+const phaseStyle = (phase: AnimationPhase) =>
+  ({ '--phase': PHASE_COLOR[phase] }) as CSSProperties
+
+type CardId = AnimationPresetId | 'none' | 'custom'
 
 /**
- * The Animate panel (ADR 0012): element animations as cards. Simple by
- * default (card, speed, when it starts, order, preview); exact timing lives
- * under Advanced. Slide transitions are separate (the bottom bar).
+ * The Animate panel (ADR 0011, ADR 0012): an element's Enter and Exit
+ * animations as cards, simple by default (card, speed, when it plays) with
+ * exact timing under Advanced, and the slide's Order list. Choosing a card
+ * plays it on the canvas.
  */
 export function AnimatePanel({
   slide,
@@ -78,27 +97,9 @@ export function AnimatePanel({
   onUpdateSlide,
   onSelectNode,
 }: AnimatePanelProps) {
-  const animation = selectedNode ? animationPresetOf(slide, selectedNode.id) : null
+  const [phase, setPhase] = useState<AnimationPhase>('enter')
   const order = animationOrder(slide)
-  const [advanced, , toggleAdvanced] = useAdvancedSection('animate.timing')
   const play = useAnimationPreview((state) => state.play)
-
-  // Choosing an animation plays it on the canvas, on the element itself.
-  const choose = (preset: AnimationPresetId | null) => {
-    if (!selectedNode) return
-    onUpdateSlide((current) =>
-      applyAnimationPreset(current, selectedNode.id, preset, {
-        speed: animation && animation.preset !== 'custom' ? animation.speed : 'normal',
-        start: animation?.start,
-      }),
-    )
-    if (preset) play(slide.id, selectedNode.id)
-  }
-
-  const reorder = (ids: string[]) =>
-    onUpdateSlide((current) =>
-      ids.reduce((next, nodeId, index) => moveAnimation(next, nodeId, index), current),
-    )
 
   return (
     <div className="flex flex-col gap-5 text-[var(--foreground)]">
@@ -108,102 +109,38 @@ export function AnimatePanel({
         </PanelHeading>
 
         {selectedNode ? (
-          <>
-            <div
-              role="radiogroup"
-              aria-label="Animation"
-              className="grid grid-cols-3 gap-2"
+          <Tabs
+            value={phase}
+            onValueChange={(value) => setPhase(value as AnimationPhase)}
+            className="space-y-3"
+          >
+            <TabsList
+              aria-label="Animation type"
+              className="grid grid-cols-2 rounded-lg border border-[var(--border)] p-0.5"
             >
-              <PresetCard
-                id="none"
-                selected={!animation}
-                onSelect={() => choose(null)}
-              />
-              {animationPresetIds.map((id) => (
-                <PresetCard
-                  key={id}
-                  id={id}
-                  selected={animation?.preset === id}
-                  onSelect={() => choose(id)}
-                />
-              ))}
-              {animation?.preset === 'custom' ? (
-                <PresetCard id="custom" selected onSelect={() => {}} />
-              ) : null}
-            </div>
-
-            {animation ? (
-              <div className="space-y-3">
-                {animation.preset !== 'custom' ? (
-                  <Field label="Speed">
-                    <Segmented
-                      label="Speed"
-                      value={animation.speed}
-                      options={SPEEDS.map((speed) => ({
-                        value: speed,
-                        label: animationSpeedLabels[speed],
-                      }))}
-                      onChange={(speed) => {
-                        onUpdateSlide((current) =>
-                          applyAnimationPreset(
-                            current,
-                            selectedNode.id,
-                            animation.preset as AnimationPresetId,
-                            {
-                              speed,
-                              start: animation.start,
-                            },
-                          ),
-                        )
-                        play(slide.id, selectedNode.id)
-                      }}
-                    />
-                  </Field>
-                ) : null}
-                <Field label="Plays">
-                  <Select
-                    value={animation.start}
-                    onValueChange={(start) =>
-                      onUpdateSlide((current) =>
-                        setAnimationStart(
-                          current,
-                          selectedNode.id,
-                          start as AnimationStart,
-                        ),
-                      )
-                    }
-                  >
-                    <SelectTrigger aria-label="When the animation plays">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {START_OPTIONS.map((start) => (
-                        <SelectItem key={start} value={start}>
-                          {animationStartLabels[start]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-
-                <button
-                  type="button"
-                  aria-expanded={advanced}
-                  onClick={toggleAdvanced}
-                  className="text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              {(['enter', 'exit'] as const).map((value) => (
+                <TabsTab
+                  key={value}
+                  value={value}
+                  style={phaseStyle(value)}
+                  className="rounded-md px-3 py-1.5 text-xs font-medium text-[var(--foreground-muted)] transition-colors hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-[selected]:bg-[color-mix(in_srgb,var(--phase)_12%,transparent)] data-[selected]:text-[var(--phase)]"
                 >
-                  {advanced ? advancedLabels.hide : advancedLabels.show}
-                </button>
-                {advanced ? (
-                  <AdvancedTiming
-                    slide={slide}
-                    nodeId={selectedNode.id}
-                    onUpdateSlide={onUpdateSlide}
-                  />
-                ) : null}
-              </div>
-            ) : null}
-          </>
+                  {PHASE_LABEL[value]}
+                </TabsTab>
+              ))}
+            </TabsList>
+            {(['enter', 'exit'] as const).map((value) => (
+              <TabsPanel key={value} value={value}>
+                <ElementAnimation
+                  slide={slide}
+                  node={selectedNode}
+                  phase={value}
+                  onUpdateSlide={onUpdateSlide}
+                  onPlay={() => play(slide.id, selectedNode.id, value)}
+                />
+              </TabsPanel>
+            ))}
+          </Tabs>
         ) : (
           <p className="text-xs leading-relaxed text-[var(--foreground-muted)]">
             Select an element on the slide to give it an animation.
@@ -211,75 +148,151 @@ export function AnimatePanel({
         )}
       </section>
 
-      <section aria-labelledby="animate-order-heading" className="space-y-2">
-        <div className="flex items-center justify-between">
-          <PanelHeading id="animate-order-heading">Order</PanelHeading>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={order.length === 0}
-            onClick={() => play(slide.id)}
-            className="h-7 gap-1.5 px-2.5"
-          >
-            <Play size={12} weight="Filled" aria-hidden />
-            Play all
-          </Button>
-        </div>
-        {order.length === 0 ? (
-          <p className="text-xs leading-relaxed text-[var(--foreground-muted)]">
-            Animations you add appear here in the order they play.
-          </p>
-        ) : (
-          <>
-            <AnimationOrderRoot
-              value={order.map((entry) => entry.nodeId)}
-              labels={Object.fromEntries(
-                order.map((entry) => [
-                  entry.nodeId,
-                  `${nodeName(slide, entry.nodeId)}, ${elementAnimationLabels[entry.animation.preset].label}`,
-                ]),
-              )}
-              onValueChange={reorder}
-              aria-label="Animation order"
-              aria-describedby="animate-order-help"
-              className="space-y-1"
-            >
-              {({ order: ids }: { order: string[] }) =>
-                ids.map((nodeId) => {
-                  const index = order.findIndex((entry) => entry.nodeId === nodeId)
-                  const entry = order[index]
-                  if (!entry) return null
-                  return (
-                    <OrderRow
-                      key={nodeId}
-                      nodeId={nodeId}
-                      name={nodeName(slide, nodeId)}
-                      animation={entry.animation}
-                      step={clickStepLabel(order, index)}
-                      selected={nodeId === selectedNode?.id}
-                      canMoveUp={index > 0}
-                      canMoveDown={index < order.length - 1}
-                      onMove={(delta) =>
-                        onUpdateSlide((current) =>
-                          moveAnimation(current, nodeId, index + delta),
-                        )
-                      }
-                      onShow={() => {
-                        onSelectNode?.(nodeId)
-                        play(slide.id, nodeId)
-                      }}
-                    />
+      <OrderSection
+        slide={slide}
+        order={order}
+        selectedNodeId={selectedNode?.id ?? null}
+        onUpdateSlide={onUpdateSlide}
+        onShow={(entry) => {
+          onSelectNode?.(entry.nodeId)
+          setPhase(entry.phase)
+          play(slide.id, entry.nodeId, entry.phase)
+        }}
+        onPlayAll={() => play(slide.id)}
+      />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// One element's enter or exit animation
+
+function ElementAnimation({
+  slide,
+  node,
+  phase,
+  onUpdateSlide,
+  onPlay,
+}: {
+  slide: Slide
+  node: SceneNode
+  phase: AnimationPhase
+  onUpdateSlide: AnimatePanelProps['onUpdateSlide']
+  onPlay: () => void
+}) {
+  const animation = animationPresetOf(slide, node.id, phase)
+  const [advanced, , toggleAdvanced] = useAdvancedSection('animate.timing')
+  const presets = phase === 'exit' ? exitPresetIds : animationPresetIds
+  const instant = animation?.preset === 'instant' || animation?.preset === 'instant-out'
+
+  const choose = (preset: AnimationPresetId | null) => {
+    onUpdateSlide((current) =>
+      applyAnimationPreset(current, node.id, preset, {
+        phase,
+        speed: animation && animation.preset !== 'custom' ? animation.speed : 'normal',
+        start: animation?.start,
+      }),
+    )
+    if (preset) onPlay()
+  }
+
+  return (
+    <div className="space-y-3">
+      <div
+        role="radiogroup"
+        aria-label={`${PHASE_LABEL[phase]} animation`}
+        className="grid grid-cols-3 gap-2"
+      >
+        <PresetCard
+          id="none"
+          phase={phase}
+          selected={!animation}
+          onSelect={() => choose(null)}
+        />
+        {presets.map((id) => (
+          <PresetCard
+            key={id}
+            id={id}
+            phase={phase}
+            selected={animation?.preset === id}
+            onSelect={() => choose(id)}
+          />
+        ))}
+        {animation?.preset === 'custom' ? (
+          <PresetCard id="custom" phase={phase} selected onSelect={() => {}} />
+        ) : null}
+      </div>
+
+      {animation ? (
+        <div className="space-y-3">
+          {animation.preset !== 'custom' && !instant ? (
+            <Field label="Speed">
+              <Segmented
+                label="Speed"
+                value={animation.speed}
+                options={SPEEDS.map((speed) => ({
+                  value: speed,
+                  label: animationSpeedLabels[speed],
+                }))}
+                onChange={(speed) => {
+                  onUpdateSlide((current) =>
+                    applyAnimationPreset(
+                      current,
+                      node.id,
+                      animation.preset as AnimationPresetId,
+                      { speed, start: animation.start },
+                    ),
                   )
-                })
+                  onPlay()
+                }}
+              />
+            </Field>
+          ) : null}
+          <Field label="Plays">
+            <Select
+              value={animation.start}
+              onValueChange={(start) =>
+                onUpdateSlide((current) =>
+                  setAnimationStart(current, node.id, start as AnimationStart, phase),
+                )
               }
-            </AnimationOrderRoot>
-            <p id="animate-order-help" className="sr-only">
-              Drag an animation to change when it plays. With the keyboard, focus its
-              grip, press Space, move it with the arrow keys and press Space again.
+            >
+              <SelectTrigger aria-label="When the animation plays">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {animationStartsFor[phase].map((start) => (
+                  <SelectItem key={start} value={start}>
+                    {animationStartLabels[start]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          {phase === 'exit' ? (
+            <p className="text-[10px] leading-relaxed text-[var(--foreground-faint)]">
+              Exits play after the slide's last click, before the next slide.
             </p>
-          </>
-        )}
-      </section>
+          ) : null}
+
+          <button
+            type="button"
+            aria-expanded={advanced}
+            onClick={toggleAdvanced}
+            className="text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          >
+            {advanced ? advancedLabels.hide : advancedLabels.show}
+          </button>
+          {advanced ? (
+            <AdvancedTiming
+              slide={slide}
+              nodeId={node.id}
+              phase={phase}
+              onUpdateSlide={onUpdateSlide}
+            />
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -287,31 +300,93 @@ export function AnimatePanel({
 // ---------------------------------------------------------------------------
 // Cards
 
-const PRESET_MOTION: Record<string, Keyframe[]> = {
+const SLIDE_ICON = {
+  up: ArrowUp,
+  down: ArrowDown,
+  left: ArrowLeft,
+  right: ArrowRight,
+} as const
+
+/** Which way each preset moves, for its icon and ghost. */
+const DIRECTION: Partial<Record<CardId, keyof typeof SLIDE_ICON>> = {
+  'slide-up': 'up',
+  'slide-down': 'down',
+  'slide-right': 'right',
+  'slide-left': 'left',
+  'slide-out-up': 'up',
+  'slide-out-down': 'down',
+  'slide-out-right': 'right',
+  'slide-out-left': 'left',
+}
+
+/** The icon inside a card's square and an Order row's badge. */
+function PresetIcon({ id, size }: { id: CardId; size: number }) {
+  const direction = DIRECTION[id]
+  if (direction) {
+    const Icon = SLIDE_ICON[direction]
+    return <Icon size={size} weight="Outline" aria-hidden />
+  }
+  if (id === 'grow' || id === 'grow-out')
+    return <Maximize size={size} weight="Outline" aria-hidden />
+  if (id === 'shrink' || id === 'shrink-out')
+    return <Minimize size={size} weight="Outline" aria-hidden />
+  return null
+}
+
+/** The ghost sits behind, on the side the square comes from or moves away from. */
+const GHOST_OFFSET = { up: '0 6px', down: '0 -6px', left: '6px 0', right: '-6px 0' }
+
+/** Plays on the card's square on hover or focus: what the preset does. */
+const PRESET_MOTION: Partial<Record<CardId, Keyframe[]>> = {
   'fade-in': [{ opacity: 0 }, { opacity: 1 }],
+  'fade-out': [{ opacity: 1 }, { opacity: 0 }],
   'slide-up': [
-    { opacity: 0, transform: 'translateY(70%)' },
-    { opacity: 1, transform: 'translateY(0)' },
+    { opacity: 0, transform: 'translateY(60%)' },
+    { opacity: 1, transform: 'none' },
   ],
   'slide-down': [
-    { opacity: 0, transform: 'translateY(-70%)' },
-    { opacity: 1, transform: 'translateY(0)' },
-  ],
-  'slide-left': [
-    { opacity: 0, transform: 'translateX(70%)' },
-    { opacity: 1, transform: 'translateX(0)' },
+    { opacity: 0, transform: 'translateY(-60%)' },
+    { opacity: 1, transform: 'none' },
   ],
   'slide-right': [
-    { opacity: 0, transform: 'translateX(-70%)' },
-    { opacity: 1, transform: 'translateX(0)' },
+    { opacity: 0, transform: 'translateX(-60%)' },
+    { opacity: 1, transform: 'none' },
+  ],
+  'slide-left': [
+    { opacity: 0, transform: 'translateX(60%)' },
+    { opacity: 1, transform: 'none' },
+  ],
+  'slide-out-up': [
+    { opacity: 1, transform: 'none' },
+    { opacity: 0, transform: 'translateY(-60%)' },
+  ],
+  'slide-out-down': [
+    { opacity: 1, transform: 'none' },
+    { opacity: 0, transform: 'translateY(60%)' },
+  ],
+  'slide-out-right': [
+    { opacity: 1, transform: 'none' },
+    { opacity: 0, transform: 'translateX(60%)' },
+  ],
+  'slide-out-left': [
+    { opacity: 1, transform: 'none' },
+    { opacity: 0, transform: 'translateX(-60%)' },
   ],
   grow: [
     { opacity: 0, transform: 'scale(0.85)' },
-    { opacity: 1, transform: 'scale(1)' },
+    { opacity: 1, transform: 'none' },
   ],
   shrink: [
     { opacity: 0, transform: 'scale(1.15)' },
-    { opacity: 1, transform: 'scale(1)' },
+    { opacity: 1, transform: 'none' },
+  ],
+  'grow-out': [
+    { opacity: 1, transform: 'none' },
+    { opacity: 0, transform: 'scale(1.15)' },
+  ],
+  'shrink-out': [
+    { opacity: 1, transform: 'none' },
+    { opacity: 0, transform: 'scale(0.85)' },
   ],
 }
 
@@ -320,30 +395,40 @@ const PREVIEW_EASE = 'cubic-bezier(0.23, 1, 0.32, 1)'
 
 function PresetCard({
   id,
+  phase,
   selected,
   onSelect,
 }: {
-  id: keyof typeof elementAnimationLabels
+  id: CardId
+  phase: AnimationPhase
   selected: boolean
   onSelect: () => void
 }) {
-  const glyph = useRef<HTMLSpanElement>(null)
+  const square = useRef<HTMLSpanElement>(null)
   const { label, hint } = elementAnimationLabels[id]
+  const direction = DIRECTION[id]
 
-  // Explains the preset by playing it on the glyph: on real hover or keyboard
-  // focus only, opacity-only under reduced motion.
   const play = (fromPointer: boolean) => {
     const keyframes = PRESET_MOTION[id]
-    const element = glyph.current
+    const element = square.current
     if (!keyframes || !element) return
     if (fromPointer && !window.matchMedia('(hover: hover) and (pointer: fine)').matches)
       return
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    element.animate(reduce ? [{ opacity: 0 }, { opacity: 1 }] : keyframes, {
+    element.animate(reduce ? [{ opacity: 0.4 }, { opacity: 1 }] : keyframes, {
       duration: 450,
       easing: PREVIEW_EASE,
     })
   }
+
+  const fill =
+    id === 'custom'
+      ? 'var(--foreground-faint)'
+      : id === 'fade-in'
+        ? 'linear-gradient(to right, transparent, var(--phase) 70%)'
+        : id === 'fade-out'
+          ? 'linear-gradient(to right, var(--phase) 30%, transparent)'
+          : 'var(--phase)'
 
   return (
     <button
@@ -354,28 +439,35 @@ function PresetCard({
       onClick={onSelect}
       onPointerEnter={() => play(true)}
       onFocus={() => play(false)}
+      style={phaseStyle(phase)}
       className={cn(
-        'group flex flex-col items-center gap-1.5 rounded-md border p-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+        'flex flex-col items-center gap-1.5 rounded-lg border p-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
         selected
-          ? 'border-[var(--accent)] bg-[var(--accent)]/[0.06] text-[var(--foreground)]'
+          ? 'border-[var(--phase)] bg-[color-mix(in_srgb,var(--phase)_10%,transparent)] text-[var(--foreground)]'
           : 'border-[var(--border)] text-[var(--foreground-muted)] hover:border-[var(--foreground-faint)] hover:text-[var(--foreground)]',
         id === 'custom' && 'border-dashed',
       )}
     >
-      <span
-        aria-hidden
-        className="grid h-9 w-full place-items-center overflow-hidden rounded-sm bg-[var(--surface-muted)]"
-      >
-        <span
-          ref={glyph}
-          className={cn(
-            'block h-3.5 w-7 rounded-[3px]',
-            id === 'none'
-              ? 'border border-dashed border-[var(--foreground-faint)]'
-              : 'bg-[var(--accent)]',
-            id === 'custom' && 'bg-[var(--foreground-faint)]',
-          )}
-        />
+      <span aria-hidden className="relative grid h-10 w-full place-items-center">
+        {id === 'none' ? (
+          <Slash size={18} className="text-[var(--foreground-faint)]" />
+        ) : (
+          <>
+            {direction ? (
+              <span
+                className="absolute size-7 rounded-md bg-[color-mix(in_srgb,var(--phase)_25%,transparent)]"
+                style={{ translate: GHOST_OFFSET[direction] }}
+              />
+            ) : null}
+            <span
+              ref={square}
+              className="relative grid size-7 place-items-center rounded-md text-white"
+              style={{ background: fill }}
+            >
+              <PresetIcon id={id} size={14} />
+            </span>
+          </>
+        )}
       </span>
       {label}
     </button>
@@ -385,114 +477,278 @@ function PresetCard({
 // ---------------------------------------------------------------------------
 // Order
 
-function nodeName(slide: Slide, nodeId: string) {
-  return findNode(slide.root, nodeId)?.node.name ?? 'Missing element'
+const orderKey = (entry: { phase: AnimationPhase; nodeId: string }) =>
+  `${entry.phase}:${entry.nodeId}`
+
+/** What the row calls an element: its text for text, otherwise its name. */
+function displayName(node: SceneNode | undefined) {
+  if (!node) return 'Missing element'
+  if (node.type === 'text') {
+    const text = node.text.replace(/\s+/g, ' ').trim()
+    if (text) return text
+  }
+  return node.name
 }
 
-/** "Click 1", "With previous"… as a short badge for the Order list. */
-function clickStepLabel(order: ReturnType<typeof animationOrder>, index: number) {
-  const start = order[index]!.animation.start
-  if (start === 'on-click') {
-    const step = order
-      .slice(0, index + 1)
-      .filter((entry) => entry.animation.start === 'on-click').length
-    return `Click ${step}`
-  }
-  return start === 'on-enter'
-    ? 'On entry'
-    : start === 'with-previous'
-      ? 'With previous'
-      : 'After previous'
+function OrderSection({
+  slide,
+  order,
+  selectedNodeId,
+  onUpdateSlide,
+  onShow,
+  onPlayAll,
+}: {
+  slide: Slide
+  order: AnimationOrderEntry[]
+  selectedNodeId: string | null
+  onUpdateSlide: AnimatePanelProps['onUpdateSlide']
+  onShow: (entry: AnimationOrderEntry) => void
+  onPlayAll: () => void
+}) {
+  // One list: enter animations, then exits. A row reorders within its own
+  // group; dropped among the other group, it lands at its group's edge.
+  const reorder = (keys: string[]) =>
+    onUpdateSlide((current) =>
+      (['enter', 'exit'] as const).reduce(
+        (next, phase) =>
+          keys
+            .filter((key) => key.startsWith(`${phase}:`))
+            .map((key) => key.slice(phase.length + 1))
+            .reduce(
+              (acc, nodeId, index) => moveAnimation(acc, nodeId, index, phase),
+              next,
+            ),
+        current,
+      ),
+    )
+  const byKey = new Map(order.map((entry) => [orderKey(entry), entry]))
+
+  return (
+    <section aria-labelledby="animate-order-heading" className="space-y-2">
+      <div className="flex items-center justify-between">
+        <PanelHeading id="animate-order-heading">Order</PanelHeading>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={order.length === 0}
+          onClick={onPlayAll}
+          className="h-7 gap-1.5 px-2.5"
+        >
+          <Play size={12} weight="Filled" aria-hidden />
+          Preview
+        </Button>
+      </div>
+      {order.length === 0 ? (
+        <p className="text-xs leading-relaxed text-[var(--foreground-muted)]">
+          Animations you add appear here in the order they play.
+        </p>
+      ) : (
+        <>
+          <AnimationOrderRoot
+            value={order.map(orderKey)}
+            labels={Object.fromEntries(
+              order.map((entry) => [
+                orderKey(entry),
+                `${displayName(findNode(slide.root, entry.nodeId)?.node)}, ${elementAnimationLabels[entry.animation.preset].long}`,
+              ]),
+            )}
+            onValueChange={reorder}
+            aria-label="Animation order"
+            aria-describedby="animate-order-help"
+            className="space-y-1.5"
+          >
+            {({ order: keys }: { order: string[] }) =>
+              keys.map((key, position) => {
+                const entry = byKey.get(key)
+                if (!entry) return null
+                const group = order.filter((item) => item.phase === entry.phase)
+                const index = group.findIndex((item) => item.nodeId === entry.nodeId)
+                return (
+                  <OrderRow
+                    key={key}
+                    orderKey={key}
+                    number={position + 1}
+                    entry={entry}
+                    node={findNode(slide.root, entry.nodeId)?.node}
+                    selected={entry.nodeId === selectedNodeId}
+                    canMoveUp={index > 0}
+                    canMoveDown={index < group.length - 1}
+                    onMove={(delta) =>
+                      onUpdateSlide((current) =>
+                        moveAnimation(
+                          current,
+                          entry.nodeId,
+                          index + delta,
+                          entry.phase,
+                        ),
+                      )
+                    }
+                    onShow={() => onShow(entry)}
+                  />
+                )
+              })
+            }
+          </AnimationOrderRoot>
+          <p id="animate-order-help" className="sr-only">
+            Drag an animation to change when it plays. With the keyboard, focus its
+            grip, press Space, move it with the arrow keys and press Space again.
+          </p>
+        </>
+      )}
+    </section>
+  )
 }
 
 function OrderRow({
-  nodeId,
-  name,
-  animation,
-  step,
+  orderKey: key,
+  number,
+  entry,
+  node,
   selected,
   canMoveUp,
   canMoveDown,
   onMove,
   onShow,
 }: {
-  nodeId: string
-  name: string
-  animation: NodeAnimation
-  step: string
+  orderKey: string
+  number: number
+  entry: AnimationOrderEntry
+  node: SceneNode | undefined
   selected: boolean
   canMoveUp: boolean
   canMoveDown: boolean
   onMove: (delta: -1 | 1) => void
   onShow: () => void
 }) {
+  const name = displayName(node)
+  const { animation, phase } = entry
+  const summary = `${elementAnimationLabels[animation.preset].long} · ${animationStartLabels[animation.start]}`
   return (
     <AnimationOrderItem
-      value={nodeId}
-      className={cn(
-        'flex cursor-grab items-center gap-1.5 rounded-md bg-[var(--surface)] py-1.5 pl-1 pr-2 text-xs active:cursor-grabbing',
-        'data-[dragging]:relative data-[dragging]:z-10 data-[dragging]:translate-x-[var(--drag-x,0)] data-[dragging]:translate-y-[var(--drag-y,0)] data-[dragging]:shadow-lg data-[moving]:ring-1 data-[moving]:ring-[var(--accent)]',
-        selected ? 'bg-[var(--surface-muted)]' : 'hover:bg-[var(--surface-muted)]/70',
-      )}
+      value={key}
+      style={phaseStyle(phase)}
+      className="group flex cursor-grab items-center gap-1.5 active:cursor-grabbing data-[dragging]:relative data-[dragging]:z-10 data-[dragging]:translate-x-[var(--drag-x,0)] data-[dragging]:translate-y-[var(--drag-y,0)]"
     >
       <AnimationOrderHandle
-        value={nodeId}
-        className="grid size-6 shrink-0 cursor-grab place-items-center rounded text-[var(--foreground-faint)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        value={key}
+        className="grid h-8 w-4 shrink-0 cursor-grab place-items-center rounded text-[var(--foreground-faint)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
       >
-        <Menu size={13} aria-hidden />
+        <Menu size={12} aria-hidden />
       </AnimationOrderHandle>
-      <span className="w-[88px] shrink-0 whitespace-nowrap rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-center font-mono text-[10px] text-[var(--foreground-muted)]">
-        {step}
+      <span className="w-4 shrink-0 text-right text-xs tabular-nums text-[var(--foreground-muted)]">
+        {number}
       </span>
-      <button
-        type="button"
-        onClick={onShow}
-        title={`Select ${name} and play its animation`}
-        className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-[var(--surface)] p-1.5 pr-2 transition-colors',
+          'group-data-[dragging]:shadow-lg group-data-[moving]:ring-1 group-data-[moving]:ring-[var(--phase)]',
+          selected
+            ? 'border-[var(--phase)] bg-[color-mix(in_srgb,var(--phase)_6%,var(--surface))]'
+            : 'border-[var(--border)] hover:border-[var(--foreground-faint)]',
+        )}
       >
-        <span className="block truncate">{name}</span>
-        <span className="block truncate text-[10px] text-[var(--foreground-faint)]">
-          {elementAnimationLabels[animation.preset].label}
+        <ElementThumbnail node={node} />
+        <button
+          type="button"
+          onClick={onShow}
+          title={`Select and play: ${name}`}
+          className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        >
+          <span className="block truncate text-xs font-medium text-[var(--foreground)]">
+            {name}
+          </span>
+          <span className="block truncate text-[10px] text-[var(--foreground-muted)]">
+            {summary}
+          </span>
+        </button>
+        <span className="hidden shrink-0 group-focus-within:flex group-hover:flex">
+          <IconButton
+            label={`Play ${name} earlier`}
+            disabled={!canMoveUp}
+            onClick={() => onMove(-1)}
+          >
+            <ArrowUp size={12} aria-hidden />
+          </IconButton>
+          <IconButton
+            label={`Play ${name} later`}
+            disabled={!canMoveDown}
+            onClick={() => onMove(1)}
+          >
+            <ArrowDown size={12} aria-hidden />
+          </IconButton>
         </span>
-      </button>
-      <span className="flex shrink-0">
-        <IconButton
-          label={`Play ${name} earlier`}
-          disabled={!canMoveUp}
-          onClick={() => onMove(-1)}
+        <span
+          aria-hidden
+          title={PHASE_LABEL[phase]}
+          className="grid size-6 shrink-0 place-items-center rounded-md text-white"
+          style={{
+            background:
+              animation.preset === 'custom'
+                ? 'var(--foreground-faint)'
+                : 'var(--phase)',
+          }}
         >
-          <ArrowUp size={13} aria-hidden />
-        </IconButton>
-        <IconButton
-          label={`Play ${name} later`}
-          disabled={!canMoveDown}
-          onClick={() => onMove(1)}
-        >
-          <ArrowDown size={13} aria-hidden />
-        </IconButton>
-      </span>
+          <PresetIcon id={animation.preset} size={12} />
+        </span>
+      </div>
     </AnimationOrderItem>
   )
 }
 
+/** The element on its own, scaled to fit a small tile. */
+function ElementThumbnail({ node }: { node: SceneNode | undefined }) {
+  if (!node) {
+    return (
+      <span
+        aria-hidden
+        className="h-7 w-10 shrink-0 rounded bg-[var(--surface-muted)]"
+      />
+    )
+  }
+  const { x, y, width, height } = node.transform
+  const still: SceneNode = {
+    ...node,
+    visible: true,
+    transform: { ...node.transform, rotation: 0, opacity: 1, scale: 1 },
+  }
+  return (
+    <svg
+      aria-hidden
+      viewBox={`${x} ${y} ${Math.max(width, 1)} ${Math.max(height, 1)}`}
+      preserveAspectRatio="xMidYMid meet"
+      className="h-7 w-10 shrink-0 rounded border border-[var(--border)] bg-white p-0.5"
+    >
+      <SvgScene nodes={[still]} />
+    </svg>
+  )
+}
+
 // ---------------------------------------------------------------------------
-// Advanced: exact timing for the selected element's animation. Edits here can
-// turn a preset into "Custom", which is expected.
+// Advanced: exact timing for the element's enter or exit animation. Edits here
+// can turn a preset into "Custom", which is expected.
 
 function AdvancedTiming({
   slide,
   nodeId,
+  phase,
   onUpdateSlide,
 }: {
   slide: Slide
   nodeId: string
+  phase: AnimationPhase
   onUpdateSlide: AnimatePanelProps['onUpdateSlide']
 }) {
-  const tracks = slide.timeline.tracks.filter((track) => track.targetNodeId === nodeId)
+  const inBlock = (track: AnimationTrack) =>
+    track.targetNodeId === nodeId && (track.phase ?? 'enter') === phase
+  const tracks = slide.timeline.tracks.filter(inBlock)
   const first = tracks[0]
   if (!first) return null
-  const motion = tracks.find((track) => track.property !== 'opacity')
-  const distance = motion ? Math.abs(motion.keyframes[0]?.value ?? 0) : null
+  // The travelling keyframe: the start of an entrance, the end of an exit.
+  const moving = phase === 'exit' ? 1 : 0
+  const motion = tracks.find(
+    (track) => track.property === 'x' || track.property === 'y',
+  )
+  const distance = motion ? Math.abs(motion.keyframes[moving]?.value ?? 0) : null
 
   const updateTracks = (update: (track: AnimationTrack) => AnimationTrack) =>
     onUpdateSlide((current) => ({
@@ -500,7 +756,7 @@ function AdvancedTiming({
       timeline: {
         ...current.timeline,
         tracks: current.timeline.tracks.map((track) =>
-          track.targetNodeId === nodeId ? update(track) : track,
+          inBlock(track) ? update(track) : track,
         ),
       },
     }))
@@ -556,16 +812,16 @@ function AdvancedTiming({
           step={10}
           onCommit={(value) =>
             updateTracks((track) =>
-              track.property === 'opacity'
-                ? track
-                : {
+              track.property === 'x' || track.property === 'y'
+                ? {
                     ...track,
                     keyframes: track.keyframes.map((keyframe, index) =>
-                      index === 0
+                      index === moving
                         ? { ...keyframe, value: Math.sign(keyframe.value || 1) * value }
                         : keyframe,
                     ),
-                  },
+                  }
+                : track,
             )
           }
         />
@@ -693,7 +949,7 @@ function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-6 place-items-center rounded text-[var(--foreground-muted)] hover:bg-[var(--surface)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-30"
+      className="grid size-6 place-items-center rounded text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-30"
     >
       {children}
     </button>

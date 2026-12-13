@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
-import { poseSlide, timelineEnd, type Slide } from '@kofa/engine'
+import { poseSlide, timelineEnd, type AnimationPhase, type Slide } from '@kofa/engine'
 
 /**
  * Plays animations on the editor canvas itself (ADR 0012), instead of in a
@@ -12,13 +12,15 @@ type PreviewRun = {
   slideId: string
   /** One element's animation, or the whole slide's when null. */
   nodeId: string | null
+  /** For one element: its enter or exit animation. */
+  phase: AnimationPhase
   /** Distinguishes runs, so asking again restarts the animation. */
   token: number
 }
 
 type AnimationPreviewState = {
   run: PreviewRun | null
-  play: (slideId: string, nodeId?: string | null) => void
+  play: (slideId: string, nodeId?: string | null, phase?: AnimationPhase) => void
   stop: () => void
 }
 
@@ -26,45 +28,78 @@ let nextToken = 1
 
 export const useAnimationPreview = create<AnimationPreviewState>((set) => ({
   run: null,
-  play: (slideId, nodeId = null) =>
-    set({ run: { slideId, nodeId, token: nextToken++ } }),
+  play: (slideId, nodeId = null, phase = 'enter') =>
+    set({ run: { slideId, nodeId, phase, token: nextToken++ } }),
   stop: () => set({ run: null }),
 }))
 
-/** Pause between automatic clicks when the whole slide plays. */
+/** Pause between automatic clicks, and before the exits, when the whole slide plays. */
 const CLICK_GAP_MS = 350
 /** How long the last frame holds before the canvas goes back to editing. */
 const HOLD_MS = 400
 
 /**
- * The slide to preview: one element's tracks start together when the slide
- * appears, so its animation plays at once whatever its trigger.
+ * The slide to preview. For one element, its enter or exit tracks become
+ * enter tracks that start when the slide appears, so the animation plays at
+ * once whatever its trigger.
  */
-export function previewSlide(slide: Slide, nodeId: string | null): Slide {
+export function previewSlide(
+  slide: Slide,
+  nodeId: string | null,
+  phase: AnimationPhase = 'enter',
+): Slide {
   if (!nodeId) return slide
   return {
     ...slide,
     timeline: {
       ...slide.timeline,
       tracks: slide.timeline.tracks
-        .filter((track) => track.targetNodeId === nodeId)
-        .map((track) => ({ ...track, trigger: { type: 'on-enter' as const } })),
+        .filter(
+          (track) =>
+            track.targetNodeId === nodeId && (track.phase ?? 'enter') === phase,
+        )
+        .map(({ phase: _phase, ...track }) => ({
+          ...track,
+          trigger: { type: 'on-enter' as const },
+        })),
     },
   }
 }
 
-/** Clicks through every step automatically, one after another. */
+/**
+ * Clicks through every enter step automatically, one after another, then
+ * plays the exits after a short pause, as Present will.
+ */
 export function previewSchedule(slide: Slide) {
   const clickTimes: number[] = []
   const steps = new Set(
     slide.timeline.tracks.flatMap((track) =>
-      track.trigger.type === 'on-click' ? [track.trigger.sequence] : [],
+      (track.phase ?? 'enter') === 'enter' && track.trigger.type === 'on-click'
+        ? [track.trigger.sequence]
+        : [],
     ),
   ).size
   for (let step = 0; step < steps; step += 1) {
     clickTimes.push(timelineEnd(slide, { clickTimes }) + CLICK_GAP_MS)
   }
-  return { clickTimes, end: timelineEnd(slide, { clickTimes }) }
+  const enterEnd = timelineEnd(slide, { clickTimes })
+  const exitDuration = timelineEnd(slide, { clickTimes: [] }, 'exit')
+  const exitStart = exitDuration > 0 ? enterEnd + CLICK_GAP_MS : enterEnd
+  return { clickTimes, enterEnd, exitStart, end: exitStart + exitDuration }
+}
+
+/** The frame at `time`: enter animations, then the exits over the settled slide. */
+export function previewFrame(
+  slide: Slide,
+  schedule: ReturnType<typeof previewSchedule>,
+  time: number,
+): Slide {
+  if (time < schedule.exitStart || schedule.end === schedule.enterEnd) {
+    return poseSlide(slide, Math.min(time, schedule.enterEnd), {
+      clickTimes: schedule.clickTimes,
+    })
+  }
+  return poseSlide(slide, time - schedule.exitStart, { clickTimes: [] }, 'exit')
 }
 
 /**
@@ -77,7 +112,7 @@ export function useCanvasPreview(slide: Slide): Slide | null {
   const stop = useAnimationPreview((state) => state.stop)
   const active = run && run.slideId === slide.id ? run : null
   const target = useMemo(
-    () => (active ? previewSlide(slide, active.nodeId) : null),
+    () => (active ? previewSlide(slide, active.nodeId, active.phase) : null),
     [slide, active],
   )
   const schedule = useMemo(() => (target ? previewSchedule(target) : null), [target])
@@ -119,5 +154,5 @@ export function useCanvasPreview(slide: Slide): Slide | null {
   }, [run, slide.id, stop])
 
   if (!target || !schedule || time === null) return null
-  return poseSlide(target, time, { clickTimes: schedule.clickTimes })
+  return previewFrame(target, schedule, time)
 }

@@ -3,6 +3,7 @@ import test from 'node:test'
 import type { Slide } from './index.ts'
 import { rendererFixture } from './index.ts'
 import {
+  INSTANT_MS,
   animationOrder,
   animationPresetOf,
   applyAnimationPreset,
@@ -10,7 +11,7 @@ import {
   resequenceClicks,
   setAnimationStart,
 } from './animation-presets.ts'
-import { poseSlide } from './scene-graph.ts'
+import { clickStepCount, poseSlide, timelineEnd } from './scene-graph.ts'
 
 const base: Slide = { ...rendererFixture.slides[0]!, timeline: { tracks: [] } }
 const clicks = (slide: Slide) =>
@@ -169,4 +170,90 @@ test('Grow and Shrink start near full size, fade in and settle at the authored s
     assert.equal(orbAt(5000).scale, 1)
     assert.equal(orbAt(5000).opacity, 1)
   }
+})
+
+// ---------------------------------------------------------------------------
+// Exit animations and Instant (ADR 0011)
+
+const orbOf = (slide: Slide, time: number, phase: 'enter' | 'exit' = 'enter') =>
+  poseSlide(slide, time, { clickTimes: [] }, phase).root.find(
+    (node) => node.id === 'orb',
+  )!.transform
+
+test('an exit preset writes exit tracks that never wait for a click', () => {
+  const slide = applyAnimationPreset(base, 'orb', 'slide-out-right', {
+    start: 'on-click',
+  })
+  assert.ok(slide.timeline.tracks.every((track) => track.phase === 'exit'))
+  assert.equal(slide.timeline.tracks[0]!.trigger.type, 'after-previous')
+  assert.equal(clickStepCount(slide), 0)
+  assert.deepEqual(animationPresetOf(slide, 'orb', 'exit'), {
+    preset: 'slide-out-right',
+    speed: 'normal',
+    start: 'after-previous',
+  })
+  assert.equal(animationPresetOf(slide, 'orb'), null, 'no enter animation')
+  // Leaves to the right while fading out, from where it is.
+  const authored = base.root.find((node) => node.id === 'orb')!.transform
+  assert.equal(orbOf(slide, 0, 'exit').x, authored.x)
+  assert.equal(orbOf(slide, 0, 'exit').opacity, 1)
+  assert.ok(orbOf(slide, 5000, 'exit').x > authored.x)
+  assert.equal(orbOf(slide, 5000, 'exit').opacity, 0)
+})
+
+test('an element can have both an enter and an exit; each is set and removed alone', () => {
+  let slide = applyAnimationPreset(base, 'orb', 'grow', { start: 'on-click' })
+  slide = applyAnimationPreset(slide, 'orb', 'shrink-out')
+  assert.equal(animationPresetOf(slide, 'orb')?.preset, 'grow')
+  assert.equal(animationPresetOf(slide, 'orb', 'exit')?.preset, 'shrink-out')
+  assert.equal(new Set(slide.timeline.tracks.map((track) => track.id)).size, 4)
+  const enterOnly = applyAnimationPreset(slide, 'orb', null, { phase: 'exit' })
+  assert.equal(animationPresetOf(enterOnly, 'orb')?.preset, 'grow')
+  assert.equal(animationPresetOf(enterOnly, 'orb', 'exit'), null)
+  // Shrink out never shrinks to nothing.
+  assert.equal(orbOf(slide, 5000, 'exit').scale, 0.85)
+})
+
+test('the order lists enter animations, then exits, and each moves within its phase', () => {
+  let slide = applyAnimationPreset(base, 'orb', 'fade-out')
+  slide = applyAnimationPreset(slide, 'headline', 'fade-in', { start: 'on-click' })
+  slide = applyAnimationPreset(slide, 'panel', 'slide-out-up')
+  slide = applyAnimationPreset(slide, 'eyebrow', 'slide-up', { start: 'on-click' })
+  const order = (value: Slide) =>
+    animationOrder(value).map((entry) => `${entry.phase}:${entry.nodeId}`)
+  assert.deepEqual(order(slide), [
+    'enter:headline',
+    'enter:eyebrow',
+    'exit:orb',
+    'exit:panel',
+  ])
+  slide = moveAnimation(slide, 'panel', 0, 'exit')
+  slide = moveAnimation(slide, 'eyebrow', 0)
+  assert.deepEqual(order(slide), [
+    'enter:eyebrow',
+    'enter:headline',
+    'exit:panel',
+    'exit:orb',
+  ])
+  assert.equal(clickStepCount(slide), 2)
+})
+
+test('exits run one after another from the start of the exit phase', () => {
+  let slide = applyAnimationPreset(base, 'orb', 'fade-out', { speed: 'fast' })
+  slide = applyAnimationPreset(slide, 'panel', 'fade-out', { speed: 'fast' })
+  assert.equal(timelineEnd(slide, { clickTimes: [] }, 'exit'), 700)
+})
+
+test('Instant appears or disappears at once, whatever the speed', () => {
+  const enter = applyAnimationPreset(base, 'orb', 'instant', {
+    speed: 'slow',
+    start: 'on-enter',
+  })
+  assert.equal(enter.timeline.tracks[0]!.durationMs, INSTANT_MS)
+  assert.equal(animationPresetOf(enter, 'orb')?.preset, 'instant')
+  assert.equal(orbOf(enter, 0).opacity, 0)
+  assert.equal(orbOf(enter, INSTANT_MS).opacity, 1)
+  const exit = applyAnimationPreset(base, 'orb', 'instant-out')
+  assert.equal(animationPresetOf(exit, 'orb', 'exit')?.preset, 'instant-out')
+  assert.equal(orbOf(exit, INSTANT_MS, 'exit').opacity, 0)
 })
