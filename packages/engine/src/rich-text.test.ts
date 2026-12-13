@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { TextStyle } from './index.ts'
 import {
+  applyParagraphStyle,
   applyRunStyle,
+  indentParagraphs,
+  insertParagraphBreak,
+  listMarkers,
+  normalizeParagraphs,
+  paragraphStyles,
+  spliceParagraphs,
+  type ParagraphRun,
   cssFont,
   layoutRichText,
   normalizeRuns,
@@ -456,4 +464,165 @@ test('catalogue fonts are open-licence and marked for download on first use', as
     ['figtree', 'manrope'],
   )
   assert.ok(catalogue.every((font) => font.license === 'OFL-1.1'))
+})
+
+// ---------------------------------------------------------------------------
+// Lists (ADR 0011)
+
+const bullets = (start: number, end: number, level = 0): ParagraphRun => ({
+  start,
+  end,
+  style: level ? { list: 'bullet', level } : { list: 'bullet' },
+})
+
+test('paragraph runs snap to whole paragraphs and merge equal neighbours', () => {
+  const text = 'one\ntwo\nthree'
+  // Covers "one" and "two" whole; only part of "three", so it stays plain.
+  assert.deepEqual(
+    normalizeParagraphs(text, [bullets(0, 3), bullets(4, 7), bullets(8, 10)]),
+    [bullets(0, 7)],
+  )
+  assert.deepEqual(normalizeParagraphs(text, [{ start: 0, end: 13, style: {} }]), [])
+  assert.deepEqual(
+    normalizeParagraphs(text, [
+      { start: 0, end: 13, style: { list: 'number', level: 9 } },
+    ]),
+    [{ start: 0, end: 13, style: { list: 'number', level: 4 } }],
+  )
+})
+
+test('applyParagraphStyle touches every paragraph in the range, and the caret paragraph', () => {
+  const text = 'one\ntwo\nthree'
+  assert.deepEqual(applyParagraphStyle(text, [], 5, 5, { list: 'bullet' }), [
+    bullets(4, 7),
+  ])
+  const all = applyParagraphStyle(text, [], 1, 9, { list: 'number' })
+  assert.deepEqual(paragraphStyles(text, all), [
+    { list: 'number' },
+    { list: 'number' },
+    { list: 'number' },
+  ])
+  assert.deepEqual(applyParagraphStyle(text, all, 0, 13, { list: null }), [])
+})
+
+test('numbering is derived: levels nest and restart, plain paragraphs end the list', () => {
+  const text = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].join('\n')
+  const runs = normalizeParagraphs(text, [
+    { start: 0, end: 3, style: { list: 'number' } }, // a, b
+    { start: 4, end: 7, style: { list: 'number', level: 1 } }, // c, d
+    { start: 8, end: 9, style: { list: 'number' } }, // e
+    { start: 12, end: 13, style: { list: 'number' } }, // g (after plain f)
+  ])
+  assert.deepEqual(
+    listMarkers(text, runs).map((marker) => marker?.label ?? null),
+    ['1.', '2.', 'a.', 'b.', '3.', null, '1.'],
+  )
+  const deep = 'x\ny\nz'
+  assert.deepEqual(
+    listMarkers(deep, [
+      { start: 0, end: 1, style: { list: 'bullet' } },
+      { start: 2, end: 3, style: { list: 'bullet', level: 1 } },
+      { start: 4, end: 5, style: { list: 'number', level: 2 } },
+    ]).map((marker) => marker?.label),
+    ['•', '–', 'i.'],
+  )
+})
+
+test('Enter continues a list; Enter on an empty item outdents, then ends the list', () => {
+  const text = 'one'
+  const paragraphs = [bullets(0, 3)]
+  const split = insertParagraphBreak(text, [], paragraphs, 3)
+  assert.equal(split.text, 'one\n')
+  assert.equal(split.handled, false)
+  assert.deepEqual(paragraphStyles(split.text, split.paragraphs), [
+    { list: 'bullet' },
+    { list: 'bullet' },
+  ])
+  const ended = insertParagraphBreak(split.text, split.runs, split.paragraphs, 4)
+  assert.equal(ended.handled, true)
+  assert.equal(ended.text, 'one\n')
+  assert.deepEqual(paragraphStyles(ended.text, ended.paragraphs), [
+    { list: 'bullet' },
+    {},
+  ])
+
+  const nested = insertParagraphBreak('one\n', [], [bullets(0, 3), bullets(4, 4, 2)], 4)
+  assert.deepEqual(paragraphStyles('one\n', nested.paragraphs)[1], {
+    list: 'bullet',
+    level: 1,
+  })
+})
+
+test('Tab and Shift+Tab change list levels within 0 to 4 and skip plain paragraphs', () => {
+  const text = 'one\ntwo'
+  const runs = [bullets(0, 3)]
+  const deeper = indentParagraphs(text, runs, 0, 7, 1)
+  assert.deepEqual(paragraphStyles(text, deeper), [{ list: 'bullet', level: 1 }, {}])
+  assert.deepEqual(indentParagraphs(text, runs, 0, 0, -1), runs)
+  let max = runs
+  for (let index = 0; index < 8; index += 1) max = indentParagraphs(text, max, 0, 0, 1)
+  assert.deepEqual(paragraphStyles(text, max)[0], { list: 'bullet', level: 4 })
+})
+
+test('text edits keep paragraph styles; deleting a break keeps the first style', () => {
+  const text = 'one\ntwo\nthree'
+  const runs = [
+    bullets(0, 3),
+    { start: 4, end: 7, style: { list: 'number' } } as ParagraphRun,
+  ]
+  // Typing inside "two" keeps both lists in place.
+  const typed = spliceParagraphs(text, runs, 5, 0, 'XX')
+  assert.deepEqual(paragraphStyles('one\ntXXwo\nthree', typed), [
+    { list: 'bullet' },
+    { list: 'number' },
+    {},
+  ])
+  // Deleting the break between "one" and "two" merges into the bullet.
+  const merged = spliceParagraphs(text, runs, 3, 1)
+  assert.deepEqual(paragraphStyles('onetwo\nthree', merged), [{ list: 'bullet' }, {}])
+  // Pasting two lines into a bullet makes two more bullets.
+  const pasted = spliceParagraphs(text, runs, 3, 0, '\nA\nB')
+  assert.deepEqual(paragraphStyles('one\nA\nB\ntwo\nthree', pasted), [
+    { list: 'bullet' },
+    { list: 'bullet' },
+    { list: 'bullet' },
+    { list: 'number' },
+    {},
+  ])
+})
+
+test('list layout indents by level, hangs wrapped lines and places the marker', () => {
+  const box = { width: 200, height: 400 }
+  // 20px text: indent is 30px per level; characters are 10px wide.
+  const text = 'aaaa bbbb cccc dddd eeee\nplain'
+  const layout = layoutRichText(text, [], box, base, ink, measure, undefined, {
+    paragraphs: [{ start: 0, end: 24, style: { list: 'bullet', level: 1 } }],
+  })
+  const [first, second] = layout.lines
+  assert.equal(first!.x, 60)
+  assert.deepEqual(
+    { text: first!.marker!.text, x: first!.marker!.x, width: first!.marker!.width },
+    { text: '–', x: 30, width: 10 },
+  )
+  // 140px left for text: "aaaa bbbb cccc" (140) fits, the rest wraps under the text.
+  assert.equal(first!.text, 'aaaa bbbb cccc')
+  assert.equal(second!.x, 60)
+  assert.equal(second!.marker, undefined)
+  const plain = layout.lines.at(-1)!
+  assert.equal(plain.x, 0)
+  assert.equal(plain.marker, undefined)
+  assert.equal(layout.overflowsWidth, false)
+})
+
+test('an empty list item still shows its marker, and no paragraph styles means no change', () => {
+  const box = { width: 200, height: 400 }
+  const empty = layoutRichText('', [], box, base, ink, measure, undefined, {
+    paragraphs: [{ start: 0, end: 0, style: { list: 'number' } }],
+  })
+  assert.equal(empty.lines[0]!.marker?.text, '1.')
+  const text = 'hello world\nagain'
+  assert.deepEqual(
+    layoutRichText(text, [], box, base, ink, measure),
+    layoutRichText(text, [], box, base, ink, measure, undefined, { paragraphs: [] }),
+  )
 })

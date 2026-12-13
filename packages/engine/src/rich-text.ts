@@ -334,7 +334,26 @@ export type RichTextLine = {
   lineHeight: number
   /** Baseline, from the top of the text box. */
   baseline: number
+  /** The list marker, on the first line of a list paragraph only (ADR 0011). */
+  marker?: RichTextMarker
 }
+
+export type RichTextMarker = {
+  /** The bullet or number as drawn, e.g. "•" or "2.". */
+  text: string
+  style: ResolvedTextStyle
+  /** From the left edge of the text box. */
+  x: number
+  width: number
+}
+
+export type RichTextLayoutOptions = {
+  /** Paragraph styles (lists). Without them the layout is unchanged. */
+  paragraphs?: readonly ParagraphRun[]
+}
+
+/** A list level's indent, in ems of the paragraph's first character. */
+export const LIST_INDENT_EM = 1.5
 
 export type RichTextLayout = {
   lines: RichTextLine[]
@@ -363,6 +382,7 @@ export function layoutRichText(
     ascent: style.fontSize * 0.8,
     descent: style.fontSize * 0.2,
   }),
+  options: RichTextLayoutOptions = {},
 ): RichTextLayout {
   const segments = richTextSegments(text, runs, typography, fill)
   const base = resolveTextStyle(typography, fill)
@@ -388,33 +408,55 @@ export function layoutRichText(
         style: segment.style,
       }))
 
-  const rawLines: { pieces: Piece[]; emptyStyle: ResolvedTextStyle }[] = []
-  for (const paragraph of paragraphs(text)) {
+  type RawLine = {
+    pieces: Piece[]
+    emptyStyle: ResolvedTextStyle
+    /** Left edge of the text area for this line (list indent). */
+    offset: number
+    available: number
+    marker?: { text: string; style: ResolvedTextStyle; indent: number }
+  }
+  const markers = options.paragraphs?.length
+    ? listMarkers(text, options.paragraphs)
+    : []
+  const rawLines: RawLine[] = []
+  paragraphs(text).forEach((paragraph, paragraphIndex) => {
     const { start, end } = paragraph
     const emptyStyle = styleOfIndex(start > 0 && start === end ? start - 1 : start)
+    const listMarker = markers[paragraphIndex]
+    const indent = listMarker ? emptyStyle.fontSize * LIST_INDENT_EM : 0
+    const offset = listMarker ? (listMarker.level + 1) * indent : 0
+    const available = Math.max(0, box.width - offset)
+    let marker: RawLine['marker'] = listMarker
+      ? { text: listMarker.label, style: { ...emptyStyle, underline: false }, indent }
+      : undefined
+    const pushLine = (pieces: Piece[]) => {
+      rawLines.push({ pieces, emptyStyle, offset, available, marker })
+      marker = undefined
+    }
     if (!typography.wrap || start === end) {
-      rawLines.push({ pieces: piecesOf(start, end), emptyStyle })
-      continue
+      pushLine(piecesOf(start, end))
+      return
     }
     const words = wordsOf(text, start, end)
     if (words.length === 0) {
-      rawLines.push({ pieces: [], emptyStyle })
-      continue
+      pushLine([])
+      return
     }
     let line: Piece[] = []
     const flush = () => {
-      if (line.length) rawLines.push({ pieces: line, emptyStyle })
+      if (line.length) pushLine(line)
       line = []
     }
     for (const word of words) {
       const wordPieces = piecesOf(word.start, word.end)
-      if (measurePieces(wordPieces) > box.width) {
+      if (measurePieces(wordPieces) > available) {
         flush()
         for (let index = word.start; index < word.end;) {
           const codePoint = text.codePointAt(index)!
           const size = codePoint > 0xffff ? 2 : 1
           const character = piecesOf(index, index + size)
-          if (line.length && measurePieces([...line, ...character]) > box.width) {
+          if (line.length && measurePieces([...line, ...character]) > available) {
             flush()
             line = character
           } else {
@@ -428,7 +470,7 @@ export function layoutRichText(
         ? [{ text: ' ', style: styleOfIndex(word.start - 1) }]
         : []
       const candidate = [...line, ...space, ...wordPieces]
-      if (line.length && measurePieces(candidate) > box.width) {
+      if (line.length && measurePieces(candidate) > available) {
         flush()
         line = wordPieces
       } else {
@@ -436,12 +478,16 @@ export function layoutRichText(
       }
     }
     flush()
-  }
+  })
 
   let top = 0
-  const lines = rawLines.map(({ pieces, emptyStyle }) => {
+  let overflows = false
+  const lines = rawLines.map(({ pieces, emptyStyle, offset, available, marker }) => {
     const merged = mergePieces(pieces)
-    const styles = merged.length ? merged.map((piece) => piece.style) : [emptyStyle]
+    const styles = [
+      ...(merged.length ? merged.map((piece) => piece.style) : [emptyStyle]),
+      ...(marker ? [marker.style] : []),
+    ]
     const lineHeight = Math.max(
       ...styles.map((style) => style.fontSize * style.lineHeight),
     )
@@ -450,11 +496,12 @@ export function layoutRichText(
     const descent = Math.max(...fontMetrics.map((item) => item.descent))
     const width = measurePieces(merged)
     const x =
-      typography.textAlign === 'center'
-        ? (box.width - width) / 2
+      offset +
+      (typography.textAlign === 'center'
+        ? (available - width) / 2
         : typography.textAlign === 'right'
-          ? box.width - width
-          : 0
+          ? available - width
+          : 0)
     let cursor = x
     const lineSegments = merged.map((piece, index) => {
       const isLast = index === merged.length - 1
@@ -480,14 +527,25 @@ export function layoutRichText(
       lineHeight,
       baseline: top + ascent + (lineHeight - ascent - descent) / 2,
     }
+    if (marker) {
+      // The marker hangs one indent before the text, so wrapped lines align
+      // under the text and not under the marker.
+      line.marker = {
+        text: marker.text,
+        style: marker.style,
+        x: x - marker.indent,
+        width: measurePieces([{ text: marker.text, style: marker.style }]),
+      }
+    }
     top += lineHeight
+    overflows ||= width > available
     return line
   })
 
   return {
     lines,
     contentHeight: top,
-    overflowsWidth: lines.some((line) => line.width > box.width),
+    overflowsWidth: overflows,
     overflowsHeight: top > box.height,
   }
 }
@@ -557,4 +615,264 @@ function wordsOf(
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
+}
+
+// ---------------------------------------------------------------------------
+// Lists: paragraph styles (ADR 0011)
+
+export type ListKind = 'bullet' | 'number'
+export type ParagraphStyle = { list?: ListKind; level?: number }
+/** A paragraph style over whole paragraphs, in string indices like `TextRun`. */
+export type ParagraphRun = { start: number; end: number; style: ParagraphStyle }
+export type ParagraphStylePatch = {
+  [K in keyof ParagraphStyle]?: ParagraphStyle[K] | null
+}
+
+export const MAX_LIST_LEVEL = 4
+const BULLETS = ['•', '–', '◦', '▪', '‣'] as const
+
+const clampLevel = (level: number | undefined) =>
+  Math.min(MAX_LIST_LEVEL, Math.max(0, Math.round(level ?? 0)))
+
+function cleanParagraphStyle(style: ParagraphStyle | undefined): ParagraphStyle {
+  if (!style?.list) return {}
+  const level = clampLevel(style.level)
+  return level === 0 ? { list: style.list } : { list: style.list, level }
+}
+
+const sameParagraphStyle = (a: ParagraphStyle, b: ParagraphStyle) =>
+  a.list === b.list && (a.level ?? 0) === (b.level ?? 0)
+
+/** The style of each paragraph of `text`, in order. A run applies to the paragraphs it fully covers. */
+export function paragraphStyles(
+  text: string,
+  runs: readonly ParagraphRun[] = [],
+): ParagraphStyle[] {
+  return paragraphs(text).map((paragraph) => {
+    let style: ParagraphStyle = {}
+    for (const run of runs) {
+      if (run.start <= paragraph.start && paragraph.end <= run.end) {
+        style = cleanParagraphStyle(run.style)
+      }
+    }
+    return style
+  })
+}
+
+/** Builds canonical runs from one style per paragraph: equal neighbours merged, plain paragraphs omitted. */
+function runsFromParagraphStyles(
+  text: string,
+  styles: readonly ParagraphStyle[],
+): ParagraphRun[] {
+  const spans = paragraphs(text)
+  const runs: ParagraphRun[] = []
+  spans.forEach((span, index) => {
+    const style = cleanParagraphStyle(styles[index])
+    if (!style.list) return
+    const previous = runs.at(-1)
+    const previousIndex = previous
+      ? spans.findIndex((item) => item.end === previous.end)
+      : -1
+    if (
+      previous &&
+      previousIndex === index - 1 &&
+      sameParagraphStyle(previous.style, style)
+    ) {
+      previous.end = span.end
+    } else {
+      runs.push({ start: span.start, end: span.end, style })
+    }
+  })
+  return runs
+}
+
+/** Canonical paragraph runs: snapped to whole paragraphs, merged, plain paragraphs dropped. */
+export function normalizeParagraphs(
+  text: string,
+  runs: readonly ParagraphRun[] = [],
+): ParagraphRun[] {
+  return runsFromParagraphStyles(text, paragraphStyles(text, runs))
+}
+
+/** Paragraph indexes touched by [start, end] (a collapsed range touches its caret's paragraph). */
+function paragraphsInRange(text: string, start: number, end: number): number[] {
+  const from = Math.min(start, end)
+  const to = Math.max(start, end)
+  return paragraphs(text).flatMap((paragraph, index) =>
+    paragraph.start <= to && from <= paragraph.end ? [index] : [],
+  )
+}
+
+/** Sets or clears (`null`) list style on every paragraph the range touches. */
+export function applyParagraphStyle(
+  text: string,
+  runs: readonly ParagraphRun[],
+  start: number,
+  end: number,
+  patch: ParagraphStylePatch,
+): ParagraphRun[] {
+  const styles = paragraphStyles(text, runs)
+  for (const index of paragraphsInRange(text, start, end)) {
+    const next: ParagraphStyle = { ...styles[index] }
+    for (const key of ['list', 'level'] as const) {
+      if (!(key in patch)) continue
+      const value = patch[key]
+      if (value === null) delete next[key]
+      else if (value !== undefined) (next as Record<string, unknown>)[key] = value
+    }
+    styles[index] = next
+  }
+  return runsFromParagraphStyles(text, styles)
+}
+
+/** Tab / Shift+Tab: moves list paragraphs in the range one level deeper (+1) or shallower (-1). */
+export function indentParagraphs(
+  text: string,
+  runs: readonly ParagraphRun[],
+  start: number,
+  end: number,
+  delta: 1 | -1,
+): ParagraphRun[] {
+  const styles = paragraphStyles(text, runs)
+  for (const index of paragraphsInRange(text, start, end)) {
+    const style = styles[index]!
+    if (style.list)
+      styles[index] = { ...style, level: clampLevel((style.level ?? 0) + delta) }
+  }
+  return runsFromParagraphStyles(text, styles)
+}
+
+/**
+ * Keeps paragraph styles in step with a text edit (the same arguments as
+ * `spliceRichText`). Paragraphs before and after the edit keep their styles.
+ * New paragraphs created by inserted line breaks continue the style of the
+ * paragraph where typing happened (Enter continues a list), and deleting a
+ * paragraph break keeps the first paragraph's style.
+ */
+export function spliceParagraphs(
+  text: string,
+  runs: readonly ParagraphRun[],
+  index: number,
+  deleteCount: number,
+  insert = '',
+): ParagraphRun[] {
+  const at = clamp(index, 0, text.length)
+  const removed = clamp(deleteCount, 0, text.length - at)
+  const nextText = text.slice(0, at) + insert + text.slice(at + removed)
+  const oldSpans = paragraphs(text)
+  const oldStyles = paragraphStyles(text, runs)
+  const first = oldSpans.findIndex((span) => at <= span.end)
+  const last = oldSpans.findIndex((span) => at + removed <= span.end)
+  const before = oldStyles.slice(0, first)
+  const after = oldStyles.slice(last + 1)
+  const breaksInserted = paragraphs(insert).length - 1
+  const middle = Array.from({ length: breaksInserted + 1 }, () => ({
+    ...oldStyles[first],
+  }))
+  return runsFromParagraphStyles(nextText, [...before, ...middle, ...after])
+}
+
+/**
+ * Enter at `index`. In an empty list item it steps the item out one level,
+ * or ends the list at level 0, instead of adding another empty bullet; that
+ * is reported with `handled: true` and the text unchanged. Otherwise it
+ * inserts a line break, and the new paragraph continues the list.
+ */
+export function insertParagraphBreak(
+  text: string,
+  runs: readonly TextRun[],
+  paragraphRuns: readonly ParagraphRun[],
+  index: number,
+): { text: string; runs: TextRun[]; paragraphs: ParagraphRun[]; handled: boolean } {
+  const spans = paragraphs(text)
+  const styles = paragraphStyles(text, paragraphRuns)
+  const current = spans.findIndex((span) => span.start <= index && index <= span.end)
+  const style = styles[current]
+  const span = spans[current]
+  if (style?.list && span && span.start === span.end) {
+    styles[current] =
+      (style.level ?? 0) > 0 ? { ...style, level: (style.level ?? 0) - 1 } : {}
+    return {
+      text,
+      runs: normalizeRuns(text, runs),
+      paragraphs: runsFromParagraphStyles(text, styles),
+      handled: true,
+    }
+  }
+  const next = spliceRichText(text, runs, index, 0, '\n')
+  return {
+    ...next,
+    paragraphs: spliceParagraphs(text, paragraphRuns, index, 0, '\n'),
+    handled: false,
+  }
+}
+
+export type ListMarker = { label: string; kind: ListKind; level: number }
+
+const toLetters = (n: number) => {
+  let s = ''
+  for (let value = n; value > 0; value = Math.floor((value - 1) / 26)) {
+    s = String.fromCharCode(97 + ((value - 1) % 26)) + s
+  }
+  return s
+}
+
+const toRoman = (n: number) => {
+  const table: [number, string][] = [
+    [1000, 'm'],
+    [900, 'cm'],
+    [500, 'd'],
+    [400, 'cd'],
+    [100, 'c'],
+    [90, 'xc'],
+    [50, 'l'],
+    [40, 'xl'],
+    [10, 'x'],
+    [9, 'ix'],
+    [5, 'v'],
+    [4, 'iv'],
+    [1, 'i'],
+  ]
+  let out = ''
+  let value = n
+  for (const [size, glyph] of table) {
+    while (value >= size) {
+      out += glyph
+      value -= size
+    }
+  }
+  return out
+}
+
+function numberLabel(n: number, level: number) {
+  const format = level % 3
+  return `${format === 0 ? n : format === 1 ? toLetters(n) : toRoman(n)}.`
+}
+
+/**
+ * The marker for every paragraph (null for plain ones). Numbering is derived:
+ * consecutive numbered paragraphs at a level count 1, 2, 3; a deeper level
+ * nests and restarts; a plain paragraph ends every sequence; a bullet at a
+ * level ends the numbering at that level and deeper.
+ */
+export function listMarkers(
+  text: string,
+  runs: readonly ParagraphRun[] = [],
+): (ListMarker | null)[] {
+  const counters: number[] = []
+  return paragraphStyles(text, runs).map((style) => {
+    if (!style.list) {
+      counters.length = 0
+      return null
+    }
+    const level = clampLevel(style.level)
+    // Dropping deeper counters restarts their numbering next time.
+    counters.length = Math.min(counters.length, level + 1)
+    if (style.list === 'bullet') {
+      counters[level] = 0
+      return { label: BULLETS[level]!, kind: 'bullet', level }
+    }
+    counters[level] = (counters[level] ?? 0) + 1
+    return { label: numberLabel(counters[level]!, level), kind: 'number', level }
+  })
 }
