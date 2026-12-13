@@ -12,7 +12,7 @@ import {
   ColorPickerSwatchItem,
 } from '@ui-sdk/react/color-picker'
 import { Popover, PopoverContent, PopoverTrigger } from '@ui-sdk/react/popover'
-import { Dropper } from 'reicon-react'
+import { Pipette } from 'reicon-react'
 import { cn } from '@/lib/utils'
 
 const PRESET_COLORS = [
@@ -84,7 +84,7 @@ export function ColorPicker({
                 aria-label="Pick a color from the screen"
                 className="grid size-8 shrink-0 place-items-center rounded-md border border-[var(--border)] text-[var(--foreground-muted)] outline-none hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-unsupported:hidden"
               >
-                <Dropper size={15} weight="Outline" aria-hidden="true" />
+                <Pipette size={15} weight="Outline" aria-hidden="true" />
               </ColorPickerEyeDropper>
               <div className="min-w-0 flex-1 space-y-2.5">
                 <ColorSlider channel="hue" />
