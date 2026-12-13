@@ -21,11 +21,14 @@ export const SAMPLE_DECK_ID = rendererFixture.id
 /** Set once the library has been seeded, so deleting every deck doesn't bring the sample back. */
 const SEEDED_KEY = 'kofa/library/seeded'
 
-/** The sample deck for the editor to create on first open; undefined for any other id. */
+/** First-run fallback for the legacy editor route; a seeded missing deck was deliberately removed. */
 export function sampleDeckFor(
   deckId: string,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
 ): (() => PresentationDocument) | undefined {
-  return deckId === SAMPLE_DECK_ID ? () => rendererFixture : undefined
+  return deckId === SAMPLE_DECK_ID && !readSeeded(storage)
+    ? () => rendererFixture
+    : undefined
 }
 
 export type DeckSummary =

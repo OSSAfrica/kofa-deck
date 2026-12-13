@@ -1234,7 +1234,7 @@ export function WorkspaceEditor({
           <Button asChild variant="outline" size="icon">
             <RouterLink
               to="/present"
-              search={{ slide: presentSlide }}
+              search={{ deck: document.id, slide: presentSlide }}
               aria-label={`Present from slide ${presentSlide}`}
               title={`Present from slide ${presentSlide}`}
             >

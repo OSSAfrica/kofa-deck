@@ -91,7 +91,10 @@ function PresentRoute() {
       }),
     [navigate],
   )
-  const onExit = useCallback(() => void navigate({ to: '/workspace' }), [navigate])
+  const onExit = useCallback(
+    () => void navigate({ to: '/deck/$deckId', params: { deckId } }),
+    [deckId, navigate],
+  )
 
   if (loaded.state === 'loading') {
     return <div className="fixed inset-0 bg-[#141412]" aria-busy="true" />
@@ -105,10 +108,10 @@ function PresentRoute() {
           </p>
           <p className="mt-2 text-white/60">{loaded.message}</p>
           <a
-            href="/workspace"
+            href="/"
             className="mt-5 inline-block rounded-md border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10"
           >
-            Back to the workspace
+            Back to your decks
           </a>
         </div>
       </main>

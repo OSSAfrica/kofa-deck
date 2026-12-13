@@ -31,6 +31,7 @@ type Ready = Extract<DeckSummary, { state: 'ready' }>
 test('first run saves the sample deck once; an emptied library stays empty', async () => {
   const store = newStore()
   const storage = memoryStorage()
+  assert.ok(sampleDeckFor(SAMPLE_DECK_ID, storage))
   const first = await loadLibrary(store, storage)
   assert.deepEqual(
     first.map((deck) => deck.id),
@@ -38,6 +39,7 @@ test('first run saves the sample deck once; an emptied library stays empty', asy
   )
   await deleteDeck(store, SAMPLE_DECK_ID)
   assert.deepEqual(await loadLibrary(store, storage), [])
+  assert.equal(sampleDeckFor(SAMPLE_DECK_ID, storage), undefined)
 })
 
 test('a library that already has decks is not seeded', async () => {

@@ -46,9 +46,8 @@ An unknown or deleted `deckId` shows "This deck isn't on this device" with a lin
 ### 3. Deck summaries
 
 - The library needs a title, a last-edited time and the first slide for each deck.
-- For now it **loads each deck** through the store, which is cheap at prototype sizes (a few KB per deck, dozens of decks), and reads the revision's `savedAt`.
-- `@kofa/persistence` gains `listDocuments()`, returning `{ id, revision, savedAt }` from each head without reading payloads.
-- If loading becomes slow, a later ADR adds a summary record written on save. The library's API stays the same.
+- For now it calls the store's existing `list()` and loads each deck, which is cheap at prototype sizes (a few KB per deck, dozens of decks). That provides the title and first slide for the thumbnail as well as the revision's `savedAt`.
+- If loading becomes slow, a later ADR adds a summary record written on save, so the home screen can avoid reading every document payload. The store's `list()` API stays unchanged.
 
 ### 4. Editor changes
 
@@ -84,4 +83,5 @@ Order: (1) persistence and engine helpers; (2) routes and the hook, with the edi
 ## Answers
 
 - **The user, 2026-12-13:** delete asks for confirmation first, and the sample deck appears on first run (both as recommended). Build approved.
-- **Codex:** pending.
+- **Codex, 2026-12-13:** No objection to `/deck/$deckId`, `/` as Home, or `/lab` for the labs index. The editor header has room for the inline title: the left column grows while the title field remains capped at 224 px. Present must carry both `deck=<id>` and the selected slide, and a successful Present exit returns to `/deck/$deckId`; if the deck is missing, the recovery link returns to Home.
+- **Codex implementation review, 2026-12-13:** Use the existing `list()` plus per-deck `load()` for the current library size. Add a summary record only if loading the cards becomes measurably slow. Keep first-run sample creation distinct from a missing sample that was deliberately deleted, so the legacy `/workspace` redirect cannot recreate a deleted deck.
