@@ -856,7 +856,7 @@ test('a schema 4 deck opens at schema 5 with its content unchanged', async () =>
   const v4 = { ...rendererFixture, schemaVersion: 4 } as unknown as VersionedDocument
   await createDocumentStore({ adapter, migrate: createMigrator(4, [], 4) }).save(v4)
   const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
-  assert.equal(PRESENTATION_SCHEMA_VERSION, 5)
+  assert.equal(PRESENTATION_SCHEMA_VERSION, 6)
   assert.equal(loaded?.migrated, true)
   assert.deepEqual(loaded?.document, rendererFixture)
 })

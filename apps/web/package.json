@@ -9,6 +9,7 @@
     "start": "vite preview"
   },
   "dependencies": {
+    "@ark-ui/react": "^5.40.3",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource-variable/fraunces": "^5.3.2",
@@ -22,6 +23,7 @@
     "@radix-ui/react-select": "^2.4.4",
     "@radix-ui/react-slider": "^1.6.4",
     "@radix-ui/react-slot": "^1.2.3",
+    "@radix-ui/react-switch": "^1.4.4",
     "@radix-ui/react-tooltip": "^1.4.4",
     "@tanstack/react-hotkeys": "^0.37.1",
     "@tanstack/react-router": "^1.132.0",

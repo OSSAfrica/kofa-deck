@@ -14,10 +14,11 @@ import {
   type SceneNode,
 } from '@kofa/engine'
 import { useAssetUrl } from '@/lib/assets/asset-context'
+import { ShapeSvg, shadowFilter } from './shape-artwork'
 
 type TextLayoutResult =
-  | { kind: 'plain'; layout: TextLayout }
-  | { kind: 'rich'; layout: RichTextLayout }
+  | { kind: 'plain'; layout: TextLayout; fontSize: number }
+  | { kind: 'rich'; layout: RichTextLayout; fontSize: number }
 
 export function useTextLayout(node: TextNode) {
   const [browserReady, setBrowserReady] = useState(false)
@@ -50,28 +51,52 @@ export function useTextLayout(node: TextNode) {
       : null
 
     if (!node.runs?.length && !node.paragraphs?.length) {
-      let metrics = {
-        ascent: typography.fontSize * 0.8,
-        descent: typography.fontSize * 0.2,
-      }
-      if (context) {
-        context.font = `${typography.fontWeight} ${typography.fontSize}px ${typography.fontFamily}`
+      let fontSize = typography.fontSize
+      let metrics = { ascent: fontSize * 0.8, descent: fontSize * 0.2 }
+      const measure = context
+        ? (text: string) => {
+            context.font = `${typography.fontWeight} ${fontSize}px ${typography.fontFamily}`
+            return context.measureText(text).width
+          }
+        : (text: string) => Array.from(text).length * fontSize * 0.56
+
+      const measureMetrics = () => {
+        metrics = { ascent: fontSize * 0.8, descent: fontSize * 0.2 }
+        if (!context) return
+        context.font = `${typography.fontWeight} ${fontSize}px ${typography.fontFamily}`
         const fontMetrics = context.measureText('Hg')
         metrics = {
           ascent: fontMetrics.fontBoundingBoxAscent,
           descent: fontMetrics.fontBoundingBoxDescent,
         }
       }
-      const measure = context
-        ? (text: string) => {
-            context.font = `${typography.fontWeight} ${typography.fontSize}px ${typography.fontFamily}`
-            return context.measureText(text).width
-          }
-        : (text: string) => Array.from(text).length * typography.fontSize * 0.56
+      const layout = () =>
+        layoutText(
+          node.text,
+          width,
+          height,
+          { ...typography, fontSize },
+          measure,
+          metrics,
+        )
+      let result = layout()
+      for (
+        let attempt = 0;
+        node.shrinkToFit &&
+        attempt < 20 &&
+        (result.overflowsWidth || result.overflowsHeight) &&
+        fontSize > 8;
+        attempt += 1
+      ) {
+        fontSize = Math.max(8, fontSize * 0.9)
+        measureMetrics()
+        result = layout()
+      }
 
       return {
         kind: 'plain',
-        layout: layoutText(node.text, width, height, typography, measure, metrics),
+        layout: result,
+        fontSize,
       } satisfies TextLayoutResult
     }
 
@@ -93,18 +118,42 @@ export function useTextLayout(node: TextNode) {
         }
       : undefined
 
-    return {
-      kind: 'rich',
-      layout: layoutRichText(
+    let fontSize = typography.fontSize
+    let layout = layoutRichText(
+      node.text,
+      node.runs ?? [],
+      { width, height },
+      { ...typography, fontSize },
+      node.fill,
+      measure,
+      metrics,
+      { paragraphs: node.paragraphs },
+    )
+    for (
+      let attempt = 0;
+      node.shrinkToFit &&
+      attempt < 20 &&
+      (layout.overflowsWidth || layout.overflowsHeight) &&
+      fontSize > 8;
+      attempt += 1
+    ) {
+      fontSize = Math.max(8, fontSize * 0.9)
+      layout = layoutRichText(
         node.text,
         node.runs ?? [],
         { width, height },
-        typography,
+        { ...typography, fontSize },
         node.fill,
         measure,
         metrics,
         { paragraphs: node.paragraphs },
-      ),
+      )
+    }
+
+    return {
+      kind: 'rich',
+      layout,
+      fontSize,
     } satisfies TextLayoutResult
   }, [
     browserReady,
@@ -121,6 +170,8 @@ export function useTextLayout(node: TextNode) {
 
 export function DomText({ node }: { node: TextNode }) {
   const result = useTextLayout(node)
+  const fontSize = result.fontSize
+  const fontScale = fontSize / node.typography.fontSize
 
   if (result.kind === 'plain') {
     const { layout } = result
@@ -129,9 +180,9 @@ export function DomText({ node }: { node: TextNode }) {
         style={{
           color: node.fill,
           fontFamily: node.typography.fontFamily,
-          fontSize: `${node.typography.fontSize}px`,
+          fontSize: `${fontSize}px`,
           fontWeight: node.typography.fontWeight,
-          letterSpacing: `${node.typography.letterSpacing}px`,
+          letterSpacing: `${node.typography.letterSpacing * fontScale}px`,
           lineHeight: `${layout.lineHeight}px`,
           textAlign: node.typography.textAlign,
         }}
@@ -152,10 +203,10 @@ export function DomText({ node }: { node: TextNode }) {
       style={{
         color: node.fill,
         fontFamily: node.typography.fontFamily,
-        fontSize: `${node.typography.fontSize}px`,
+        fontSize: `${fontSize}px`,
         fontWeight: node.typography.fontWeight,
-        letterSpacing: `${node.typography.letterSpacing}px`,
-        lineHeight: `${node.typography.fontSize * node.typography.lineHeight}px`,
+        letterSpacing: `${node.typography.letterSpacing * fontScale}px`,
+        lineHeight: `${fontSize * node.typography.lineHeight}px`,
         textAlign: node.typography.textAlign,
       }}
     >
@@ -203,7 +254,7 @@ export function DomText({ node }: { node: TextNode }) {
                 <span
                   style={{
                     ...domStyle(
-                      resolveTextStyle(node.typography, node.fill),
+                      resolveTextStyle({ ...node.typography, fontSize }, node.fill),
                       line.lineHeight,
                     ),
                     position: 'absolute',
@@ -279,19 +330,87 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
           return <DomImage key={node.id} node={node} />
         }
 
+        if (node.type === 'sticky') {
+          return <DomSticky key={node.id} node={node} />
+        }
+
         return (
           <div key={node.id} aria-hidden="true" style={style}>
-            <div
-              style={{
-                ...visualStyle,
-                background: node.fill,
-                borderRadius: node.style?.borderRadius,
-              }}
-            />
+            <div style={visualStyle}>
+              <ShapeSvg node={node} />
+            </div>
           </div>
         )
       })}
     </>
+  )
+}
+
+function DomSticky({ node }: { node: Extract<SceneNode, { type: 'sticky' }> }) {
+  const scale = node.transform.scale ?? 1
+  const textNode: TextNode = {
+    ...node,
+    type: 'text',
+    fill: node.textColor,
+    transform: {
+      ...node.transform,
+      x: 0,
+      y: 0,
+      width: Math.max(1, node.transform.width - 32),
+      height: Math.max(1, node.transform.height - 24),
+      zIndex: 0,
+      rotation: 0,
+      opacity: 1,
+      scale: 1,
+    },
+  }
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        left: node.transform.x,
+        top: node.transform.y,
+        width: node.transform.width,
+        height: node.transform.height,
+        transform: `rotate(${node.transform.rotation}deg)`,
+        transformOrigin: 'center center',
+        opacity: node.transform.opacity,
+        zIndex: node.transform.zIndex,
+        pointerEvents: 'none',
+        userSelect: 'none',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: node.fill,
+          filter: shadowFilter(node.shadow),
+          transform: scale === 1 ? undefined : `scale(${scale})`,
+          transformOrigin: 'center center',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems:
+              node.verticalAlign === 'middle'
+                ? 'center'
+                : node.verticalAlign === 'bottom'
+                  ? 'end'
+                  : 'start',
+          }}
+        >
+          <div style={{ width: '100%', height: '100%' }}>
+            <DomText node={textNode} />
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -381,9 +500,9 @@ export function SvgText({ node }: { node: TextNode }) {
         y={node.transform.y + layout.baselineOffset}
         fill={node.fill}
         fontFamily={node.typography.fontFamily}
-        fontSize={node.typography.fontSize}
+        fontSize={result.fontSize}
         fontWeight={node.typography.fontWeight}
-        letterSpacing={`${node.typography.letterSpacing}px`}
+        letterSpacing={`${node.typography.letterSpacing * (result.fontSize / node.typography.fontSize)}px`}
         dominantBaseline="alphabetic"
         textAnchor={anchor}
       >
@@ -443,7 +562,7 @@ export function SvgText({ node }: { node: TextNode }) {
               x={node.transform.x + line.x}
               fill={node.fill}
               fontFamily={node.typography.fontFamily}
-              fontSize={node.typography.fontSize}
+              fontSize={result.fontSize}
               fontWeight={node.typography.fontWeight}
               letterSpacing={`${node.typography.letterSpacing}px`}
             >

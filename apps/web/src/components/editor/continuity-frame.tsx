@@ -8,6 +8,7 @@ import {
 } from '@kofa/engine'
 import { SvgImage } from '@/components/editor/svg-scene'
 import { SvgText } from '@/components/editor/text-renderers'
+import { ShapeArtwork, shadowFilter } from '@/components/editor/shape-artwork'
 
 /**
  * Draws one continuity frame (ADR 0005): the frame's layers are world-space
@@ -23,20 +24,47 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
           ? `rotate(${rotation} ${x + width / 2} ${y + height / 2})`
           : undefined
         return (
-          <g key={key} opacity={opacity} transform={transform}>
+          <g
+            key={key}
+            opacity={opacity}
+            transform={transform}
+            style={
+              item.type === 'sticky' ? { filter: shadowFilter(item.shadow) } : undefined
+            }
+          >
             {item.type === 'text' ? (
               <SvgText node={item} />
             ) : item.type === 'image' ? (
               <SvgImage node={item} />
+            ) : item.type === 'sticky' ? (
+              <>
+                <rect x={x} y={y} width={width} height={height} fill={item.fill} />
+                <SvgText
+                  node={{
+                    ...item,
+                    type: 'text',
+                    fill: item.textColor,
+                    transform: {
+                      ...item.transform,
+                      x: x + 14,
+                      y: y + 12,
+                      width: Math.max(1, width - 28),
+                      height: Math.max(1, height - 24),
+                    },
+                  }}
+                />
+              </>
             ) : (
-              <rect
+              <svg
                 x={x}
                 y={y}
                 width={width}
                 height={height}
-                fill={item.fill}
-                rx={radiusPx(item.style?.borderRadius, width, height)}
-              />
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+              >
+                <ShapeArtwork node={item} />
+              </svg>
             )}
           </g>
         )
@@ -65,13 +93,6 @@ export function ContinuityFrameView({
       <ContinuityLayers frame={frame} />
     </svg>
   )
-}
-
-function radiusPx(radius: string | undefined, width: number, height: number) {
-  if (!radius) return 0
-  const value = Number.parseFloat(radius)
-  if (!Number.isFinite(value)) return 0
-  return radius.trim().endsWith('%') ? (Math.min(width, height) * value) / 100 : value
 }
 
 /**

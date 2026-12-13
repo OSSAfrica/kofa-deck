@@ -31,11 +31,42 @@ export type TextNode = BaseSceneNode & {
   typography: TextStyle
   runs?: TextRun[]
   paragraphs?: ParagraphRun[]
+  shrinkToFit?: boolean
 }
 export type ShapeNode = BaseSceneNode & {
   type: 'shape'
   fill: string
-  style?: { borderRadius?: string }
+  geometry?: ShapeGeometry
+  style?: ShapeStyle
+}
+export type ShapeGeometry =
+  | 'rectangle'
+  | 'rounded-rectangle'
+  | 'ellipse'
+  | 'triangle'
+  | 'diamond'
+  | 'star'
+  | 'line'
+export type ShapeStyle = {
+  borderRadius?: string
+  stroke?: { color: string; width: number; style: 'solid' | 'dashed' }
+  line?: {
+    start: 'none' | 'arrow' | 'circle' | 'bar'
+    end: 'none' | 'arrow' | 'circle' | 'bar'
+  }
+  shadow?: { preset: 'none' | 'soft' | 'regular' | 'retro'; strength: number }
+}
+export type StickyNoteNode = BaseSceneNode & {
+  type: 'sticky'
+  text: string
+  fill: string
+  textColor: string
+  typography: TextStyle
+  runs?: TextRun[]
+  paragraphs?: ParagraphRun[]
+  verticalAlign: 'top' | 'middle' | 'bottom'
+  shrinkToFit: boolean
+  shadow?: ShapeStyle['shadow']
 }
 /** Children use group-local coordinates (ADR 0008). */
 export type GroupNode = BaseSceneNode & { type: 'group'; children: SceneNode[] }
@@ -46,7 +77,7 @@ export type ImageNode = BaseSceneNode & {
   alt: string
   natural: Size
 }
-export type SceneNode = TextNode | ShapeNode | GroupNode | ImageNode
+export type SceneNode = TextNode | ShapeNode | StickyNoteNode | GroupNode | ImageNode
 export type Slide = {
   id: string
   title: string
@@ -56,7 +87,7 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 5
+  schemaVersion: 6
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -65,7 +96,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },

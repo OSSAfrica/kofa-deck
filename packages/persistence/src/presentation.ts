@@ -6,7 +6,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 5
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 6
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -54,6 +54,12 @@ export const presentationMigrations: readonly Migration[] = [
     from: 4,
     migrate: (document) => ({ ...document, schemaVersion: 5 }),
   },
+  {
+    // 5 → 6: shape geometry and appearance (ADR 0017). Existing shapes
+    // default to rectangles, so no document content needs to change.
+    from: 5,
+    migrate: (document) => ({ ...document, schemaVersion: 6 }),
+  },
 ]
 
 /** Deep enough for any real deck; stops hostile or corrupt input from exhausting the stack. */
@@ -84,6 +90,63 @@ function isTransform(value: unknown): boolean {
 }
 
 const FITS = new Set(['cover', 'contain'])
+const SHAPE_GEOMETRIES = new Set([
+  'rectangle',
+  'rounded-rectangle',
+  'ellipse',
+  'triangle',
+  'diamond',
+  'star',
+  'line',
+])
+const LINE_MARKERS = new Set(['none', 'arrow', 'circle', 'bar'])
+const SHADOW_PRESETS = new Set(['none', 'soft', 'regular', 'retro'])
+
+function isValidShapeStyle(value: unknown): boolean {
+  if (value === undefined) return true
+  if (!isObject(value)) return false
+  const stroke = value.stroke
+  const line = value.line
+  const shadow = value.shadow
+  if (
+    stroke !== undefined &&
+    (!isObject(stroke) ||
+      typeof stroke.color !== 'string' ||
+      !isPositive(stroke.width) ||
+      !new Set(['solid', 'dashed']).has(stroke.style as string))
+  )
+    return false
+  if (
+    line !== undefined &&
+    (!isObject(line) ||
+      !LINE_MARKERS.has(line.start as string) ||
+      !LINE_MARKERS.has(line.end as string))
+  )
+    return false
+  if (
+    shadow !== undefined &&
+    (!isObject(shadow) ||
+      !SHADOW_PRESETS.has(shadow.preset as string) ||
+      !Number.isFinite(shadow.strength) ||
+      (shadow.strength as number) < 0 ||
+      (shadow.strength as number) > 100)
+  )
+    return false
+  return value.borderRadius === undefined || typeof value.borderRadius === 'string'
+}
+
+function isValidSticky(value: Record<string, unknown>): boolean {
+  return (
+    typeof value.text === 'string' &&
+    typeof value.fill === 'string' &&
+    typeof value.textColor === 'string' &&
+    isObject(value.typography) &&
+    isValidParagraphs(value.paragraphs, value.text) &&
+    ['top', 'middle', 'bottom'].includes(value.verticalAlign as string) &&
+    typeof value.shrinkToFit === 'boolean' &&
+    (value.shadow === undefined || isValidShapeStyle({ shadow: value.shadow }))
+  )
+}
 
 /**
  * An image node (ADR 0014): a well-formed asset id, a known fit, alt text and
@@ -159,7 +222,14 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
         isValidParagraphs(value.paragraphs, value.text)
       )
     case 'shape':
-      return typeof value.fill === 'string'
+      return (
+        typeof value.fill === 'string' &&
+        (value.geometry === undefined ||
+          SHAPE_GEOMETRIES.has(value.geometry as string)) &&
+        isValidShapeStyle(value.style)
+      )
+    case 'sticky':
+      return isValidSticky(value)
     case 'image':
       return isValidImage(value)
     case 'group':

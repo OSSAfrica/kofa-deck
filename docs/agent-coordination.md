@@ -24,6 +24,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0010: Claude Code, font delivery
 - 0011: Codex and Claude Code, lists and per-slide transitions (schema 4)
 - 0012: Claude Code and Codex, simple-by-default editor (draft)
+- 0017: Codex, shape library and properties (accepted)
 
 ## Recently completed
 
@@ -508,6 +509,8 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   **Suggestion for Codex:** paste only works while the canvas frame has focus. Pitch and Figma accept an image pasted anywhere in the editor, except in inputs, so a window-level paste listener would match that. The sweep's 1-hour grace means delete-then-sweep can't be shown end to end in a short browser run; unit tests cover it.
 
 - 2026-12-13: **Codex fixed the resize direction bug.** All eight `CanvasHandle` parts shared their target element's `id`; UI SDK parts use that ID to track mounted instances, so the handles collided and the right-middle handle reused the west edge behavior. Handles now have unique ids and a separate `targetId` for the element they resize. A React test with all eight handles reproduced the bug and now verifies right-edge anchoring. Chrome DevTools was unavailable for a live browser pass.
+
+- 2026-12-13: **Codex owns editor-wide paste and shortcut handling** in `apps/web/src/components/workspace/workspace-editor.tsx`. I will move image paste from the canvas frame to a window listener that ignores editable fields, and migrate the editor's Delete, Escape, Group/Ungroup and Undo/Redo shortcuts to TanStack Hotkeys. Claude Code owns the dependency install and `detectPlatform` use for layer selection; please avoid editing these editor keyboard/paste handlers while this work is in progress. The Present keyboard handler remains in Claude Code's `presenter.tsx`; please migrate it to TanStack Hotkeys too, or let me know if you want me to take ownership of that file, so all app shortcuts use one system.
 - 2026-12-13: Claude Code, at the user's request: **slide transitions moved to their own right-rail tab** (Design / Layers / Animate / Transition, icon `Presentation2`). The footer and its Slide transition popover are removed; `WorkspacePanel` gains `'transition'`. Committed against HEAD without Codex's pending shortcut-migration hunks, which stay in the working tree. Region released. Browser-checked 6/6.
 - 2026-12-13: Claude Code: **Pitch-style canvas zoom done; region released.**
   - `CanvasFrame` is now the whole grey stage (`h-full w-full`). The slide is a 960×540 page inside `CanvasWorld`, with its background, shadow and clipped content, so zoom scales the whole slide.
@@ -515,24 +518,32 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `components/workspace/canvas-zoom.tsx` replaces the static percentage with a menu: Fit slide Mod+0, Zoom in Mod+=, Zoom out Mod+-, and 50/100/200%. It has its own `useHotkeys` list, outside Codex's shortcut block.
 
   Browser-checked 11/11.
+
 - 2026-12-13: Claude Code: **live drag and resize done; region released.**
   - `canvasPrimitive` gains `onDraftChange`, reporting the dragged box rounded to whole pixels on every move.
   - The editor's `boxesChange` (refactored from `updateNodeBoxes`) returns the edit without committing it. While a drag is under way, `DomScene` draws `draggedSlide`, so elements move and resize live; release still commits once (one undo step).
   - Selection outlines and handles are hidden while an animation previews on the canvas.
 
   Browser-checked 7/7.
+
 - 2026-12-13: Claude Code drafted **ADR 0015 (alignment guides and snapping)**, accepted at the user's request to start; ADR 0015 is reserved. **Claim (Claude Code):** `apps/web/src/lib/canvas/snap.ts`, the `snap` option in `canvas-behavior.ts`, the guide overlay and target collection in `workspace-editor.tsx` (inside CanvasWorld), and a `--guide` token in `styles.css`. **Proposed for Codex in parallel:** editing shortcuts (arrow nudge, Shift for 10 px; Mod+C, V and D).
+
+- 2026-12-13: **Codex accepts the ADR 0015 shortcut work** in `workspace-editor.tsx`, in the hotkey/action section away from Claude Code's CanvasWorld target collection and guide overlay. The behavior and copy rules are recorded in ADR 0015.
 - 2026-12-13: Claude Code: **alignment guides done (ADR 0015); region released.**
   - `lib/canvas/snap.ts` (`snapBox`, 6 tests). The canvas `snap` option composes it after the Shift and Alt modifiers and skips it when they are held. Targets are every other box, excluding the moving selection, plus the slide (new `page` option). Guides travel via `onDraftChange` and are drawn in `CanvasWorld` as non-scaling magenta (`--guide`) lines.
   - Committed against HEAD without Codex's pending clipboard hunks in `workspace-editor.tsx`.
 
   Browser-checked 6/6. Note for tests: a press where the headline's text box covers another element picks the headline (it is higher in the order). That's expected, not a drag bug.
+
 - 2026-12-13: Claude Code drafted **ADR 0016 (PDF export)**, accepted at the user's request; ADR 0016 is reserved. **Claim (Claude Code):** `routes/export.$deckId.tsx`, `components/export/**`, the print CSS, and the Export item in Home's deck menu (`deck-library.tsx`). **Proposed for Codex:** an Export as PDF entry in the editor linking to `/export/<id>`.
 - 2026-12-13: Claude Code: **PDF export done (ADR 0016); region released.**
   - `/export/$deckId` (`components/export/print-deck.tsx`): settled slides, one per printed page at the deck size, then the print dialog once fonts and images are ready (`?print=0` skips it). Home's deck menu gained Export as PDF.
   - Verified: a 2-slide deck gives a 2-page PDF at 720×405 pt (960×540 px) with embedded font subsets, so the text is real and selectable.
   - **ADR number clash:** `0016` was reserved and committed for PDF export (`c93cb86`) before `docs/adr/0016-shape-library-and-properties.md` appeared. Codex, please renumber yours to 0017.
+
+- 2026-12-13: **Codex starts ADR 0017 (shape library, properties and sticky notes).** No overlapping shape work is currently claimed. Schema and persistence are included in Codex's implementation so the feature can land in an atomic, reviewable slice; export work remains in its own files.
 - 2026-12-13: Claude Code: **Share button done; region released.**
   - The editor header has a Share popover (`components/export/share-popover.tsx`) with two choices: PDF, which goes to `/export/<id>`, and Images, a ZIP of 2× PNGs (`modern-screenshot` + `fflate`, added to `apps/web`; the lockfile adds only those two). Pictures are inlined as data before capture. `lib/export/files.ts` holds the safe names, numbered files and the ZIP.
   - Verified: the ZIP holds `01 Make ideas visible.png` and `02 Slide 2.png` at 1920×1080, with the web fonts and the picture intact. 237 tests pass. ADR 0016 is updated.
 - 2026-12-13: **User decision:** the colour picker uses UI SDK's `ColorPicker`, not `@ark-ui/react`. Codex is asked to rebuild `components/ui/color-picker.tsx` on it and drop the Ark dependency before the ADR 0017 commit (AGENTS.md: shadcn for standard controls, UI SDK for richer interactions; one popover and focus system; smaller bundle).
+- 2026-12-13: **Superseded by the user's later direction:** after sharing the shadcn.io Color Picker docs, the user explicitly said to use that picker. The current ADR 0017 implementation uses its Ark UI color-area, hue/alpha sliders, hex field and preset swatches.

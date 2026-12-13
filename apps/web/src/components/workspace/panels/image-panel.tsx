@@ -1,5 +1,4 @@
 import type { ImageNode } from '@kofa/engine'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
@@ -9,6 +8,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ImageInsertButton } from '@/components/workspace/image-insert-control'
+import { panelStyles } from './panel-styles'
+import { Switch } from '@/components/ui/switch'
 
 export function ImagePanel({
   node,
@@ -26,12 +27,10 @@ export function ImagePanel({
   const decorative = node.alt.length === 0
 
   return (
-    <section className="space-y-4 border-t border-[var(--border)] pt-4">
-      <h3 className="text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]">
-        Image
-      </h3>
+    <section className={panelStyles.section}>
+      <h3 className={panelStyles.sectionTitle}>Image</h3>
 
-      <label className="block space-y-1.5 text-[10px] text-[var(--foreground-muted)]">
+      <label className={panelStyles.field}>
         <span>Fit</span>
         <Select
           value={node.fit}
@@ -42,7 +41,7 @@ export function ImagePanel({
         >
           <SelectTrigger
             aria-label="Image fit"
-            className="h-8 text-xs"
+            className="h-9 text-xs"
             onFocus={onFocus}
           >
             <SelectValue />
@@ -54,7 +53,7 @@ export function ImagePanel({
         </Select>
       </label>
 
-      <label className="block space-y-1.5 text-[10px] text-[var(--foreground-muted)]">
+      <label className={panelStyles.field}>
         <span>Description</span>
         <Textarea
           aria-label="Image description"
@@ -68,16 +67,12 @@ export function ImagePanel({
         />
       </label>
 
-      <label className="flex items-center gap-2 text-xs text-[var(--foreground-muted)]">
-        <Input
-          type="checkbox"
+      <label className="flex items-center gap-2 text-xs text-[var(--foreground)]">
+        <Switch
           checked={decorative}
           aria-label="Decorative image"
-          className="size-4 shrink-0 accent-[var(--accent)]"
           onFocus={onFocus}
-          onChange={(event) =>
-            onUpdate({ alt: event.currentTarget.checked ? '' : node.name })
-          }
+          onCheckedChange={(checked) => onUpdate({ alt: checked ? '' : node.name })}
         />
         Decorative
       </label>

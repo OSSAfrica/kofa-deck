@@ -52,6 +52,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useAdvancedSection } from '@/state/advanced-sections'
 import { useAnimationPreview } from '@/state/animation-preview'
+import { panelStyles } from './panel-styles'
 import {
   AnimationOrderHandle,
   AnimationOrderItem,
@@ -102,8 +103,8 @@ export function AnimatePanel({
   const play = useAnimationPreview((state) => state.play)
 
   return (
-    <div className="flex flex-col gap-5 text-[var(--foreground)]">
-      <section aria-labelledby="animate-element-heading" className="space-y-3">
+    <div className="flex flex-col gap-4 text-[var(--foreground)]">
+      <section aria-labelledby="animate-element-heading" className="space-y-4">
         <PanelHeading id="animate-element-heading">
           {selectedNode ? `Animate ${selectedNode.name}` : 'Animate'}
         </PanelHeading>
@@ -878,7 +879,7 @@ function NumberField({
 
 function PanelHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <h3 id={id} className="truncate text-xs font-semibold text-[var(--foreground)]">
+    <h3 id={id} className={cn('truncate', panelStyles.sectionTitle)}>
       {children}
     </h3>
   )
@@ -887,7 +888,7 @@ function PanelHeading({ id, children }: { id: string; children: ReactNode }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
-      <span className="text-[10px] text-[var(--foreground-muted)]">{label}</span>
+      <span className="text-xs text-[var(--foreground-muted)]">{label}</span>
       {children}
     </div>
   )

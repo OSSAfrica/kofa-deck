@@ -82,6 +82,9 @@ import {
   type PresentationDocument,
   type SceneNode,
   type TextNode,
+  type ShapeGeometry,
+  type ShapeNode,
+  type StickyNoteNode,
   type AnimationTrack,
   type ListKind,
   type TextRunStylePatch,
@@ -99,6 +102,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { Button } from '@/components/ui/button'
+import { TooltipIconButton } from '@/components/ui/tooltip-icon-button'
 import { Input } from '@/components/ui/input'
 import { KofaLogo } from '@/components/brand/kofa-logo'
 import {
@@ -112,6 +116,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { ColorPicker } from '@/components/ui/color-picker'
 import { isFontCachedForOffline, loadCatalogueFont } from '@/lib/fonts/load-fonts'
 import {
   CanvasBox,
@@ -121,6 +126,7 @@ import {
   CanvasWorld,
 } from '@/components/editor/canvas-behavior'
 import { DomScene } from '@/components/editor/text-renderers'
+import { ShapeArtwork } from '@/components/editor/shape-artwork'
 import { detectPlatform, useHotkeys } from '@tanstack/react-hotkeys'
 import { fitViewport } from '@/lib/canvas/zoom'
 import { cn } from '@/lib/utils'
@@ -140,6 +146,8 @@ import { imageFilesFrom } from '@/lib/assets/ingest'
 import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
 import { TransitionControl } from './panels/transition-control'
+import { ShapePanel, StickyNotePanel, TextAlignmentControl } from './panels/shape-panel'
+import { panelStyles } from './panels/panel-styles'
 import { SlideRail } from './slide-rail'
 import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
 import {
@@ -156,9 +164,12 @@ import {
 } from '@ui-sdk/react/popover'
 
 const SHAPE_OPTIONS = [
-  { kind: 'rectangle', label: 'Rectangle', radius: '0px' },
-  { kind: 'rounded', label: 'Rounded', radius: '24px' },
-  { kind: 'circle', label: 'Circle', radius: '50%' },
+  { kind: 'rectangle', label: 'Rectangle' },
+  { kind: 'rounded-rectangle', label: 'Rounded rectangle' },
+  { kind: 'ellipse', label: 'Circle / oval' },
+  { kind: 'triangle', label: 'Triangle' },
+  { kind: 'diamond', label: 'Diamond' },
+  { kind: 'star', label: 'Star' },
 ] as const
 
 const SHAPE_COLORS = [
@@ -166,9 +177,45 @@ const SHAPE_COLORS = [
   { name: 'Sand', value: '#d5a17f' },
   { name: 'Olive', value: '#747b62' },
   { name: 'Ink', value: '#282925' },
+  { name: 'Sunshine', value: '#fff099' },
+  { name: 'Blush', value: '#ffc4b2' },
+  { name: 'Lilac', value: '#e7baff' },
+  { name: 'Lavender', value: '#cfc5ff' },
+  { name: 'Sky', value: '#b6d8ff' },
+  { name: 'Mint', value: '#a9e9c2' },
 ] as const
 
-type ShapePreset = (typeof SHAPE_OPTIONS)[number]['kind']
+function ShapePreview({ geometry, fill }: { geometry: ShapeGeometry; fill: string }) {
+  const node: ShapeNode = {
+    id: 'shape-preview',
+    type: 'shape',
+    name: 'Shape preview',
+    geometry,
+    fill,
+    ...(fill === 'transparent'
+      ? { style: { stroke: { color: '#454957', width: 3, style: 'solid' as const } } }
+      : {}),
+    visible: true,
+    locked: false,
+    transform: {
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 0,
+    },
+  }
+  return (
+    <svg aria-hidden="true" viewBox="0 0 100 100" className="size-9 overflow-visible">
+      <ShapeArtwork node={node} />
+    </svg>
+  )
+}
+
+type ShapePreset = ShapeGeometry
+type ShapeCategory = 'Essential' | 'Lines' | 'Sticky notes'
 
 /** The right-hand rail: clicking the open tab hides its panel. */
 const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] = [
@@ -294,8 +341,8 @@ export function WorkspaceEditor({
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
   const [positionAdvanced, , togglePositionAdvanced] =
     useAdvancedSection('design.position')
-  const [shapePreset, setShapePreset] = useState<ShapePreset>('rectangle')
   const [shapeFill, setShapeFill] = useState<string>(SHAPE_COLORS[1].value)
+  const [shapeCategory, setShapeCategory] = useState<ShapeCategory>('Essential')
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [continuityTargetId, setContinuityTargetId] = useState('')
   useEffect(() => setContinuityTargetId(''), [selectedNodeId, selectedSlideId])
@@ -468,7 +515,8 @@ export function WorkspaceEditor({
     }
   }, [editingTextId, selectedNodeId])
   const colorValue =
-    typeof selectedTextFill === 'string' && /^#[\da-f]{6}$/i.test(selectedTextFill)
+    typeof selectedTextFill === 'string' &&
+    /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(selectedTextFill)
       ? selectedTextFill
       : '#282925'
   // The slide is a page on the stage; zoom scales the page (Pitch-style).
@@ -568,7 +616,7 @@ export function WorkspaceEditor({
 
   const handleTextKeyDown = (
     event: ReactKeyboardEvent<HTMLTextAreaElement>,
-    node: TextNode,
+    node: TextEditableNode,
   ) => {
     const { selectionStart, selectionEnd } = event.currentTarget
 
@@ -679,9 +727,9 @@ export function WorkspaceEditor({
     selectionStart: number,
     selectionEnd: number,
   ) => {
-    if (!selectedTextNode) return
+    if (!editingTextId) return
 
-    const nodeId = selectedTextNode.id
+    const nodeId = editingTextId
     commitEdit((current) =>
       updateTextNode(current, nodeId, (node) => {
         const change = findTextChange(node.text, text)
@@ -764,6 +812,21 @@ export function WorkspaceEditor({
     commitDocument(() => next)
     selectNode(id)
   }, [commitDocument, selectNode, selectedNodeIds, slide.id])
+
+  const arrangeSelectedNode = useCallback(
+    (position: 'front' | 'back') => {
+      if (!selectedNode) return
+      const siblings = selectedEntry?.parents.at(-1)?.children ?? slide.root
+      commitDocument((current) =>
+        reorderNode(
+          current,
+          selectedNode.id,
+          position === 'front' ? siblings.length - 1 : 0,
+        ),
+      )
+    },
+    [commitDocument, selectedEntry, selectedNode, slide.root],
+  )
 
   const ungroupSelection = useCallback(() => {
     if (selectedNodeIds.length !== 1) return
@@ -1003,7 +1066,8 @@ export function WorkspaceEditor({
   const beginTextEditing = useCallback(
     (nodeId: string) => {
       const entry = findNode(slide.root, nodeId)
-      if (!entry || entry.node.type !== 'text' || isEffectivelyLocked(entry)) return
+      if (!entry || !isEditableTextNode(entry.node) || isEffectivelyLocked(entry))
+        return
 
       selectNode(nodeId)
       editGroup.current = false
@@ -1014,7 +1078,7 @@ export function WorkspaceEditor({
 
   const handleCanvasMenuAction = useCallback(
     (action: string) => {
-      if (action === 'edit-text' && selectedNode?.type === 'text') {
+      if (action === 'edit-text' && isEditableTextNode(selectedNode)) {
         beginTextEditing(selectedNode.id)
       } else if (action === 'delete') {
         deleteSelection()
@@ -1109,7 +1173,7 @@ export function WorkspaceEditor({
   const activateLayer = (nodeId: string) => {
     const entry = findNode(slide.root, nodeId)
     if (!entry) return
-    if (entry.node.type === 'text') return beginTextEditing(nodeId)
+    if (isEditableTextNode(entry.node)) return beginTextEditing(nodeId)
     if (entry.node.type === 'group') return enterSelectedGroup(nodeId)
     selectFromLayers([nodeId])
     setActivePanel('design')
@@ -1409,8 +1473,15 @@ export function WorkspaceEditor({
   }
 
   const addNode = (
-    type: 'text' | 'shape',
-    options: { shape?: ShapePreset; fill?: string } = {},
+    type: 'text' | 'shape' | 'sticky',
+    options: {
+      shape?: ShapePreset
+      fill?: string
+      outline?: boolean
+      dashed?: boolean
+      startMarker?: 'none' | 'arrow' | 'circle' | 'bar'
+      endMarker?: 'none' | 'arrow' | 'circle' | 'bar'
+    } = {},
   ) => {
     const id = crypto.randomUUID()
     const node: SceneNode =
@@ -1442,30 +1513,89 @@ export function WorkspaceEditor({
               wrap: true,
             },
           }
-        : {
-            id,
-            type,
-            name:
-              SHAPE_OPTIONS.find((option) => option.kind === options.shape)?.label ??
-              'Rectangle',
-            fill: options.fill ?? SHAPE_COLORS[1].value,
-            visible: true,
-            locked: false,
-            transform: {
-              x: 150,
-              y: 160,
-              width: options.shape === 'circle' ? 160 : 240,
-              height: options.shape === 'circle' ? 160 : 140,
-              rotation: 0,
-              opacity: 1,
-              zIndex: nodes.length,
-            },
-            style: {
-              borderRadius: SHAPE_OPTIONS.find(
-                (option) => option.kind === options.shape,
-              )?.radius,
-            },
-          }
+        : type === 'sticky'
+          ? {
+              id,
+              type: 'sticky',
+              name: 'Sticky note',
+              text: 'Add a note…',
+              fill: options.fill ?? '#fff099',
+              textColor: '#282925',
+              typography: {
+                fontFamily: 'Instrument Sans, sans-serif',
+                fontSize: 20,
+                fontWeight: 400,
+                lineHeight: 1.3,
+                letterSpacing: 0,
+                textAlign: 'left',
+                wrap: true,
+              },
+              verticalAlign: 'top',
+              shrinkToFit: true,
+              shadow: { preset: 'soft', strength: 35 },
+              visible: true,
+              locked: false,
+              transform: {
+                x: 180,
+                y: 160,
+                width: 220,
+                height: 180,
+                rotation: 0,
+                opacity: 1,
+                zIndex: nodes.length,
+              },
+            }
+          : {
+              id,
+              type,
+              name:
+                options.shape === 'line'
+                  ? 'Line'
+                  : (SHAPE_OPTIONS.find((option) => option.kind === options.shape)
+                      ?.label ?? 'Rectangle'),
+              fill: options.outline
+                ? 'transparent'
+                : (options.fill ?? SHAPE_COLORS[1].value),
+              geometry: options.shape ?? 'rectangle',
+              visible: true,
+              locked: false,
+              transform: {
+                x: 150,
+                y: 160,
+                width:
+                  options.shape === 'line'
+                    ? 220
+                    : options.shape === 'ellipse'
+                      ? 160
+                      : 240,
+                height:
+                  options.shape === 'line'
+                    ? 24
+                    : options.shape === 'ellipse'
+                      ? 160
+                      : 140,
+                rotation: 0,
+                opacity: 1,
+                zIndex: nodes.length,
+              },
+              style: {
+                ...(options.shape === 'line'
+                  ? {
+                      stroke: {
+                        color: options.fill ?? '#3f4350',
+                        width: 3,
+                        style: options.dashed
+                          ? ('dashed' as const)
+                          : ('solid' as const),
+                      },
+                      line: {
+                        start: options.startMarker ?? 'none',
+                        end: options.endMarker ?? 'none',
+                      },
+                    }
+                  : {}),
+              },
+            }
 
     commitDocument((current) => {
       if (activeGroupId) {
@@ -1647,72 +1777,195 @@ export function WorkspaceEditor({
               side="bottom"
               align="center"
               sideOffset={8}
-              className="z-50 w-72 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--foreground)] shadow-xl"
+              className="z-50 w-[min(560px,calc(100vw-24px))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-xl"
             >
-              <PopoverTitle className="text-sm font-semibold">Add a shape</PopoverTitle>
-              <p className="mt-1 text-xs text-[var(--foreground-muted)]">
-                Choose a form and color.
-              </p>
-
-              <div className="mt-4 grid grid-cols-3 gap-2">
-                {SHAPE_OPTIONS.map((option) => (
-                  <Button
-                    key={option.kind}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-pressed={shapePreset === option.kind}
-                    onClick={() => setShapePreset(option.kind)}
-                    className={`h-auto min-h-16 flex-col justify-center gap-2 whitespace-normal rounded-lg border px-2 py-2 text-[11px] ${shapePreset === option.kind ? 'border-[var(--accent)] bg-[var(--accent)]/[0.06] text-[var(--foreground)]' : 'border-[var(--border)] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)]'}`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="size-6 border border-[var(--foreground-muted)]"
-                      style={{
-                        borderRadius: option.radius,
-                        backgroundColor: shapeFill,
-                      }}
-                    />
-                    {option.label}
-                  </Button>
-                ))}
-              </div>
-
-              <div className="mt-4 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-[var(--foreground-muted)]">
-                  Color
-                </span>
-                <div className="flex gap-2">
-                  {SHAPE_COLORS.map((color) => (
+              <PopoverTitle className="sr-only">Add to slide</PopoverTitle>
+              <div className="grid min-h-[330px] grid-cols-[142px_1fr]">
+                <div className="space-y-1 border-r border-[var(--border)] p-3">
+                  {(['Essential', 'Lines', 'Sticky notes'] as const).map((category) => (
                     <Button
-                      key={color.value}
+                      key={category}
                       type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={color.name}
-                      aria-pressed={shapeFill === color.value}
-                      title={color.name}
-                      onClick={() => setShapeFill(color.value)}
-                      className={`size-6 rounded-full border p-0 transition-transform hover:scale-105 ${shapeFill === color.value ? 'border-[var(--foreground)] ring-2 ring-[var(--surface)]' : 'border-black/10'}`}
-                      style={{ backgroundColor: color.value }}
-                    />
+                      variant={shapeCategory === category ? 'default' : 'ghost'}
+                      className="h-9 w-full justify-start px-3 text-xs"
+                      aria-pressed={shapeCategory === category}
+                      onClick={() => setShapeCategory(category)}
+                    >
+                      {category}
+                    </Button>
                   ))}
                 </div>
-              </div>
 
-              <Button
-                className="mt-4 w-full"
-                size="sm"
-                onClick={() => {
-                  addNode('shape', { shape: shapePreset, fill: shapeFill })
-                  setShapePickerOpen(false)
-                }}
-              >
-                Add{' '}
-                {SHAPE_OPTIONS.find(
-                  (option) => option.kind === shapePreset,
-                )?.label.toLowerCase()}
-              </Button>
+                <div className="max-h-[440px] space-y-4 overflow-y-auto p-4">
+                  {shapeCategory === 'Essential' ? (
+                    <>
+                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                        Filled shapes
+                      </p>
+                      <div className="grid grid-cols-6 gap-1">
+                        {SHAPE_OPTIONS.map(({ kind, label }) => (
+                          <Button
+                            key={kind}
+                            type="button"
+                            variant="ghost"
+                            className="h-16 flex-col gap-1 px-1 text-[9px]"
+                            aria-label={`Add ${label}`}
+                            onClick={() => {
+                              addNode('shape', { shape: kind, fill: shapeFill })
+                              setShapePickerOpen(false)
+                            }}
+                          >
+                            <ShapePreview geometry={kind} fill={shapeFill} />
+                            {kind === 'rounded-rectangle'
+                              ? 'Rounded'
+                              : label.replace('Circle / oval', 'Circle')}
+                          </Button>
+                        ))}
+                      </div>
+                      <p className="pt-1 text-xs font-medium text-[var(--foreground-muted)]">
+                        Outline
+                      </p>
+                      <div className="grid grid-cols-6 gap-1">
+                        {SHAPE_OPTIONS.map(({ kind, label }) => (
+                          <Button
+                            key={kind}
+                            type="button"
+                            variant="ghost"
+                            className="h-16 flex-col gap-1 px-1 text-[9px]"
+                            aria-label={`Add outlined ${label}`}
+                            onClick={() => {
+                              addNode('shape', {
+                                shape: kind,
+                                fill: shapeFill,
+                                outline: true,
+                              })
+                              setShapePickerOpen(false)
+                            }}
+                          >
+                            <ShapePreview geometry={kind} fill="transparent" />
+                            {kind === 'rounded-rectangle'
+                              ? 'Rounded'
+                              : label.replace('Circle / oval', 'Circle')}
+                          </Button>
+                        ))}
+                      </div>
+                      <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
+                        <span className="text-xs text-[var(--foreground-muted)]">
+                          Color
+                        </span>
+                        <div className="flex gap-1.5">
+                          {SHAPE_COLORS.slice(0, 4).map((color) => (
+                            <Button
+                              key={color.value}
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={color.name}
+                              aria-pressed={shapeFill === color.value}
+                              onClick={() => setShapeFill(color.value)}
+                              className={`size-6 rounded-full border p-0 ${shapeFill === color.value ? 'ring-2 ring-[var(--accent)] ring-offset-1' : ''}`}
+                              style={{ background: color.value }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  ) : null}
+
+                  {shapeCategory === 'Lines' ? (
+                    <>
+                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                        Lines and arrows
+                      </p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { label: 'Line', start: 'none', end: 'none', dashed: false },
+                          {
+                            label: 'Arrow',
+                            start: 'none',
+                            end: 'arrow',
+                            dashed: false,
+                          },
+                          {
+                            label: 'Double arrow',
+                            start: 'arrow',
+                            end: 'arrow',
+                            dashed: false,
+                          },
+                          {
+                            label: 'Dashed line',
+                            start: 'none',
+                            end: 'none',
+                            dashed: true,
+                          },
+                          {
+                            label: 'Dotted arrow',
+                            start: 'none',
+                            end: 'arrow',
+                            dashed: true,
+                          },
+                          {
+                            label: 'Circle end',
+                            start: 'circle',
+                            end: 'arrow',
+                            dashed: false,
+                          },
+                        ].map((line) => (
+                          <Button
+                            key={line.label}
+                            type="button"
+                            variant="ghost"
+                            className="h-16 flex-col gap-2 border border-[var(--border)] text-[10px]"
+                            onClick={() => {
+                              addNode('shape', {
+                                shape: 'line',
+                                fill: '#3f4350',
+                                dashed: line.dashed,
+                                startMarker: line.start as 'none' | 'arrow' | 'circle',
+                                endMarker: line.end as 'none' | 'arrow' | 'circle',
+                              })
+                              setShapePickerOpen(false)
+                            }}
+                          >
+                            <span
+                              className={`h-0 w-10 border-t-2 ${line.dashed ? 'border-dashed' : ''}`}
+                            />
+                            {line.label}
+                          </Button>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+
+                  {shapeCategory === 'Sticky notes' ? (
+                    <>
+                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                        Pick a color
+                      </p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {SHAPE_COLORS.slice(4).map((color) => (
+                          <Button
+                            key={color.value}
+                            type="button"
+                            variant="ghost"
+                            className="h-20 flex-col items-start justify-start gap-2 border border-[var(--border)] p-3 text-[10px]"
+                            style={{ background: color.value }}
+                            onClick={() => {
+                              addNode('sticky', { fill: color.value })
+                              setShapePickerOpen(false)
+                            }}
+                          >
+                            <span className="text-[9px] text-black/45">
+                              Add a note…
+                            </span>
+                            {color.name}
+                          </Button>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              </div>
             </PopoverContent>
           </Popover>
         </nav>
@@ -1913,6 +2166,7 @@ export function WorkspaceEditor({
                               </div>
                               {visibleEntries.map((entry) => {
                                 const node = entry.node
+                                const editableTextNode = isEditableTextNode(node)
                                 const selected = selectedNodeIds.includes(node.id)
                                 const locked = isEffectivelyLocked(entry)
                                 const bounds = boxes[node.id]!
@@ -1943,14 +2197,13 @@ export function WorkspaceEditor({
                                       event.stopPropagation()
                                       if (node.type === 'group') {
                                         enterSelectedGroup(node.id)
-                                      } else if (node.type === 'text') {
+                                      } else if (editableTextNode) {
                                         beginTextEditing(node.id)
                                       }
                                     }}
                                   >
                                     <div className="h-full w-full bg-transparent" />
-                                    {editingTextId === node.id &&
-                                    node.type === 'text' ? (
+                                    {editingTextId === node.id && editableTextNode ? (
                                       <Textarea
                                         ref={textEditorRef}
                                         aria-label={`Edit ${node.name}`}
@@ -1966,7 +2219,11 @@ export function WorkspaceEditor({
                                           height: node.transform.height,
                                           transform: `rotate(${rotation}deg)`,
                                           transformOrigin: 'center center',
-                                          color: node.fill,
+                                          color:
+                                            node.type === 'sticky'
+                                              ? node.textColor
+                                              : node.fill,
+                                          padding: node.type === 'sticky' ? 14 : 0,
                                           background: 'transparent',
                                           caretColor: 'var(--accent)',
                                           fontFamily: node.typography.fontFamily,
@@ -2065,7 +2322,7 @@ export function WorkspaceEditor({
                         }
                       />
                       <MenuContent className="z-50 min-w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
-                        {selectedNode?.type === 'text' && (
+                        {isEditableTextNode(selectedNode) && (
                           <MenuItem
                             value="edit-text"
                             disabled={
@@ -2076,7 +2333,7 @@ export function WorkspaceEditor({
                             Edit text
                           </MenuItem>
                         )}
-                        {(selectedNode?.type === 'text' ||
+                        {(isEditableTextNode(selectedNode) ||
                           selectedNodeIds.length > 0) && (
                           <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
                         )}
@@ -2116,17 +2373,20 @@ export function WorkspaceEditor({
                       {PANEL_TABS.find((tab) => tab.panel === activePanel)?.label}
                     </h2>
                     {selectedNode ? (
-                      <span className="ml-auto max-w-36 truncate text-[10px] text-[var(--foreground-muted)]">
+                      <span className="ml-auto max-w-36 truncate text-xs text-[var(--foreground-muted)]">
                         {selectedNode.name}
                       </span>
                     ) : null}
                   </div>
 
                   {activePanel === 'design' ? (
-                    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+                    <div className={panelStyles.body}>
                       {selectedNode ? (
                         <>
-                          <section aria-labelledby="geometry-heading">
+                          <section
+                            className="space-y-3"
+                            aria-labelledby="geometry-heading"
+                          >
                             <Button
                               type="button"
                               variant="ghost"
@@ -2134,10 +2394,10 @@ export function WorkspaceEditor({
                               id="geometry-heading"
                               aria-expanded={positionAdvanced}
                               onClick={togglePositionAdvanced}
-                              className="h-auto w-full justify-between px-1 py-1 text-left text-xs font-medium text-[var(--foreground)]"
+                              className="h-auto w-full justify-between px-1 py-1 text-left text-sm font-medium text-[var(--foreground)]"
                             >
                               <span>Position and size</span>
-                              <span className="text-[10px] font-normal text-[var(--foreground-faint)]">
+                              <span className="text-xs font-normal text-[var(--foreground-faint)]">
                                 {positionAdvanced ? 'Hide' : 'Advanced'}
                               </span>
                             </Button>
@@ -2146,7 +2406,7 @@ export function WorkspaceEditor({
                                 {(['x', 'y', 'width', 'height'] as const).map((key) => (
                                   <label
                                     key={key}
-                                    className="space-y-1 text-[10px] capitalize text-[var(--foreground-muted)]"
+                                    className="space-y-1.5 text-xs capitalize text-[var(--foreground-muted)]"
                                   >
                                     <span>{key}</span>
                                     <Input
@@ -2193,19 +2453,49 @@ export function WorkspaceEditor({
                             />
                           ) : null}
 
+                          {selectedNode.type === 'shape' ? (
+                            <ShapePanel
+                              node={selectedNode}
+                              onArrange={arrangeSelectedNode}
+                              onGroup={groupSelection}
+                              canGroup={selectedNodeIds.length > 1}
+                              onChange={(nextNode) =>
+                                commitEdit((current) =>
+                                  updateNodeDeep(current, selectedNode.id, (node) =>
+                                    node.type === 'shape' ? nextNode : node,
+                                  ),
+                                )
+                              }
+                            />
+                          ) : selectedNode.type === 'sticky' ? (
+                            <StickyNotePanel
+                              node={selectedNode}
+                              onArrange={arrangeSelectedNode}
+                              onGroup={groupSelection}
+                              canGroup={selectedNodeIds.length > 1}
+                              onChange={(nextNode) =>
+                                commitEdit((current) =>
+                                  updateNodeDeep(current, selectedNode.id, (node) =>
+                                    node.type === 'sticky' ? nextNode : node,
+                                  ),
+                                )
+                              }
+                            />
+                          ) : null}
+
                           <section
-                            className="border-t border-[var(--border)] pt-4"
+                            className={panelStyles.section}
                             aria-labelledby="continuity-heading"
                           >
                             <h3
                               id="continuity-heading"
-                              className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
+                              className={panelStyles.sectionTitle}
                             >
                               Continuity
                             </h3>
                             {selectedNode.continuityId ? (
                               <div className="space-y-2">
-                                <p className="text-[10px] text-[var(--foreground-muted)]">
+                                <p className={panelStyles.helper}>
                                   {continuityMatches.length > 0
                                     ? `Linked to ${continuityMatches.map(({ slide: targetSlide, node }) => `${targetSlide.title} · ${node.name}`).join(', ')}`
                                     : 'Linked, with no matching layer on another slide'}
@@ -2222,7 +2512,7 @@ export function WorkspaceEditor({
                               </div>
                             ) : continuityTargets.length > 0 ? (
                               <div className="space-y-2">
-                                <label className="block space-y-1 text-[10px] text-[var(--foreground-muted)]">
+                                <label className={panelStyles.field}>
                                   <span>Link to a layer on another slide</span>
                                   <Select
                                     value={continuityTargetId || undefined}
@@ -2230,7 +2520,7 @@ export function WorkspaceEditor({
                                   >
                                     <SelectTrigger
                                       aria-label="Layer to link on another slide"
-                                      className="h-8 text-[10px]"
+                                      className="h-9 text-xs"
                                     >
                                       <SelectValue placeholder="Choose a layer" />
                                     </SelectTrigger>
@@ -2257,7 +2547,7 @@ export function WorkspaceEditor({
                                 </Button>
                               </div>
                             ) : (
-                              <p className="text-[10px] text-[var(--foreground-muted)]">
+                              <p className={panelStyles.helper}>
                                 Add another slide with layers to create a continuity
                                 link.
                               </p>
@@ -2266,16 +2556,16 @@ export function WorkspaceEditor({
 
                           {selectedNode.type === 'text' && (
                             <section
-                              className="border-t border-[var(--border)] pt-4"
+                              className={panelStyles.section}
                               aria-labelledby="text-heading"
                             >
                               <h3
                                 id="text-heading"
-                                className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
+                                className={panelStyles.sectionTitle}
                               >
                                 Text
                               </h3>
-                              <label className="space-y-1 text-[10px] text-[var(--foreground-muted)]">
+                              <label className={panelStyles.field}>
                                 <span>Content</span>
                                 <Textarea
                                   value={selectedNode.text}
@@ -2309,12 +2599,12 @@ export function WorkspaceEditor({
                                 role="group"
                                 aria-label="Text formatting"
                               >
-                                <Button
+                                <TooltipIconButton
                                   type="button"
                                   variant="ghost"
                                   size="icon"
                                   className={`size-7 ${isBold ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  aria-label="Bold"
+                                  label="Bold"
                                   aria-pressed={
                                     selectedFontWeight === 'mixed' ? 'mixed' : isBold
                                   }
@@ -2332,13 +2622,13 @@ export function WorkspaceEditor({
                                     size={14}
                                     weight={isBold ? 'Filled' : 'Outline'}
                                   />
-                                </Button>
-                                <Button
+                                </TooltipIconButton>
+                                <TooltipIconButton
                                   type="button"
                                   variant="ghost"
                                   size="icon"
                                   className={`size-7 ${isItalic ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  aria-label="Italic"
+                                  label="Italic"
                                   aria-pressed={
                                     selectedFontStyle === 'mixed' ? 'mixed' : isItalic
                                   }
@@ -2354,13 +2644,13 @@ export function WorkspaceEditor({
                                     size={14}
                                     weight={isItalic ? 'Filled' : 'Outline'}
                                   />
-                                </Button>
-                                <Button
+                                </TooltipIconButton>
+                                <TooltipIconButton
                                   type="button"
                                   variant="ghost"
                                   size="icon"
                                   className={`size-7 ${isUnderlined ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  aria-label="Underline"
+                                  label="Underline"
                                   aria-pressed={
                                     selectedUnderline === 'mixed'
                                       ? 'mixed'
@@ -2376,29 +2666,20 @@ export function WorkspaceEditor({
                                     size={14}
                                     weight={isUnderlined ? 'Filled' : 'Outline'}
                                   />
-                                </Button>
-                                <label className="ml-auto flex shrink-0 items-center">
-                                  <span className="sr-only">Text color</span>
-                                  <Input
-                                    aria-label={
-                                      selectedTextFill === 'mixed'
-                                        ? 'Text color, mixed selection'
-                                        : 'Text color'
-                                    }
-                                    type="color"
-                                    className="size-7 cursor-pointer p-1"
-                                    value={colorValue}
-                                    disabled={!hasTextSelection}
-                                    onFocus={() => {
-                                      editGroup.current = false
-                                    }}
-                                    onChange={(event) =>
-                                      applyTextStyle({
-                                        fill: event.currentTarget.value,
-                                      })
-                                    }
-                                  />
-                                </label>
+                                </TooltipIconButton>
+                                <ColorPicker
+                                  label={
+                                    selectedTextFill === 'mixed'
+                                      ? 'Text color, mixed selection'
+                                      : 'Text color'
+                                  }
+                                  value={colorValue}
+                                  disabled={!hasTextSelection}
+                                  onFocus={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onChange={(fill) => applyTextStyle({ fill })}
+                                />
                                 <label>
                                   <span className="sr-only">Font family</span>
                                   <Select
@@ -2480,13 +2761,12 @@ export function WorkspaceEditor({
                                 role="group"
                                 aria-label="Paragraph list style"
                               >
-                                <Button
+                                <TooltipIconButton
                                   type="button"
                                   variant="ghost"
                                   size="icon"
                                   className={`size-7 ${bulletListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  aria-label="Bulleted list"
-                                  title="Bulleted list"
+                                  label="Bulleted list"
                                   aria-pressed={bulletListState}
                                   disabled={!selectedTextNode}
                                   onMouseDown={(event) => event.preventDefault()}
@@ -2498,14 +2778,13 @@ export function WorkspaceEditor({
                                       bulletListState === true ? 'Filled' : 'Outline'
                                     }
                                   />
-                                </Button>
-                                <Button
+                                </TooltipIconButton>
+                                <TooltipIconButton
                                   type="button"
                                   variant="ghost"
                                   size="icon"
                                   className={`size-7 ${numberListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  aria-label="Numbered list"
-                                  title="Numbered list"
+                                  label="Numbered list"
                                   aria-pressed={numberListState}
                                   disabled={!selectedTextNode}
                                   onMouseDown={(event) => event.preventDefault()}
@@ -2517,9 +2796,21 @@ export function WorkspaceEditor({
                                       numberListState === true ? 'Filled' : 'Outline'
                                     }
                                   />
-                                </Button>
+                                </TooltipIconButton>
                               </div>
-                              <label className="mt-3 block space-y-1 text-[10px] text-[var(--foreground-muted)]">
+                              <div className="mt-4">
+                                <TextAlignmentControl
+                                  value={selectedNode.typography.textAlign}
+                                  onChange={(textAlign) =>
+                                    commitEdit((current) =>
+                                      updateTextStyle(current, selectedNode.id, {
+                                        textAlign,
+                                      }),
+                                    )
+                                  }
+                                />
+                              </div>
+                              <label className={`mt-3 ${panelStyles.field}`}>
                                 <span>Font size</span>
                                 <Input
                                   type="number"
@@ -2544,9 +2835,11 @@ export function WorkspaceEditor({
                           )}
                         </>
                       ) : selectedNodeIds.length > 1 ? (
-                        <section aria-live="polite" className="space-y-2">
-                          <h3 className="text-xs font-medium">Multiple selection</h3>
-                          <p className="text-[10px] text-[var(--foreground-muted)]">
+                        <section aria-live="polite" className={panelStyles.section}>
+                          <h3 className={panelStyles.sectionTitle}>
+                            Multiple selection
+                          </h3>
+                          <p className={panelStyles.helper}>
                             {selectedNodeIds.length} layers selected. Group them to move
                             and resize them together.
                           </p>
@@ -2556,43 +2849,41 @@ export function WorkspaceEditor({
                           </Button>
                         </section>
                       ) : (
-                        <section aria-labelledby="background-heading">
+                        <section
+                          className={panelStyles.section}
+                          aria-labelledby="background-heading"
+                        >
                           <h3
                             id="background-heading"
-                            className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
+                            className={panelStyles.sectionTitle}
                           >
                             Background
                           </h3>
-                          <label className="flex items-center justify-between text-xs text-[var(--foreground-muted)]">
+                          <div className={panelStyles.fieldRow}>
                             <span>Slide color</span>
-                            <Input
-                              aria-label="Slide background color"
-                              type="color"
-                              className="h-9 w-12 cursor-pointer p-1"
+                            <ColorPicker
+                              label="Slide background color"
                               value={slide.background}
                               onFocus={() => {
                                 editGroup.current = false
                               }}
-                              onBlur={() => {
-                                editGroup.current = false
-                              }}
-                              onChange={(event) =>
+                              onChange={(background) =>
                                 commitEdit((current) => ({
                                   ...current,
                                   slides: current.slides.map((item) =>
                                     item.id === slide.id
-                                      ? { ...item, background: event.target.value }
+                                      ? { ...item, background }
                                       : item,
                                   ),
                                 }))
                               }
                             />
-                          </label>
+                          </div>
                         </section>
                       )}
                     </div>
                   ) : activePanel === 'transition' ? (
-                    <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                    <div className={panelStyles.body}>
                       <TransitionControl
                         slide={slide}
                         deckTransition={document.defaultTransition}
@@ -2644,7 +2935,7 @@ export function WorkspaceEditor({
                       )}
                     </div>
                   ) : (
-                    <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                    <div className={panelStyles.body}>
                       {selectedNode ? (
                         <AnimatePanel
                           slide={slide}
@@ -2707,18 +2998,24 @@ export function WorkspaceEditor({
   )
 }
 
+type TextEditableNode = TextNode | StickyNoteNode
+
+function isEditableTextNode(node: SceneNode | undefined): node is TextEditableNode {
+  return node?.type === 'text' || node?.type === 'sticky'
+}
+
 function updateTextNode(
   document: PresentationDocument,
   nodeId: string,
-  update: (node: TextNode) => TextNode,
+  update: (node: TextEditableNode) => TextEditableNode,
 ): PresentationDocument {
   return updateNodeDeep(document, nodeId, (node) =>
-    node.type === 'text' ? update(node) : node,
+    isEditableTextNode(node) ? update(node) : node,
   )
 }
 
 function withTextState(
-  node: TextNode,
+  node: TextEditableNode,
   text: string,
   runs: TextNode['runs'],
   paragraphs: TextNode['paragraphs'] = node.paragraphs,

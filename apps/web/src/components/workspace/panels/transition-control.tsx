@@ -18,6 +18,7 @@ import {
   slideTransitionLabels,
 } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
+import { panelStyles } from './panel-styles'
 import { useAdvancedSection } from '@/state/advanced-sections'
 
 const SPEED_MS = { slow: 1000, normal: DEFAULT_TRANSITION_MS, fast: 450 } as const
@@ -331,7 +332,7 @@ function DurationField({
     else setDraft(String(value / 1000))
   }
   return (
-    <label className="space-y-1 text-[10px] text-[var(--foreground-muted)]">
+    <label className={panelStyles.field}>
       <span>Duration (s) · Normal is {formatDuration(DEFAULT_TRANSITION_MS)}</span>
       <Input
         type="number"
@@ -354,7 +355,7 @@ function DurationField({
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-[10px] text-[var(--foreground-muted)]">{label}</span>
+      <span className={panelStyles.fieldLabel}>{label}</span>
       {children}
     </div>
   )

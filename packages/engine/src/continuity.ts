@@ -380,6 +380,17 @@ function mixNode(
     return { ...base, transform }
   }
   const fill = mixColor(from.fill, to.fill, t) ?? base.fill
+  if (from.type === 'sticky' && to.type === 'sticky') {
+    const note = t < 0.5 ? from : to
+    const fontSize = lerp(from.typography.fontSize, to.typography.fontSize, t)
+    return {
+      ...note,
+      transform,
+      fill,
+      textColor: mixColor(from.textColor, to.textColor, t) ?? note.textColor,
+      typography: { ...note.typography, fontSize },
+    }
+  }
   if (from.type === 'text' && to.type === 'text') {
     const text = t < 0.5 ? from : to
     const fontSize = lerp(from.typography.fontSize, to.typography.fontSize, t)
@@ -402,13 +413,26 @@ function mixNode(
   if (from.type === 'shape' && to.type === 'shape') {
     const shape = t < 0.5 ? from : to
     const radius = mixRadius(from, to, t)
+    const shadow =
+      from.style?.shadow && to.style?.shadow
+        ? {
+            preset: t < 0.5 ? from.style.shadow.preset : to.style.shadow.preset,
+            strength: lerp(from.style.shadow.strength, to.style.shadow.strength, t),
+          }
+        : shape.style?.shadow
     return {
       ...shape,
       transform,
       fill,
-      ...(radius === undefined
+      ...(radius === undefined && !shadow
         ? {}
-        : { style: { ...shape.style, borderRadius: radius } }),
+        : {
+            style: {
+              ...shape.style,
+              ...(radius === undefined ? {} : { borderRadius: radius }),
+              ...(shadow ? { shadow } : {}),
+            },
+          }),
     } satisfies ShapeNode
   }
   return { ...base, transform, fill }
@@ -449,9 +473,28 @@ function nonInterpolable(
     }
   }
   if (from.type === 'shape' && to.type === 'shape') {
+    if ((from.geometry ?? 'rectangle') !== (to.geometry ?? 'rectangle'))
+      return ['geometry']
+    const strokeA = from.style?.stroke
+    const strokeB = to.style?.stroke
+    if (
+      strokeA?.style !== strokeB?.style ||
+      strokeA?.color !== strokeB?.color ||
+      strokeA?.width !== strokeB?.width ||
+      from.style?.shadow?.preset !== to.style?.shadow?.preset ||
+      from.style?.line?.start !== to.style?.line?.start ||
+      from.style?.line?.end !== to.style?.line?.end
+    )
+      differs.push('stroke')
     const a = from.style?.borderRadius
     const b = to.style?.borderRadius
     if (a !== b && mixRadius(from, to, 0) === undefined) differs.push('borderRadius')
+  }
+  if (from.type === 'sticky' && to.type === 'sticky') {
+    if (from.text !== to.text) differs.push('text')
+    if (from.textColor !== to.textColor) differs.push('textColor')
+    if (from.typography.fontFamily !== to.typography.fontFamily)
+      differs.push('fontFamily')
   }
   return differs
 }

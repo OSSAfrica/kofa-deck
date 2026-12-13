@@ -6,14 +6,14 @@
 
 Kofa Deck aims for the creative polish of Pitch, the precision of Figma and the presentation quality of Keynote, with the freedom of open-source software: offline editing, portable documents and independent hosting. The editor is simple by default, with advanced controls one click away for anyone who wants them.
 
-> **Status: early prototype.** The editor and presenting work in the browser today. Accounts, collaboration, AI, export and desktop apps are planned but not built yet. Expect breaking changes.
+> **Status: early prototype.** The editor, presenting and local PDF/image export work in the browser today. Accounts, collaboration, AI and desktop apps are still planned. Expect breaking changes.
 
 ## What works today
 
 - **Your decks** (`/`): every deck on this device, with a first-slide thumbnail and when it was last edited. You can create, open, rename, duplicate, present and delete them; delete asks first, because decks live only on your device.
 - **Editor** (`/deck/<id>`):
   - slides you can drag to reorder;
-  - text with mixed styles, bulleted and numbered lists, shapes, and images (upload, paste or drag in; stored on your device, shrunk automatically and available offline);
+  - text with mixed styles and lists, a catalog of filled and outlined shapes, lines and sticky notes, plus images (upload, paste or drag in; stored on your device, shrunk automatically and available offline);
   - live moving and resizing, and Pitch-style zoom (Fit slide, zoom in and out, 50/100/200%);
   - nested groups, undo and redo, and a right-click menu;
   - Design, Layers, Animate and Transition panels on resizable sidebars. Each is simple by default, with exact controls behind an Advanced switch.
@@ -61,7 +61,7 @@ Offline support registers only in production builds, so try it with `build` and 
 A pnpm workspace (no Turborepo):
 
 - **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage. It covers:
-  - the versioned document model (schema 4: nested groups, styled text and lists, per-slide animation timelines with entrances and exits, per-slide transitions);
+  - the versioned document model (schema 6: nested groups, styled text and lists, shapes and sticky notes, images, animation timelines and per-slide transitions);
   - editing commands and undo history;
   - text layout;
   - the scene graph (world and local space, group and ungroup, hit-testing);
@@ -88,10 +88,14 @@ Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 | [0011](docs/adr/0011-lists-transitions-exit-and-scale.md) | Lists, per-slide transitions, exits and scale | Accepted |
 | [0012](docs/adr/0012-simple-by-default-editor.md)         | Simple-by-default editor                      | Accepted |
 | [0013](docs/adr/0013-home-screen-and-multiple-decks.md)   | Home screen and multiple decks                | Accepted |
+| [0014](docs/adr/0014-images.md)                           | Images and local asset storage                | Accepted |
+| [0015](docs/adr/0015-alignment-guides-and-snapping.md)    | Alignment guides and snapping                 | Accepted |
+| [0016](docs/adr/0016-pdf-export.md)                       | PDF and image export                          | Accepted |
+| [0017](docs/adr/0017-shape-library-and-properties.md)     | Shape library and sticky-note properties      | Accepted |
 
 ## Roadmap
 
-Next up: smart alignment guides and snapping, editing shortcuts (nudge, copy, paste, duplicate), then PDF export and custom cursors. Later: video and other media, export to PDF and PowerPoint, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
+Next up: editing shortcuts (nudge, copy, paste, duplicate) and custom cursors. Later: video and other media, PowerPoint export, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
 
 ## Contributing
 

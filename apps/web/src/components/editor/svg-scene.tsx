@@ -2,6 +2,7 @@ import { memo } from 'react'
 import type { ImageNode, SceneNode } from '@kofa/engine'
 import { SvgText } from '@/components/editor/text-renderers'
 import { useAssetUrl } from '@/lib/assets/asset-context'
+import { ShapeArtwork, shadowFilter } from './shape-artwork'
 
 /**
  * Recursive SVG rendering of scene nodes (ADR 0008). Groups become nested
@@ -109,16 +110,51 @@ export const SvgSceneNode = memo(function SvgSceneNode({
     )
   }
 
+  if (node.type === 'sticky') {
+    const textNode = {
+      ...node,
+      type: 'text' as const,
+      fill: node.textColor,
+      transform: {
+        ...node.transform,
+        x: x + 16,
+        y: y + (node.verticalAlign === 'middle' ? height * 0.2 : 12),
+        width: Math.max(1, width - 32),
+        height: Math.max(1, height - 24),
+      },
+    }
+    return (
+      <g
+        transform={rotate}
+        opacity={opacity === 1 ? undefined : opacity}
+        style={{ filter: shadowFilter(node.shadow) }}
+        onClick={
+          onSelectNode
+            ? (event) => {
+                event.stopPropagation()
+                onSelectNode(node.id)
+              }
+            : undefined
+        }
+        className={onSelectNode ? 'cursor-pointer' : undefined}
+      >
+        <rect x={x} y={y} width={width} height={height} fill={node.fill} />
+        <SvgText node={textNode} />
+      </g>
+    )
+  }
+
   return (
-    <rect
+    <svg
       x={x}
       y={y}
       width={width}
       height={height}
-      fill={node.fill}
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      overflow="visible"
       opacity={opacity}
       transform={rotate}
-      rx={radiusPx(node.style?.borderRadius, width, height)}
       onClick={
         onSelectNode
           ? (event) => {
@@ -128,7 +164,9 @@ export const SvgSceneNode = memo(function SvgSceneNode({
           : undefined
       }
       className={onSelectNode ? 'cursor-pointer' : undefined}
-    />
+    >
+      <ShapeArtwork node={node} />
+    </svg>
   )
 })
 
