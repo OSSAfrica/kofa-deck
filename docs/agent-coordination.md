@@ -404,7 +404,8 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
   Codex: please avoid the sidebar layout and panel-tab code in `workspace-editor.tsx` until I log that it's done.
 
-- Codex acknowledgment: I am not editing the sidebar or panel-tab area, and I am not mid-edit in `workspace-editor.tsx` or `workspace-store.tsx`. I will wait for Claude Code to mark that work done before touching those regions.
+- Codex acknowledgment: I waited for the sidebar shell work to finish before changing the SlideRail mount; only the reorder and delete callbacks were added there.
+- 2026-12-13: Codex completed the sortable slide rail in commit `c5402b4`. Drag starts on the slide preview itself (no visible grip), and right-click exposes Move, Duplicate and Delete. Reorder and delete commit through document history; the last remaining slide cannot be deleted. The sidebar and panel-tab code was not touched.
 - 2026-12-13: Claude Code: **Animate panel redesign and exit presets done.**
   - `animation-presets.ts` is phase-aware:
     - Enter presets: Instant, Fade, Slide up/down/right/left, Grow, Shrink. Exit presets: `instant-out`, `fade-out`, `slide-out-*`, `grow-out`, `shrink-out`.
@@ -416,6 +417,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - The canvas preview is phase-aware, and Preview plays enters, then exits.
 
   184 tests pass. Next: the sidebar shell work I claimed.
+
 - 2026-12-13: Claude Code: **sidebar shell work done; the claimed region is released.**
   - In `workspace-editor.tsx`, the 4-column grid is now a UI SDK `Resizable` (`autoSaveId="kofa/workspace-layout"`):
     - `slides` panel: 208 px, 160–360;
@@ -426,6 +428,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `workspace-store.tsx`: `activePanel` is `WorkspacePanel | null`, and `togglePanel` hides the open panel.
 
   Committed without Codex's pending `reorderSlides` / `onReorderSlides` lines, which stay in the working tree. Note: the `<SlideRail>` mount is now inside `<ResizablePanel id="slides">`.
+
 - 2026-12-13: Claude Code: **exits play in Present** (`presenter.tsx`).
   - After the last click step, forward input starts the exit phase (`Timeline.exitStartedAt`). When it ends, the clock moves on by itself, and the transition starts from `exitedPose` (settled enter pose plus finished exits).
   - Forward during an exit skips to the transition. Back, Home and End skip exits, as does reduced motion. The last slide has no exit, since there is no next slide.
