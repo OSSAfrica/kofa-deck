@@ -184,6 +184,7 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
       {ordered.map(({ node }) => {
         if (!node.visible) return null
         const { x, y, width, height, rotation, opacity, zIndex } = node.transform
+        const scale = node.transform.scale ?? 1
         const style = {
           position: 'absolute' as const,
           left: x,
@@ -197,11 +198,21 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
           pointerEvents: 'none' as const,
           userSelect: 'none' as const,
         }
+        // Scale only rendered pixels. The positioned node and CanvasBox keep
+        // the authored geometry used for selection and pointer input.
+        const visualStyle = {
+          position: 'absolute' as const,
+          inset: 0,
+          transform: scale === 1 ? undefined : `scale(${scale})`,
+          transformOrigin: 'center center',
+        }
 
         if (node.type === 'group') {
           return (
             <div key={node.id} aria-hidden="true" style={style}>
-              <DomScene nodes={node.children} />
+              <div style={visualStyle}>
+                <DomScene nodes={node.children} />
+              </div>
             </div>
           )
         }
@@ -209,21 +220,23 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
         if (node.type === 'text') {
           return (
             <div key={node.id} aria-hidden="true" style={style}>
-              <DomText node={node} />
+              <div style={visualStyle}>
+                <DomText node={node} />
+              </div>
             </div>
           )
         }
 
         return (
-          <div
-            key={node.id}
-            aria-hidden="true"
-            style={{
-              ...style,
-              background: node.fill,
-              borderRadius: node.style?.borderRadius,
-            }}
-          />
+          <div key={node.id} aria-hidden="true" style={style}>
+            <div
+              style={{
+                ...visualStyle,
+                background: node.fill,
+                borderRadius: node.style?.borderRadius,
+              }}
+            />
+          </div>
         )
       })}
     </>
