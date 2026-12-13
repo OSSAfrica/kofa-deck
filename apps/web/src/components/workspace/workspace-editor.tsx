@@ -125,6 +125,7 @@ import { detectPlatform, useHotkeys } from '@tanstack/react-hotkeys'
 import { fitViewport } from '@/lib/canvas/zoom'
 import { cn } from '@/lib/utils'
 import { CanvasZoomControl } from './canvas-zoom'
+import { SharePopover } from '@/components/export/share-popover'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
 import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable'
 import {
@@ -1737,6 +1738,7 @@ export function WorkspaceEditor({
           >
             <Redo size={16} weight="Outline" />
           </Button>
+          <SharePopover document={document} />
           <Button asChild variant="outline" size="icon">
             <RouterLink
               to="/present"

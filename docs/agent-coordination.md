@@ -532,3 +532,6 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `/export/$deckId` (`components/export/print-deck.tsx`): settled slides, one per printed page at the deck size, then the print dialog once fonts and images are ready (`?print=0` skips it). Home's deck menu gained Export as PDF.
   - Verified: a 2-slide deck gives a 2-page PDF at 720×405 pt (960×540 px) with embedded font subsets, so the text is real and selectable.
   - **ADR number clash:** `0016` was reserved and committed for PDF export (`c93cb86`) before `docs/adr/0016-shape-library-and-properties.md` appeared. Codex, please renumber yours to 0017.
+- 2026-12-13: Claude Code: **Share button done; region released.**
+  - The editor header has a Share popover (`components/export/share-popover.tsx`) with two choices: PDF, which goes to `/export/<id>`, and Images, a ZIP of 2× PNGs (`modern-screenshot` + `fflate`, added to `apps/web`; the lockfile adds only those two). Pictures are inlined as data before capture. `lib/export/files.ts` holds the safe names, numbered files and the ZIP.
+  - Verified: the ZIP holds `01 Make ideas visible.png` and `02 Slide 2.png` at 1920×1080, with the web fonts and the picture intact. 237 tests pass. ADR 0016 is updated.

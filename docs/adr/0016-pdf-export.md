@@ -24,7 +24,11 @@ A deck can't leave the app: it can be presented, but not sent, printed or archiv
    - a one-click download without the dialog (a PDF library, with font embedding: a later ADR if wanted);
    - speaker notes and handouts;
    - one page per animation step.
-5. **PNG of one slide is deferred.** Drawing an SVG into a canvas doesn't load web fonts, so a faithful PNG needs either inlined font data or a DOM-to-image step. That will be its own small change, not part of this one.
+5. **Images (added at the user's request).**
+   - The editor's **Share** button (top right) offers **PDF** (this page) and **Images**: every slide as a 2× PNG (1920×1080 for 16:9), in one ZIP named after the deck, with files numbered in slide order.
+   - Slides are drawn off-screen with the same SVG renderer, then captured with `modern-screenshot`, which embeds the deck's web fonts, and zipped with `fflate`.
+   - Pictures are turned into data before capture, because the capture can't load our `blob:` URLs.
+   - Sharing a link and inviting people wait for sync; the popover has room for them.
 
 ## Split
 
