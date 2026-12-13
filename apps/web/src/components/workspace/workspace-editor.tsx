@@ -39,6 +39,7 @@ import {
 import {
   applyRunStyle,
   applyParagraphStyle,
+  bakeIntoParent,
   commitHistory,
   createHistory,
   duplicateSlide,
@@ -81,6 +82,7 @@ import {
   type PresentationDocument,
   type SceneNode,
   type TextNode,
+  type AnimationTrack,
   type ListKind,
   type TextRunStylePatch,
   setDeckTransition,
@@ -218,7 +220,17 @@ const RESIZE_HANDLES = [
 const RESIZE_HANDLE =
   'w-px shrink-0 bg-transparent transition-colors hover:bg-[var(--accent)] focus-visible:bg-[var(--accent)] focus-visible:outline-none data-[dragging]:bg-[var(--accent)] max-[760px]:hidden'
 
-function canHandleWorkspaceShortcut(event: KeyboardEvent) {
+type NodeClipboard = {
+  entries: {
+    node: SceneNode
+    rootNode: SceneNode
+    parentId: string | null
+    offset: { x: number; y: number }
+  }[]
+  tracks: AnimationTrack[]
+}
+
+function canHandleWorkspaceShortcut(event: KeyboardEvent, allowControls = false) {
   const target = event.target
   if (!(target instanceof HTMLElement)) return true
   if (
@@ -227,6 +239,7 @@ function canHandleWorkspaceShortcut(event: KeyboardEvent) {
   )
     return false
 
+  if (allowControls) return true
   return (
     !target.closest('button, a, select, [role="menuitem"]') ||
     !!target.closest('[data-node-id]')
@@ -262,6 +275,8 @@ export function WorkspaceEditor({
   const historyRef = useRef(history)
   const documentRef = useRef(document)
   const editGroup = useRef(false)
+  const nodeClipboard = useRef<NodeClipboard | null>(null)
+  const pendingNodePaste = useRef(false)
   const [titleDraft, setTitleDraft] = useState(document.title)
   const [textSelection, setTextSelection] = useState({
     nodeId: '',
@@ -502,27 +517,6 @@ export function WorkspaceEditor({
     selectNodes,
   })
 
-  useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      const target = event.target
-      if (
-        !(target instanceof Element) ||
-        target.closest(
-          'input, textarea, [contenteditable]:not([contenteditable="false"])',
-        )
-      )
-        return
-
-      const files = clipboardImageFiles(event.clipboardData)
-      if (files.length === 0) return
-
-      event.preventDefault()
-      void importFiles(files)
-    }
-
-    window.addEventListener('paste', onPaste)
-    return () => window.removeEventListener('paste', onPaste)
-  }, [importFiles])
   const { importFiles: replaceImageFiles, message: replaceImageMessage } =
     useImageReplacement({
       documentRef,
@@ -788,6 +782,223 @@ export function WorkspaceEditor({
     if (deleted) selectNodes([])
   }, [commitDocument, selectNodes, selectedNodeIds])
 
+  const nudgeSelection = useCallback(
+    (x: number, y: number) => {
+      if (selectedNodeIds.length === 0) return false
+
+      return commitDocument((current) => {
+        let updated = current
+        const currentSlide = current.slides.find((item) => item.id === slide.id)
+        if (!currentSlide) return current
+
+        for (const nodeId of selectedNodeIds) {
+          const entry = findNode(currentSlide.root, nodeId)
+          if (!entry || isEffectivelyLocked(entry)) continue
+          const delta = worldDeltaToParent(entry, { x, y })
+          updated = updateNodeDeep(updated, nodeId, (node) => ({
+            ...node,
+            transform: {
+              ...node.transform,
+              x: node.transform.x + delta.x,
+              y: node.transform.y + delta.y,
+            },
+          }))
+        }
+
+        return updated
+      })
+    },
+    [commitDocument, selectedNodeIds, slide.id],
+  )
+
+  const copySelection = useCallback(() => {
+    const currentSlide = documentRef.current.slides.find((item) => item.id === slide.id)
+    if (!currentSlide || selectedNodeIds.length === 0) return false
+
+    const selected = new Set(selectedNodeIds)
+    const entries = selectedNodeIds
+      .map((nodeId) => findNode(currentSlide.root, nodeId))
+      .filter((entry): entry is NonNullable<typeof entry> => !!entry)
+      .filter((entry) => !entry.parents.some((parent) => selected.has(parent.id)))
+      .map((entry) => ({
+        node: entry.node,
+        rootNode: entry.parents.reduceRight(
+          (node, parent) => bakeIntoParent(parent, node),
+          entry.node,
+        ),
+        parentId: entry.parents.at(-1)?.id ?? null,
+        offset: worldDeltaToParent(entry, { x: 20, y: 20 }),
+      }))
+    if (entries.length === 0) return false
+
+    const copiedNodeIds = new Set(
+      entries.flatMap(({ node }) =>
+        [...walkNodes([node])].map((entry) => entry.node.id),
+      ),
+    )
+    nodeClipboard.current = {
+      entries,
+      tracks: currentSlide.timeline.tracks.filter((track) =>
+        copiedNodeIds.has(track.targetNodeId),
+      ),
+    }
+    return true
+  }, [selectedNodeIds, slide.id])
+
+  const pasteSelection = useCallback(() => {
+    const clipboard = nodeClipboard.current
+    if (!clipboard || clipboard.entries.length === 0) return false
+
+    const idMap = new Map<string, string>()
+    const cloneNode = (
+      node: SceneNode,
+      offset: { x: number; y: number },
+    ): SceneNode => {
+      const id = crypto.randomUUID()
+      idMap.set(node.id, id)
+      const { continuityId: _continuityId, ...withoutContinuity } = node
+      const transform = {
+        ...node.transform,
+        x: node.transform.x + offset.x,
+        y: node.transform.y + offset.y,
+      }
+
+      return withoutContinuity.type === 'group'
+        ? {
+            ...withoutContinuity,
+            id,
+            transform,
+            children: withoutContinuity.children.map((child) =>
+              cloneNode(child, { x: 0, y: 0 }),
+            ),
+          }
+        : { ...withoutContinuity, id, transform }
+    }
+
+    const currentSlide = documentRef.current.slides.find((item) => item.id === slide.id)
+    const pasted = clipboard.entries.map(({ node, rootNode, parentId, offset }) => {
+      const parent =
+        parentId && currentSlide ? findNode(currentSlide.root, parentId) : null
+      const canUseParent =
+        !!parent && parent.node.type === 'group' && !isEffectivelyLocked(parent)
+      const useRootCopy = parentId !== null && !canUseParent
+      return {
+        node: cloneNode(
+          useRootCopy ? rootNode : node,
+          useRootCopy ? { x: 20, y: 20 } : offset,
+        ),
+        parentId: canUseParent ? parentId : null,
+      }
+    })
+    const copiedTracks = clipboard.tracks.flatMap((track) => {
+      const targetNodeId = idMap.get(track.targetNodeId)
+      return targetNodeId ? [{ ...track, id: crypto.randomUUID(), targetNodeId }] : []
+    })
+    let insertedIds: string[] = []
+    const committed = commitDocument((current) => {
+      let updated = current
+      if (!current.slides.some((item) => item.id === slide.id)) return current
+
+      for (const { node, parentId } of pasted) {
+        if (parentId) {
+          const parent = findNode(
+            updated.slides.find((item) => item.id === slide.id)!.root,
+            parentId,
+          )
+          if (!parent || parent.node.type !== 'group' || isEffectivelyLocked(parent))
+            return current
+          const topZ = Math.max(
+            -1,
+            ...parent.node.children.map((child) => child.transform.zIndex),
+          )
+          const placed = {
+            ...node,
+            transform: { ...node.transform, zIndex: topZ + 1 },
+          }
+          updated = updateNodeDeep(updated, parentId, (group) =>
+            group.type === 'group'
+              ? normalizeGroup({ ...group, children: [...group.children, placed] })
+              : group,
+          )
+        } else {
+          const root = updated.slides.find((item) => item.id === slide.id)!.root
+          const topZ = Math.max(-1, ...root.map((child) => child.transform.zIndex))
+          const placed = {
+            ...node,
+            transform: { ...node.transform, zIndex: topZ + 1 },
+          }
+          updated = {
+            ...updated,
+            slides: updated.slides.map((item) =>
+              item.id === slide.id ? { ...item, root: [...item.root, placed] } : item,
+            ),
+          }
+        }
+      }
+
+      const updatedSlide = updated.slides.find((item) => item.id === slide.id)!
+      if (copiedTracks.length > 0) {
+        updated = {
+          ...updated,
+          slides: updated.slides.map((item) =>
+            item.id === slide.id
+              ? {
+                  ...item,
+                  timeline: {
+                    ...item.timeline,
+                    tracks: [...updatedSlide.timeline.tracks, ...copiedTracks],
+                  },
+                }
+              : item,
+          ),
+        }
+      }
+      insertedIds = pasted.map(({ node }) => node.id)
+      return updated
+    })
+
+    if (committed) selectNodes(insertedIds)
+    return committed
+  }, [commitDocument, selectNodes, slide.id])
+
+  const duplicateSelection = useCallback(() => {
+    if (!copySelection()) return false
+    return pasteSelection()
+  }, [copySelection, pasteSelection])
+
+  const nudge = (event: KeyboardEvent, x: number, y: number) => {
+    if (!canHandleWorkspaceShortcut(event) || !nudgeSelection(x, y)) return
+    event.preventDefault()
+  }
+
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target
+      if (
+        !(target instanceof Element) ||
+        target.closest(
+          'input, textarea, [contenteditable]:not([contenteditable="false"])',
+        )
+      )
+        return
+
+      const files = clipboardImageFiles(event.clipboardData)
+      if (files.length > 0) {
+        pendingNodePaste.current = false
+        event.preventDefault()
+        void importFiles(files)
+        return
+      }
+
+      if (!pendingNodePaste.current) return
+      pendingNodePaste.current = false
+      if (pasteSelection()) event.preventDefault()
+    }
+
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [importFiles, pasteSelection])
+
   const beginTextEditing = useCallback(
     (nodeId: string) => {
       const entry = findNode(slide.root, nodeId)
@@ -925,6 +1136,62 @@ export function WorkspaceEditor({
 
   useHotkeys(
     [
+      {
+        hotkey: 'ArrowUp',
+        callback: (event) => nudge(event, 0, -1),
+      },
+      {
+        hotkey: 'ArrowDown',
+        callback: (event) => nudge(event, 0, 1),
+      },
+      {
+        hotkey: 'ArrowLeft',
+        callback: (event) => nudge(event, -1, 0),
+      },
+      {
+        hotkey: 'ArrowRight',
+        callback: (event) => nudge(event, 1, 0),
+      },
+      {
+        hotkey: 'Shift+ArrowUp',
+        callback: (event) => nudge(event, 0, -10),
+      },
+      {
+        hotkey: 'Shift+ArrowDown',
+        callback: (event) => nudge(event, 0, 10),
+      },
+      {
+        hotkey: 'Shift+ArrowLeft',
+        callback: (event) => nudge(event, -10, 0),
+      },
+      {
+        hotkey: 'Shift+ArrowRight',
+        callback: (event) => nudge(event, 10, 0),
+      },
+      {
+        hotkey: 'Mod+C',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event, true) || !copySelection()) return
+          event.preventDefault()
+        },
+      },
+      {
+        hotkey: 'Mod+V',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event, true) || !nodeClipboard.current) return
+          pendingNodePaste.current = true
+          window.setTimeout(() => {
+            pendingNodePaste.current = false
+          }, 0)
+        },
+      },
+      {
+        hotkey: 'Mod+D',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event, true) || !duplicateSelection()) return
+          event.preventDefault()
+        },
+      },
       {
         hotkey: 'Delete',
         callback: (event) => {

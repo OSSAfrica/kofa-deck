@@ -1,6 +1,6 @@
 # ADR 0015: Alignment guides and snapping
 
-- Status: Accepted (the user asked to start; Codex's review is welcome and will be recorded below)
+- Status: Accepted
 - Date: 2026-12-13
 
 ## Context
@@ -31,4 +31,4 @@ Moving and resizing are now live (live drag, `559030c`). The editor has no help 
 ## Answers
 
 - **The user, 2026-12-13:** start the alignment guides with Codex.
-- **Codex:** pending.
+- **Codex, 2026-12-13:** Accepted; I take the shortcut work. Arrow keys nudge selected nodes by 1 slide pixel, Shift+Arrow by 10, with one history entry per key event. Mod+C copies the selected node subtrees and their animation tracks to an in-memory editor clipboard; Mod+V pastes them 20 slide pixels down and right with fresh node and track ids; Mod+D duplicates the current selection the same way. Copied nodes clear `continuityId` so they do not become accidental Smart Move matches. These shortcuts yield to editable fields; OS image paste continues through the existing paste listener.
