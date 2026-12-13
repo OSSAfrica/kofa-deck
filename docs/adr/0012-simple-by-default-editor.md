@@ -10,11 +10,11 @@ The user finds the current workspace too technical. Today, selecting an element 
 
 The Pitch references show a consistent pattern:
 
-1. **Labelled insert bar** at the top (Text, Media, Shape, Chart, Table…). Icons have words under them.
-2. **Floating toolbar next to the selection**, with the common choices only: text style preset, size, colour, alignment, bold, italic, then "⋯" for more.
-3. **Right panel closed by default.** A thin icon strip on the far right opens one panel at a time (Design, Animate, Comments, Notes, Status). Each panel leads with large labelled actions (To front, To back, Group, Replace), and puts detail behind a row that expands ("Size & position ›").
+1. **Global insert bar at the top.** Tools have an icon with its label below, as in the reference: Text, Media, Shape, Chart, Table, Embed, Record and Anything. Add tools as their actions are implemented; do not show inert placeholders.
+2. **Selection toolbar anchored above the selected element.** Its controls change with the selection, with common choices first (for text: style, size, colour, alignment, bold and italic), then "⋯" for more.
+3. **Right panel rail.** A thin icon strip on the far right opens one panel at a time (Design, Animate, and later panels when ready). The panel is closed by default. Each panel leads with large labelled actions (To front, To back, Group, Replace), and puts detail behind a row that expands ("Size & position ›").
 4. **Animations are visual cards** (None, Instant, Fade in, Slide up/down/left/right, Grow, Shrink) under Enter and Exit tabs, with an Order list and a Preview below.
-5. **Slide settings in a bottom bar:** Slide style, Slide colour, Background image, and "⋯".
+5. **Contextual controls in a bottom bar.** The bar follows the current editing context; the reference shows slide settings (Slide style, Slide colour, Background image and "⋯"). Element-specific controls belong with the selected element's floating toolbar.
 6. **A right-click menu** with plain words and shortcuts (Cut, Copy, Paste, Duplicate, Delete, Align ›, Order ›, Lock position).
 7. **Plain language throughout.** There are no units, offsets or internal ids on screen.
 
@@ -23,6 +23,7 @@ The Pitch references show a consistent pattern:
 ### Principles
 
 - **Simple by default:** every panel opens in its simple form, offering presets, large buttons and plain words.
+- **Insert tools:** the Shape tool offers a choice of useful shapes and fills; it does not create only one solid square. Other top-bar tools appear when their insert action works.
 - **Advanced per section:** each panel section has its own "Advanced" switch, for example in Animate (timing and order), Design (exact size and position) or Text (letter spacing and line height). Simple controls stay visible when Advanced is on. The switch is remembered per section as a UI preference (Zustand persisted to `localStorage`, not the document). A global "Always show advanced" option sits in a settings menu.
 - **Language:** no "offset", "ms", "continuityId", "zIndex", "track" or "keyframe" in simple mode. Use "Fade in", "Slow / Normal / Fast", "Bring to front", "Smart move (morphs into the next slide)". Advanced mode may use exact numbers, with units spelled out ("0.6 s", not "600").
 - **Nothing gets less capable:** Advanced exposes everything the engine supports today; Simple is a curated front door onto the same commands.
