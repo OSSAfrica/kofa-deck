@@ -1,10 +1,20 @@
-import { memo, useCallback, useLayoutEffect, useRef } from 'react'
-import { Copy, Plus } from 'reicon-react'
+import { memo, useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Copy, Plus, Trash } from 'reicon-react'
+import {
+  createMenuController,
+  Menu,
+  MenuContent,
+  MenuContextTrigger,
+  MenuItem,
+  MenuSeparator,
+} from '@ui-sdk/react/menu'
 import type { PresentationDocument } from '@kofa/engine'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { Button } from '@/components/ui/button'
+import { SlideOrderItem, SlideOrderRoot } from './slide-order-behavior'
 
 type Slide = PresentationDocument['slides'][number]
+type SlideMenuPayload = { id: string; title: string; index: number }
 
 export type SlideRailProps = {
   slides: Slide[]
@@ -12,13 +22,15 @@ export type SlideRailProps = {
   onSelectSlide: (id: string) => void
   onAddSlide: () => void
   onDuplicateSlide: (id: string) => void
+  onDeleteSlide: (id: string) => void
+  onReorderSlides: (ids: string[]) => void
 }
 
 /**
  * Slide list for the workspace. Memoized at two levels: the rail skips
  * rendering when `slides` is unchanged (for example while the deck title is
  * edited), and each item re-renders only when its own slide object, position
- * or selection changes. Callbacks may be inline; they are read through a ref.
+ * or selection changes. Callbacks may be inline; they are read through refs.
  */
 export const SlideRail = memo(function SlideRail({
   slides,
@@ -26,9 +38,44 @@ export const SlideRail = memo(function SlideRail({
   onSelectSlide,
   onAddSlide,
   onDuplicateSlide,
+  onDeleteSlide,
+  onReorderSlides,
 }: SlideRailProps) {
   const select = useStableCallback(onSelectSlide)
   const duplicate = useStableCallback(onDuplicateSlide)
+  const remove = useStableCallback(onDeleteSlide)
+  const reorder = useStableCallback(onReorderSlides)
+  const [menu] = useState(() => createMenuController<SlideMenuPayload>())
+  const helpId = useId()
+  const slidesById = new Map(slides.map((slide) => [slide.id, slide]))
+  const labels = Object.fromEntries(
+    slides.map((slide, index) => [slide.id, `Slide ${index + 1}: ${slide.title}`]),
+  )
+
+  const reorderSlide = useCallback(
+    (id: string, toIndex: number) => {
+      const ids = slides.map((slide) => slide.id)
+      const fromIndex = ids.indexOf(id)
+      if (fromIndex < 0 || toIndex < 0 || toIndex >= ids.length) return
+      ids.splice(fromIndex, 1)
+      ids.splice(toIndex, 0, id)
+      reorder(ids)
+    },
+    [reorder, slides],
+  )
+
+  const handleMenuAction = useCallback(
+    (action: string) => {
+      const payload = menu.getPayload()
+      if (!payload) return
+
+      if (action === 'duplicate') duplicate(payload.id)
+      if (action === 'delete') remove(payload.id)
+      if (action === 'move-up') reorderSlide(payload.id, payload.index - 1)
+      if (action === 'move-down') reorderSlide(payload.id, payload.index + 1)
+    },
+    [duplicate, menu, remove, reorderSlide],
+  )
 
   return (
     <aside className="flex min-h-0 flex-col border-r border-[var(--border)] bg-[var(--surface)]">
@@ -38,18 +85,79 @@ export const SlideRail = memo(function SlideRail({
           {String(slides.length).padStart(2, '0')}
         </span>
       </div>
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-        {slides.map((item, index) => (
-          <SlideRailItem
-            key={item.id}
-            slide={item}
-            index={index}
-            selected={item.id === selectedSlideId}
-            onSelect={select}
-            onDuplicate={duplicate}
-          />
-        ))}
-      </div>
+      <Menu controller={menu} onAction={handleMenuAction}>
+        <SlideOrderRoot
+          value={slides.map((slide) => slide.id)}
+          labels={labels}
+          onValueChange={reorder}
+          aria-label="Slides"
+          aria-describedby={helpId}
+          className="min-h-0 flex-1 list-none space-y-2 overflow-y-auto p-3"
+        >
+          {({ order }: { order: string[] }) =>
+            order.map((id, index) => {
+              const slide = slidesById.get(id)
+              if (!slide) return null
+
+              return (
+                <MenuContextTrigger
+                  key={slide.id}
+                  controller={menu}
+                  payload={{ id: slide.id, title: slide.title, index }}
+                  tabIndex={-1}
+                  className="contents"
+                >
+                  <SlideRailItem
+                    slide={slide}
+                    index={index}
+                    selected={slide.id === selectedSlideId}
+                    helpId={helpId}
+                    onSelect={select}
+                  />
+                </MenuContextTrigger>
+              )
+            })
+          }
+        </SlideOrderRoot>
+        <MenuContent<SlideMenuPayload> className="z-50 min-w-52 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-sm text-[var(--foreground)] shadow-lg">
+          {(state) => (
+            <>
+              <MenuItem
+                value="move-up"
+                disabled={!state.payload || state.payload.index === 0}
+                className={MENU_ITEM}
+              >
+                Move up
+              </MenuItem>
+              <MenuItem
+                value="move-down"
+                disabled={!state.payload || state.payload.index === slides.length - 1}
+                className={MENU_ITEM}
+              >
+                Move down
+              </MenuItem>
+              <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
+              <MenuItem value="duplicate" className={MENU_ITEM}>
+                <Copy size={15} weight="Outline" aria-hidden="true" />
+                Duplicate
+              </MenuItem>
+              <MenuItem
+                value="delete"
+                disabled={slides.length <= 1}
+                destructive
+                className={`${MENU_ITEM} text-[var(--destructive)]`}
+              >
+                <Trash size={15} weight="Outline" aria-hidden="true" />
+                Delete
+              </MenuItem>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+      <p id={helpId} className="sr-only">
+        Drag a slide to change its position. Right-click a slide for actions. With the
+        keyboard, focus a slide and use the arrow keys to move it.
+      </p>
       <div className="border-t border-[var(--border)] p-3">
         <Button variant="outline" size="sm" className="w-full" onClick={onAddSlide}>
           <Plus size={15} weight="Outline" />
@@ -60,28 +168,34 @@ export const SlideRail = memo(function SlideRail({
   )
 })
 
+const MENU_ITEM =
+  'flex min-h-9 cursor-default items-center gap-2 rounded-md px-2.5 outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:opacity-40'
+
 const SlideRailItem = memo(function SlideRailItem({
   slide,
   index,
   selected,
+  helpId,
   onSelect,
-  onDuplicate,
 }: {
   slide: Slide
   index: number
   selected: boolean
+  helpId: string
   onSelect: (id: string) => void
-  onDuplicate: (id: string) => void
 }) {
   return (
-    <div
-      className={`group relative rounded-md p-1.5 transition-colors ${selected ? 'bg-[var(--surface-muted)]' : 'hover:bg-[var(--surface-muted)]/70'}`}
+    <SlideOrderItem
+      value={slide.id}
+      aria-label={`Slide ${index + 1}: ${slide.title}`}
+      aria-describedby={helpId}
+      className={`group relative touch-none select-none rounded-md p-1.5 transition-colors cursor-grab active:cursor-grabbing data-[dragging]:z-10 data-[dragging]:cursor-grabbing data-[dragging]:translate-x-[var(--drag-x,0)] data-[dragging]:translate-y-[var(--drag-y,0)] data-[dragging]:shadow-lg data-[moving]:ring-1 data-[moving]:ring-[var(--accent)] ${selected ? 'bg-[var(--surface-muted)]' : 'hover:bg-[var(--surface-muted)]/70'}`}
     >
       <button
         aria-label={`Select slide ${index + 1}: ${slide.title}`}
         aria-pressed={selected}
         onClick={() => onSelect(slide.id)}
-        className="block w-full text-left"
+        className="block w-full cursor-inherit text-left"
       >
         <SlideThumbnail slide={slide} />
         <span className="mt-1.5 flex items-center gap-2 px-1 text-[10px]">
@@ -91,16 +205,7 @@ const SlideRailItem = memo(function SlideRailItem({
           <span className="truncate text-[var(--foreground-muted)]">{slide.title}</span>
         </span>
       </button>
-      <button
-        type="button"
-        aria-label={`Duplicate slide ${index + 1}: ${slide.title}`}
-        title="Duplicate slide"
-        onClick={() => onDuplicate(slide.id)}
-        className="absolute right-2 top-2 grid size-7 place-items-center rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground-muted)] opacity-0 shadow-sm transition-opacity hover:text-[var(--foreground)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] group-hover:opacity-100"
-      >
-        <Copy size={13} weight="Outline" />
-      </button>
-    </div>
+    </SlideOrderItem>
   )
 })
 

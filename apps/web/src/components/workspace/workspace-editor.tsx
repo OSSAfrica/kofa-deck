@@ -708,6 +708,53 @@ export function WorkspaceEditor({
     [commitDocument, selectSlide],
   )
 
+  const deleteSlide = useCallback(
+    (slideId: string) => {
+      const current = documentRef.current
+      if (current.slides.length <= 1) return
+
+      const deletedIndex = current.slides.findIndex((item) => item.id === slideId)
+      if (deletedIndex < 0) return
+
+      const remainingSlides = current.slides.filter((item) => item.id !== slideId)
+      commitDocument((document) => ({
+        ...document,
+        slides: document.slides.filter((item) => item.id !== slideId),
+      }))
+
+      if (slide.id === slideId) {
+        const nextIndex = Math.min(deletedIndex, remainingSlides.length - 1)
+        selectSlide(remainingSlides[nextIndex]!.id)
+      }
+    },
+    [commitDocument, selectSlide, slide.id],
+  )
+
+  const reorderSlides = useCallback(
+    (orderedIds: string[]) => {
+      commitDocument((current) => {
+        if (
+          orderedIds.length !== current.slides.length ||
+          new Set(orderedIds).size !== current.slides.length
+        )
+          return current
+
+        const slidesById = new Map(current.slides.map((item) => [item.id, item]))
+        const slides: typeof current.slides = []
+        for (const id of orderedIds) {
+          const item = slidesById.get(id)
+          if (!item) return current
+          slides.push(item)
+        }
+
+        if (slides.every((item, index) => item === current.slides[index]))
+          return current
+        return { ...current, slides }
+      })
+    },
+    [commitDocument],
+  )
+
   const linkSelectedNode = () => {
     if (!selectedNode || !continuityTargetId) return
     commitDocument((current) =>
@@ -1053,6 +1100,8 @@ export function WorkspaceEditor({
               onSelectSlide={selectSlide}
               onAddSlide={addSlide}
               onDuplicateSlide={duplicateCurrentSlide}
+              onDeleteSlide={deleteSlide}
+              onReorderSlides={reorderSlides}
             />
           </ResizablePanel>
           <ResizableHandle aria-label="Resize slides" className={RESIZE_HANDLE} />
