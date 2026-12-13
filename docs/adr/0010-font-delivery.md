@@ -17,6 +17,9 @@ ADR 0007 picked a three-layer font blend: system stacks as instant fallbacks, a 
   - `@fontsource-variable/instrument-sans` (sans);
   - `@fontsource-variable/bricolage-grotesque` (display sans);
   - `@fontsource/ibm-plex-mono`, weights 400 and 700 (no variable build exists).
+  - `@fontsource-variable/plus-jakarta-sans` (geometric sans, added at the user's request as the open-licence alternative to TT Norms Pro, a commercial TypeType font that can't be redistributed in an open-source repository).
+- The first catalogue families: `@fontsource-variable/figtree` and `@fontsource-variable/manrope` (both OFL-1.1, also close alternatives to TT Norms Pro).
+- Commercial fonts such as TT Norms Pro are out of scope until a licensed-font layer exists: one whose files stay out of the repository and come from private storage at deploy time, with redistribution (for example font embedding in shared exports) checked against the licence.
 - Packages ship `@font-face` rules with `unicode-range`, so the browser downloads only the subsets a deck actually uses (Latin for most decks).
 - Vite bundles the files into `/assets/` under content hashes, so they're served from Kofa's own origin. Nothing loads from a third party.
 

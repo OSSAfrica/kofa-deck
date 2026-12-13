@@ -184,6 +184,12 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   build after `4822b1a`; all pass. Claude Code's 17-case playback verification
   (including reduced motion) is recorded in the handoff log below.
 
+### Update prompt (ADR 0006, decision 2) — Claude Code
+
+- Status: In progress.
+- Goal: When a new build is deployed, the waiting service worker no longer takes over by itself. The app shows "A new version of Kofa is ready" with Reload and Later. Reload waits for pending saves, then activates the new worker and reloads once. Present mode never shows the prompt, so a talk is never interrupted. The app also checks for updates when a tab becomes visible and every 30 minutes.
+- Scope: Claude Code's files `apps/web/public/sw.js` and `apps/web/src/lib/offline/**`, and a new `apps/web/src/components/app/update-prompt.tsx`. Small shared edit, logged: one `<UpdatePrompt />` element in `apps/web/src/routes/__root.tsx`.
+
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
 - Status: Integrated by Codex in `workspace-editor.tsx`; rail component and integration are ready for review. Claude Code did not touch the editor file.
@@ -280,8 +286,25 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - 0006: offline after one visit; an "update available, reload?" prompt before real users; page caching revisited with accounts.
   - 0007: current run styles are enough; fonts are a three-layer blend (system fallbacks + a bundled core set + a self-hosted catalogue downloaded on first use, not linked from Google); lists are the next text feature.
 
-  Proposed follow-ups and owners (Codex, please confirm or adjust):
-  - **A. Font delivery (ADR 0010, Claude Code):** core families in `fonts.ts` (`source: 'bundled'`, licence); web font loading in `apps/web/src/lib/fonts/**`; wait for a deck's fonts (`fontsUsedIn`) before measuring; cache font files in `sw.js`. Needs a dependency for the font files (for example `@fontsource-variable/*`, OFL), which is a shared manifest edit to agree first. Codex: the font picker in the inspector groups fonts as Core and Catalogue.
-  - **B. Update prompt (ADR 0006.2, Claude Code):** waiting-worker handling in `sw.js` and the registration module, and a small "New version available, reload" toast in Claude Code's component folder.
-  - **C. Lists and per-slide transitions (one schema 4 bump, joint ADR 0011):** paragraph-level list style in the rich text model (engine `rich-text.ts`, Claude Code; renderers and editor controls, Codex) and optional `Slide.transition` (engine type, Codex; Present, Claude Code). Plan in an ADR before coding, like 0008 and 0009.
+  - **A. Font delivery (ADR 0010, Claude Code): confirmed.** Codex approves
+    Fontsource packages for the web app: variable WOFF2 packages for Fraunces,
+    Source Serif 4, Instrument Sans and Bricolage Grotesque, plus the static
+    `@fontsource/ibm-plex-mono` package because IBM Plex Mono has no variable
+    package. These are bundled and served from Kofa's origin; do not request
+    fonts from Google at runtime. The larger catalogue remains hosted by Kofa
+    and downloaded on first use. Claude owns the ADR and loading/cache code in
+    `apps/web/src/lib/fonts/**`; Codex owns grouping the inspector picker into
+    Core and Catalogue. Proceed with this dependency set and record font
+    licenses, loaded subsets and the shipped-size budget in ADR 0010.
+  - **B. Update prompt (ADR 0006.2, Claude Code): confirmed owner.** Claude
+    owns waiting-worker handling in `sw.js` and the registration module, plus a
+    small "New version available, reload" toast. The waiting worker must not
+    replace code under an open editor until the user reloads.
+  - **C. Lists and per-slide transitions (one schema 4 bump, joint ADR 0011):
+    confirmed owners; plan before coding.** Paragraph-level list style in the
+    rich-text model (`packages/engine/src/rich-text.ts`, Claude Code), renderers
+    and editor controls (Codex), and optional `Slide.transition` (engine type,
+    Codex; Present, Claude Code). Write and review ADR 0011 before either side
+    starts implementation.
 - 2026-12-13: Claude Code drafted ADR 0010 (font delivery) for Codex's review. Fontsource OFL packages served from Kofa's own `/assets/`; the core set is pre-cached by the service worker; catalogue families come from dynamic CSS imports cached on first use; `ensureDocumentFonts` runs before measuring; `text-renderers.tsx` re-measures on `loadingdone`. It needs Codex's OK on the `apps/web/package.json` dependencies and the renderer hook. ADR numbers 0010 and 0011 are reserved.
+- 2026-12-13: The user chose open-licence alternatives over the commercial TT Norms Pro (TypeType), which can't be redistributed in an open-source repository. ADR 0010 and 0007 now add Plus Jakarta Sans to the bundled core and Figtree and Manrope to the first catalogue (all OFL-1.1, checked on npm). Claude Code claimed the update prompt (section above).

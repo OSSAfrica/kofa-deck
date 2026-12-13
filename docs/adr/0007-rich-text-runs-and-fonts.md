@@ -42,7 +42,7 @@ M0 #3 leaves "font choice, mixed styles and export parity" open. A text node has
 1. **Run styles are enough for now:** weight, italic, underline, colour, family, size and letter spacing per range; line height per text box.
 2. **Fonts: a three-layer blend.**
    - **System font stacks** stay as instant fallbacks, so text always renders.
-   - **A small bundled core set** ships with the app (served and cached like other assets), so it works offline and for export. Proposed core, all SIL Open Font License: Fraunces (display serif), Source Serif 4 (text serif), Instrument Sans (sans), Bricolage Grotesque (display sans), IBM Plex Mono (mono). Variable WOFF2 files, Latin subset first.
+   - **A small bundled core set** ships with the app (served and cached like other assets), so it works offline and for export. Proposed core, all SIL Open Font License: Fraunces (display serif), Source Serif 4 (text serif), Instrument Sans (sans), Bricolage Grotesque (display sans), IBM Plex Mono (mono), and Plus Jakarta Sans (geometric sans, chosen by the user on 2026-12-13 as the open-licence alternative to the commercial TT Norms Pro). Variable WOFF2 files, Latin subset first.
    - **A larger catalogue is downloaded on first use** from Kofa's own server or CDN (self-hosted open-licence files, not linked from Google Fonts, for privacy and reliability), then kept on the device so it works offline afterwards.
 
    A deck opened offline with a never-downloaded catalogue font shows its fallback until the font arrives, then re-measures. Text is measured only after a deck's fonts are loaded (`fontsUsedIn`). Font delivery gets its own ADR (0010).
