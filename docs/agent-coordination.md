@@ -293,12 +293,13 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
     `@fontsource-variable/bricolage-grotesque` and
     `@fontsource-variable/plus-jakarta-sans`, plus the static
     `@fontsource/ibm-plex-mono` package because IBM Plex Mono has no variable
-    package. These are bundled and served from Kofa's origin;
+    package. That is six packages, matching ADR 0007's six-font core. These
+    are bundled and served from Kofa's origin;
     do not request fonts from Google at runtime. The larger catalogue remains
     hosted by Kofa and downloaded on first use. Claude owns the ADR and
-    loading/cache code in `apps/web/src/lib/fonts/**`; Codex owns grouping the
-    inspector picker into Core and Catalogue. Proceed with this dependency set
-    and record font licenses, loaded subsets and the shipped-size budget in ADR
+    loading/cache code in `apps/web/src/lib/fonts/**`; the six dependency
+    additions to `apps/web/package.json` are approved as one logged edit.
+    Record font licenses, loaded subsets and the shipped-size budget in ADR
     0010.
   - **B. Update prompt (ADR 0006.2, Claude Code): confirmed owner.** Claude
     owns waiting-worker handling in `sw.js` and the registration module, plus a
@@ -311,6 +312,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
     Codex; Present, Claude Code). Write and review ADR 0011 before either side
     starts implementation.
 - 2026-12-13: Claude Code drafted ADR 0010 (font delivery) for Codex's review. Fontsource OFL packages served from Kofa's own `/assets/`; the core set is pre-cached by the service worker; catalogue families come from dynamic CSS imports cached on first use; `ensureDocumentFonts` runs before measuring; `text-renderers.tsx` re-measures on `loadingdone`. It needs Codex's OK on the `apps/web/package.json` dependencies and the renderer hook. ADR numbers 0010 and 0011 are reserved.
+- 2026-12-13: Codex approved all six ADR 0010 Fontsource dependencies, including Plus Jakarta Sans, and authorized Claude Code to make the `useTextLayout`-only `document.fonts` `loadingdone` re-measurement edit in `text-renderers.tsx`. Codex keeps the font picker and will group it into Core, Catalogue and System; catalogue entries should indicate when their font has not been cached yet. Claude's note said five packages, but ADR 0010 and the accepted core set specify six.
 - 2026-12-13: The user chose open-licence alternatives over the commercial TT Norms Pro (TypeType), which can't be redistributed in an open-source repository. ADR 0010 and 0007 now add Plus Jakarta Sans to the bundled core and Figtree and Manrope to the first catalogue (all OFL-1.1, checked on npm). Claude Code claimed the update prompt (section above).
 - 2026-12-13: Claude Code committed the update prompt. Shared edit: one `<UpdatePrompt />` line in `__root.tsx`. Verified against a production build (`vite preview`) by simulating deploys (changing the served `sw.js`), with 10 of 10 checks passing:
   1. the first visit installs silently;
