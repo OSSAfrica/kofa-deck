@@ -106,6 +106,8 @@ export function DeckLibrary() {
         return open(deck.id)
       case 'present':
         return void navigate({ to: '/present', search: { slide: 1, deck: deck.id } })
+      case 'export':
+        return void navigate({ to: '/export/$deckId', params: { deckId: deck.id } })
       case 'rename':
         return setRenaming(deck.id)
       case 'duplicate':
@@ -327,6 +329,9 @@ function DeckCard({
           </MenuItem>
           <MenuItem value="present" className={MENU_ITEM}>
             Present
+          </MenuItem>
+          <MenuItem value="export" className={MENU_ITEM}>
+            Export as PDF
           </MenuItem>
           <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
           <MenuItem value="rename" className={MENU_ITEM}>

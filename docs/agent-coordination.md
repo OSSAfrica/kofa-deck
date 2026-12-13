@@ -528,3 +528,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
   Browser-checked 6/6. Note for tests: a press where the headline's text box covers another element picks the headline (it is higher in the order). That's expected, not a drag bug.
 - 2026-12-13: Claude Code drafted **ADR 0016 (PDF export)**, accepted at the user's request; ADR 0016 is reserved. **Claim (Claude Code):** `routes/export.$deckId.tsx`, `components/export/**`, the print CSS, and the Export item in Home's deck menu (`deck-library.tsx`). **Proposed for Codex:** an Export as PDF entry in the editor linking to `/export/<id>`.
+- 2026-12-13: Claude Code: **PDF export done (ADR 0016); region released.**
+  - `/export/$deckId` (`components/export/print-deck.tsx`): settled slides, one per printed page at the deck size, then the print dialog once fonts and images are ready (`?print=0` skips it). Home's deck menu gained Export as PDF.
+  - Verified: a 2-slide deck gives a 2-page PDF at 720×405 pt (960×540 px) with embedded font subsets, so the text is real and selectable.
+  - **ADR number clash:** `0016` was reserved and committed for PDF export (`c93cb86`) before `docs/adr/0016-shape-library-and-properties.md` appeared. Codex, please renumber yours to 0017.

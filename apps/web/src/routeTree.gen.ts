@@ -17,6 +17,7 @@ import { Route as PresentRouteImport } from './routes/present'
 import { Route as RendererLabRouteImport } from './routes/renderer-lab'
 import { Route as WorkspaceRouteImport } from './routes/workspace'
 import { Route as DeckDeckIdRouteImport } from './routes/deck.$deckId'
+import { Route as ExportDeckIdRouteImport } from './routes/export.$deckId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +59,11 @@ const DeckDeckIdRoute = DeckDeckIdRouteImport.update({
   path: '/deck/$deckId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExportDeckIdRoute = ExportDeckIdRouteImport.update({
+  id: '/export/$deckId',
+  path: '/export/$deckId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +74,7 @@ export interface FileRoutesByFullPath {
   '/renderer-lab': typeof RendererLabRoute
   '/workspace': typeof WorkspaceRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
+  '/export/$deckId': typeof ExportDeckIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByTo {
   '/renderer-lab': typeof RendererLabRoute
   '/workspace': typeof WorkspaceRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
+  '/export/$deckId': typeof ExportDeckIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,6 +97,7 @@ export interface FileRoutesById {
   '/renderer-lab': typeof RendererLabRoute
   '/workspace': typeof WorkspaceRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
+  '/export/$deckId': typeof ExportDeckIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +110,7 @@ export interface FileRouteTypes {
     | '/renderer-lab'
     | '/workspace'
     | '/deck/$deckId'
+    | '/export/$deckId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,6 +121,7 @@ export interface FileRouteTypes {
     | '/renderer-lab'
     | '/workspace'
     | '/deck/$deckId'
+    | '/export/$deckId'
   id:
     | '__root__'
     | '/'
@@ -121,6 +132,7 @@ export interface FileRouteTypes {
     | '/renderer-lab'
     | '/workspace'
     | '/deck/$deckId'
+    | '/export/$deckId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -132,6 +144,7 @@ export interface RootRouteChildren {
   RendererLabRoute: typeof RendererLabRoute
   WorkspaceRoute: typeof WorkspaceRoute
   DeckDeckIdRoute: typeof DeckDeckIdRoute
+  ExportDeckIdRoute: typeof ExportDeckIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -192,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeckDeckIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/export/$deckId': {
+      id: '/export/$deckId'
+      path: '/export/$deckId'
+      fullPath: '/export/$deckId'
+      preLoaderRoute: typeof ExportDeckIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -204,6 +224,7 @@ const rootRouteChildren: RootRouteChildren = {
   RendererLabRoute: RendererLabRoute,
   WorkspaceRoute: WorkspaceRoute,
   DeckDeckIdRoute: DeckDeckIdRoute,
+  ExportDeckIdRoute: ExportDeckIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
