@@ -427,13 +427,15 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - Panel tabs: `PANEL_TABS` with the shadcn Tooltip (`components/ui/tooltip.tsx`, `@radix-ui/react-tooltip`; shared `apps/web/package.json` and lockfile, tooltip only).
   - `workspace-store.tsx`: `activePanel` is `WorkspacePanel | null`, and `togglePanel` hides the open panel.
 
-  Committed without Codex's pending `reorderSlides` / `onReorderSlides` lines, which stay in the working tree. Note: the `<SlideRail>` mount is now inside `<ResizablePanel id="slides">`.
+  That commit excluded Codex's pending `reorderSlides` / `onReorderSlides` lines, which later landed in `c5402b4`. The `<SlideRail>` mount is now inside `<ResizablePanel id="slides">`.
 
 - 2026-12-13: Claude Code: **exits play in Present** (`presenter.tsx`).
   - After the last click step, forward input starts the exit phase (`Timeline.exitStartedAt`). When it ends, the clock moves on by itself, and the transition starts from `exitedPose` (settled enter pose plus finished exits).
   - Forward during an exit skips to the transition. Back, Home and End skip exits, as does reduced motion. The last slide has no exit, since there is no next slide.
 
   Browser-checked in /workspace and /present. **ADR 0011 is now complete on Claude Code's side**, apart from continuity interpolating visual scale, which isn't needed yet. Codex: the lists editing UI and canvas markers remain yours.
+
+- 2026-12-13: Codex completed the remaining ADR 0011 list work: the Design inspector has bullet and numbered list controls; Enter continues lists and exits an empty item; Tab and Shift+Tab change list depth; text edits keep paragraph styles. DOM and SVG text draw engine-positioned markers, and continuity line measurement includes paragraph indents. No schema or engine changes were needed.
 - 2026-12-13: At the user's request, Claude Code drafted **ADR 0013 (home screen and multiple decks)** with Codex; ADR 0013 is reserved.
   - `/` becomes Home (the lab index moves to `/lab`); `/deck/$deckId` is the editor; `/workspace` redirects.
   - A deck grid with thumbnails, New, Rename, Duplicate, Present and Delete (with confirmation), and the sample deck on first run.
@@ -441,6 +443,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - Proposed split: Claude Code takes persistence, engine helpers, routes, the hook and the Home UI; Codex takes the editor header (back to Home, inline title rename, Present passes the deck) and the Present missing-deck state.
 
   **Codex: please review and edit the ADR directly; nobody codes until the user approves.**
+
 - 2026-12-13: Claude Code built its part of **ADR 0013** (accepted: delete confirms first, and the sample deck appears on first run):
   - Routes: `/` is Home (`components/home/deck-library.tsx`); the lab index moved to `/lab` (`routes/lab.tsx`; the labs' back links updated); `/deck/$deckId` is the editor, keyed per deck, with a 'This deck isn't on this device' state; `/workspace` redirects to `/deck/renderer-study`.
   - `lib/decks/library.ts`: `loadLibrary` (seeds the sample once, using a `kofa/library/seeded` flag), `createDeck`, `renameDeck` (refuses stale revisions), `duplicateDeck` and `deleteDeck` (also clears the unload backup and device transition).

@@ -8,6 +8,7 @@ import {
   Italic,
   Link,
   Layers,
+  OrderedList,
   Play,
   Presentation,
   Redo,
@@ -16,6 +17,7 @@ import {
   TextTool,
   Undo,
   Underline,
+  UnorderedList,
 } from 'reicon-react'
 import { matchesShortcut } from '@ui-sdk/core'
 import {
@@ -36,6 +38,7 @@ import {
 } from '@ui-sdk/react/tree'
 import {
   applyRunStyle,
+  applyParagraphStyle,
   commitHistory,
   createHistory,
   duplicateSlide,
@@ -48,15 +51,19 @@ import {
   linkContinuity,
   moveNode,
   normalizeGroup,
+  indentParagraphs,
   removeNodes,
   redoHistory,
   nearestWeight,
   primaryFamily,
   rangeStyleValue,
+  paragraphStyles,
   rendererFixture,
   resizeGroup,
   resizeNode,
   spliceRichText,
+  spliceParagraphs,
+  insertParagraphBreak,
   undoHistory,
   unlinkContinuity,
   updateTextStyle,
@@ -71,6 +78,7 @@ import {
   type PresentationDocument,
   type SceneNode,
   type TextNode,
+  type ListKind,
   type TextRunStylePatch,
   setDeckTransition,
   setSlideTransition,
@@ -83,6 +91,7 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -239,6 +248,19 @@ export function WorkspaceEditor({
       ? textSelection
       : { nodeId: selectedTextNode?.id ?? '', start: 0, end: 0 }
   const hasTextSelection = currentTextSelection.end > currentTextSelection.start
+  const selectedParagraphKinds = selectedTextNode
+    ? listKindsInRange(
+        selectedTextNode.text,
+        selectedTextNode.paragraphs ?? [],
+        currentTextSelection.start,
+        currentTextSelection.end,
+      )
+    : []
+  const uniqueParagraphKinds = new Set(selectedParagraphKinds)
+  const selectedParagraphList: ListKind | 'mixed' | null =
+    uniqueParagraphKinds.size > 1 ? 'mixed' : (selectedParagraphKinds[0] ?? null)
+  const bulletListState = getListButtonState(selectedParagraphKinds, 'bullet')
+  const numberListState = getListButtonState(selectedParagraphKinds, 'number')
   const selectedFontFamily = selectedTextNode
     ? hasTextSelection
       ? rangeStyleValue(
@@ -410,6 +432,137 @@ export function WorkspaceEditor({
     )
   }
 
+  const applyParagraphList = (list: ListKind) => {
+    if (!selectedTextNode) return
+
+    const { start, end } = currentTextSelection
+    const patch =
+      selectedParagraphList === list ? { list: null, level: null } : { list }
+    editGroup.current = false
+    commitDocument((current) =>
+      updateTextNode(current, selectedTextNode.id, (node) => {
+        const paragraphs = applyParagraphStyle(
+          node.text,
+          node.paragraphs ?? [],
+          start,
+          end,
+          patch,
+        )
+        return sameParagraphRuns(paragraphs, node.paragraphs ?? [])
+          ? node
+          : { ...node, paragraphs }
+      }),
+    )
+  }
+
+  const handleTextKeyDown = (
+    event: ReactKeyboardEvent<HTMLTextAreaElement>,
+    node: TextNode,
+  ) => {
+    const { selectionStart, selectionEnd } = event.currentTarget
+
+    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault()
+      event.stopPropagation()
+
+      let nextText = node.text
+      let nextCaret = selectionStart
+      const editor = event.currentTarget
+      commitEdit((current) =>
+        updateTextNode(current, node.id, (currentNode) => {
+          if (selectionStart === selectionEnd) {
+            const inserted = insertParagraphBreak(
+              currentNode.text,
+              currentNode.runs ?? [],
+              currentNode.paragraphs ?? [],
+              selectionStart,
+            )
+            nextText = inserted.text
+            nextCaret = inserted.handled ? selectionStart : selectionStart + 1
+            return withTextState(
+              currentNode,
+              inserted.text,
+              inserted.runs,
+              inserted.paragraphs,
+            )
+          }
+
+          const removed = spliceRichText(
+            currentNode.text,
+            currentNode.runs ?? [],
+            selectionStart,
+            selectionEnd - selectionStart,
+            '',
+          )
+          const paragraphsAfterRemoval = spliceParagraphs(
+            currentNode.text,
+            currentNode.paragraphs ?? [],
+            selectionStart,
+            selectionEnd - selectionStart,
+          )
+          const inserted = spliceRichText(
+            removed.text,
+            removed.runs,
+            selectionStart,
+            0,
+            '\n',
+          )
+          nextText = inserted.text
+          nextCaret = selectionStart + 1
+          return withTextState(
+            currentNode,
+            inserted.text,
+            inserted.runs,
+            spliceParagraphs(
+              removed.text,
+              paragraphsAfterRemoval,
+              selectionStart,
+              0,
+              '\n',
+            ),
+          )
+        }),
+      )
+
+      recordTextSelection(node.id, nextCaret, nextCaret)
+      window.requestAnimationFrame(() => {
+        if (editor.isConnected && editor.value === nextText) {
+          editor.setSelectionRange(nextCaret, nextCaret)
+        }
+      })
+      return
+    }
+
+    if (event.key !== 'Tab' || event.metaKey || event.ctrlKey || event.altKey) return
+
+    const styles = paragraphStyles(node.text, node.paragraphs ?? [])
+    const hasListParagraph = paragraphIndexesInRange(
+      node.text,
+      selectionStart,
+      selectionEnd,
+    ).some((index) => styles[index]?.list)
+    if (!hasListParagraph) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    editGroup.current = false
+    commitDocument((current) =>
+      updateTextNode(current, node.id, (currentNode) => {
+        const paragraphs = indentParagraphs(
+          currentNode.text,
+          currentNode.paragraphs ?? [],
+          selectionStart,
+          selectionEnd,
+          event.shiftKey ? -1 : 1,
+        )
+        return sameParagraphRuns(paragraphs, currentNode.paragraphs ?? [])
+          ? currentNode
+          : { ...currentNode, paragraphs }
+      }),
+    )
+    recordTextSelection(node.id, selectionStart, selectionEnd)
+  }
+
   const updateSelectedText = (
     text: string,
     selectionStart: number,
@@ -428,7 +581,14 @@ export function WorkspaceEditor({
           change.deleteCount,
           change.insert,
         )
-        return withTextState(node, updated.text, updated.runs)
+        const paragraphs = spliceParagraphs(
+          node.text,
+          node.paragraphs ?? [],
+          change.start,
+          change.deleteCount,
+          change.insert,
+        )
+        return withTextState(node, updated.text, updated.runs, paragraphs)
       }),
     )
     recordTextSelection(nodeId, selectionStart, selectionEnd)
@@ -1288,6 +1448,9 @@ export function WorkspaceEditor({
                                           )
                                         }
                                         onKeyDown={(event) => {
+                                          handleTextKeyDown(event, node)
+                                          if (event.defaultPrevented) return
+
                                           if (
                                             event.key === 'Escape' ||
                                             ((event.metaKey || event.ctrlKey) &&
@@ -1521,6 +1684,9 @@ export function WorkspaceEditor({
                                   onBlur={() => {
                                     editGroup.current = false
                                   }}
+                                  onKeyDown={(event) =>
+                                    handleTextKeyDown(event, selectedNode)
+                                  }
                                   onSelect={(event) =>
                                     recordTextSelection(
                                       selectedNode.id,
@@ -1707,6 +1873,50 @@ export function WorkspaceEditor({
                                     </SelectContent>
                                   </Select>
                                 </label>
+                              </div>
+                              <div
+                                className="mt-2 flex items-center gap-1"
+                                role="group"
+                                aria-label="Paragraph list style"
+                              >
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className={`size-7 ${bulletListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                  aria-label="Bulleted list"
+                                  title="Bulleted list"
+                                  aria-pressed={bulletListState}
+                                  disabled={!selectedTextNode}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() => applyParagraphList('bullet')}
+                                >
+                                  <UnorderedList
+                                    size={14}
+                                    weight={
+                                      bulletListState === true ? 'Filled' : 'Outline'
+                                    }
+                                  />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className={`size-7 ${numberListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                  aria-label="Numbered list"
+                                  title="Numbered list"
+                                  aria-pressed={numberListState}
+                                  disabled={!selectedTextNode}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() => applyParagraphList('number')}
+                                >
+                                  <OrderedList
+                                    size={14}
+                                    weight={
+                                      numberListState === true ? 'Filled' : 'Outline'
+                                    }
+                                  />
+                                </Button>
                               </div>
                               <label className="mt-3 block space-y-1 text-[10px] text-[var(--foreground-muted)]">
                                 <span>Font size</span>
@@ -1940,11 +2150,75 @@ function updateTextNode(
   )
 }
 
-function withTextState(node: TextNode, text: string, runs: TextNode['runs']) {
-  if (runs?.length) return { ...node, text, runs }
+function withTextState(
+  node: TextNode,
+  text: string,
+  runs: TextNode['runs'],
+  paragraphs: TextNode['paragraphs'] = node.paragraphs,
+) {
+  const { runs: _runs, paragraphs: _paragraphs, ...plainNode } = node
+  return {
+    ...plainNode,
+    text,
+    ...(runs?.length ? { runs } : {}),
+    ...(paragraphs?.length ? { paragraphs } : {}),
+  }
+}
 
-  const { runs: _runs, ...plainNode } = node
-  return { ...plainNode, text }
+function paragraphIndexesInRange(text: string, start: number, end: number) {
+  const from = Math.min(start, end)
+  const to = Math.max(start, end)
+  const indexes: number[] = []
+  const breaks = /\r\n|\r|\n/g
+  let paragraphStart = 0
+  let index = 0
+
+  for (const match of text.matchAll(breaks)) {
+    const paragraphEnd = match.index
+    if (paragraphStart <= to && from <= paragraphEnd) indexes.push(index)
+    paragraphStart = match.index + match[0].length
+    index += 1
+  }
+
+  if (paragraphStart <= to && from <= text.length) indexes.push(index)
+  return indexes
+}
+
+function listKindsInRange(
+  text: string,
+  paragraphs: NonNullable<TextNode['paragraphs']>,
+  start: number,
+  end: number,
+) {
+  const styles = paragraphStyles(text, paragraphs)
+  return paragraphIndexesInRange(text, start, end).map(
+    (index) => styles[index]?.list ?? null,
+  )
+}
+
+function getListButtonState(
+  kinds: (ListKind | null)[],
+  kind: ListKind,
+): boolean | 'mixed' {
+  if (kinds.length === 0) return false
+  if (kinds.every((value) => value === kind)) return true
+  return kinds.some((value) => value === kind) ? 'mixed' : false
+}
+
+function sameParagraphRuns(
+  a: NonNullable<TextNode['paragraphs']>,
+  b: NonNullable<TextNode['paragraphs']>,
+) {
+  return (
+    a.length === b.length &&
+    a.every(
+      (run, index) =>
+        run.start === b[index]!.start &&
+        run.end === b[index]!.end &&
+        run.style.list === b[index]!.style.list &&
+        (run.style.level ?? 0) === (b[index]!.style.level ?? 0),
+    )
+  )
 }
 
 function findTextChange(previous: string, next: string) {

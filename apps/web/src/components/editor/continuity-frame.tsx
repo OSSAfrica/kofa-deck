@@ -85,10 +85,10 @@ export function useCanvasTextLines() {
       if (!active || !context) return
       setMeasurer(() => (node: TextNode) => {
         const { width, height } = node.transform
-        if (node.runs?.length) {
+        if (node.runs?.length || node.paragraphs?.length) {
           return layoutRichText(
             node.text,
-            node.runs,
+            node.runs ?? [],
             { width, height },
             node.typography,
             node.fill,
@@ -96,6 +96,8 @@ export function useCanvasTextLines() {
               context.font = cssFont(style)
               return context.measureText(text).width
             },
+            undefined,
+            { paragraphs: node.paragraphs },
           ).lines.map((line) => line.text)
         }
         const { fontWeight, fontSize, fontFamily } = node.typography

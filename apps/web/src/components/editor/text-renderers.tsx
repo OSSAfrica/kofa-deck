@@ -5,6 +5,7 @@ import {
   cssFont,
   layoutRichText,
   layoutText,
+  resolveTextStyle,
   type ResolvedTextStyle,
   type TextNode,
   type TextLayout,
@@ -46,7 +47,7 @@ export function useTextLayout(node: TextNode) {
       ? document.createElement('canvas').getContext('2d')
       : null
 
-    if (!node.runs?.length) {
+    if (!node.runs?.length && !node.paragraphs?.length) {
       let metrics = {
         ascent: typography.fontSize * 0.8,
         descent: typography.fontSize * 0.2,
@@ -94,12 +95,13 @@ export function useTextLayout(node: TextNode) {
       kind: 'rich',
       layout: layoutRichText(
         node.text,
-        node.runs,
+        node.runs ?? [],
         { width, height },
         typography,
         node.fill,
         measure,
         metrics,
+        { paragraphs: node.paragraphs },
       ),
     } satisfies TextLayoutResult
   }, [
@@ -107,6 +109,7 @@ export function useTextLayout(node: TextNode) {
     fontEpoch,
     height,
     node.fill,
+    node.paragraphs,
     node.runs,
     node.text,
     typography,
@@ -155,17 +158,60 @@ export function DomText({ node }: { node: TextNode }) {
       }}
     >
       {layout.lines.map((line, index) => (
-        <div key={index} style={{ height: `${line.lineHeight}px`, whiteSpace: 'pre' }}>
+        <div
+          key={index}
+          style={{
+            position: 'relative',
+            height: `${line.lineHeight}px`,
+            whiteSpace: 'pre',
+          }}
+        >
+          {line.marker ? (
+            <span
+              aria-hidden="true"
+              style={{
+                ...domStyle(line.marker.style, line.lineHeight),
+                position: 'absolute',
+                top: 0,
+                left: `${line.marker.x}px`,
+                width: `${line.marker.width}px`,
+                textAlign: 'right',
+                whiteSpace: 'pre',
+              }}
+            >
+              {line.marker.text}
+            </span>
+          ) : null}
           {line.segments.length > 0
             ? line.segments.map((segment, segmentIndex) => (
                 <span
                   key={segmentIndex}
-                  style={domStyle(segment.style, line.lineHeight)}
+                  style={{
+                    ...domStyle(segment.style, line.lineHeight),
+                    position: 'absolute',
+                    top: 0,
+                    left: `${segment.x}px`,
+                    whiteSpace: 'pre',
+                  }}
                 >
                   {segment.text}
                 </span>
               ))
-            : '\u00a0'}
+            : !line.marker && (
+                <span
+                  style={{
+                    ...domStyle(
+                      resolveTextStyle(node.typography, node.fill),
+                      line.lineHeight,
+                    ),
+                    position: 'absolute',
+                    top: 0,
+                    left: `${line.x}px`,
+                  }}
+                >
+                  {'\u00a0'}
+                </span>
+              )}
         </div>
       ))}
     </div>
@@ -293,6 +339,21 @@ export function SvgText({ node }: { node: TextNode }) {
           dominantBaseline="alphabetic"
           xmlSpace="preserve"
         >
+          {line.marker ? (
+            <tspan
+              x={node.transform.x + line.marker.x + line.marker.width}
+              textAnchor="end"
+              fill={line.marker.style.fill}
+              fontFamily={line.marker.style.fontFamily}
+              fontSize={line.marker.style.fontSize}
+              fontWeight={line.marker.style.fontWeight}
+              fontStyle={line.marker.style.fontStyle}
+              letterSpacing={`${line.marker.style.letterSpacing}px`}
+              textDecoration={line.marker.style.underline ? 'underline' : 'none'}
+            >
+              {line.marker.text}
+            </tspan>
+          ) : null}
           {line.segments.length > 0 ? (
             line.segments.map((segment, segmentIndex) => (
               <tspan
