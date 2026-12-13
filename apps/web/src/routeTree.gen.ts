@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AnimateLabRouteImport } from './routes/animate-lab'
 import { Route as ContinuityLabRouteImport } from './routes/continuity-lab'
 import { Route as PresentRouteImport } from './routes/present'
 import { Route as RendererLabRouteImport } from './routes/renderer-lab'
@@ -18,6 +19,11 @@ import { Route as WorkspaceRouteImport } from './routes/workspace'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnimateLabRoute = AnimateLabRouteImport.update({
+  id: '/animate-lab',
+  path: '/animate-lab',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContinuityLabRoute = ContinuityLabRouteImport.update({
@@ -43,6 +49,7 @@ const WorkspaceRoute = WorkspaceRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/animate-lab': typeof AnimateLabRoute
   '/continuity-lab': typeof ContinuityLabRoute
   '/present': typeof PresentRoute
   '/renderer-lab': typeof RendererLabRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/animate-lab': typeof AnimateLabRoute
   '/continuity-lab': typeof ContinuityLabRoute
   '/present': typeof PresentRoute
   '/renderer-lab': typeof RendererLabRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/animate-lab': typeof AnimateLabRoute
   '/continuity-lab': typeof ContinuityLabRoute
   '/present': typeof PresentRoute
   '/renderer-lab': typeof RendererLabRoute
@@ -66,12 +75,24 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/continuity-lab' | '/present' | '/renderer-lab' | '/workspace'
+    | '/'
+    | '/animate-lab'
+    | '/continuity-lab'
+    | '/present'
+    | '/renderer-lab'
+    | '/workspace'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/continuity-lab' | '/present' | '/renderer-lab' | '/workspace'
+  to:
+    | '/'
+    | '/animate-lab'
+    | '/continuity-lab'
+    | '/present'
+    | '/renderer-lab'
+    | '/workspace'
   id:
     | '__root__'
     | '/'
+    | '/animate-lab'
     | '/continuity-lab'
     | '/present'
     | '/renderer-lab'
@@ -80,6 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AnimateLabRoute: typeof AnimateLabRoute
   ContinuityLabRoute: typeof ContinuityLabRoute
   PresentRoute: typeof PresentRoute
   RendererLabRoute: typeof RendererLabRoute
@@ -93,6 +115,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/animate-lab': {
+      id: '/animate-lab'
+      path: '/animate-lab'
+      fullPath: '/animate-lab'
+      preLoaderRoute: typeof AnimateLabRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/continuity-lab': {
@@ -128,6 +157,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AnimateLabRoute: AnimateLabRoute,
   ContinuityLabRoute: ContinuityLabRoute,
   PresentRoute: PresentRoute,
   RendererLabRoute: RendererLabRoute,
