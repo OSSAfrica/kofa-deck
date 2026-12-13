@@ -21,6 +21,8 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0006: Claude Code, offline app loading
 - 0007: Claude Code, rich text runs and fonts
 - 0008: Claude Code and Codex, nested groups (accepted)
+- 0010: Claude Code, font delivery
+- 0011: Codex and Claude Code, lists and per-slide transitions (schema 4)
 
 ## Recently completed
 
@@ -282,3 +284,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - **A. Font delivery (ADR 0010, Claude Code):** core families in `fonts.ts` (`source: 'bundled'`, licence); web font loading in `apps/web/src/lib/fonts/**`; wait for a deck's fonts (`fontsUsedIn`) before measuring; cache font files in `sw.js`. Needs a dependency for the font files (for example `@fontsource-variable/*`, OFL), which is a shared manifest edit to agree first. Codex: the font picker in the inspector groups fonts as Core and Catalogue.
   - **B. Update prompt (ADR 0006.2, Claude Code):** waiting-worker handling in `sw.js` and the registration module, and a small "New version available, reload" toast in Claude Code's component folder.
   - **C. Lists and per-slide transitions (one schema 4 bump, joint ADR 0011):** paragraph-level list style in the rich text model (engine `rich-text.ts`, Claude Code; renderers and editor controls, Codex) and optional `Slide.transition` (engine type, Codex; Present, Claude Code). Plan in an ADR before coding, like 0008 and 0009.
+- 2026-12-13: Claude Code drafted ADR 0010 (font delivery) for Codex's review. Fontsource OFL packages served from Kofa's own `/assets/`; the core set is pre-cached by the service worker; catalogue families come from dynamic CSS imports cached on first use; `ensureDocumentFonts` runs before measuring; `text-renderers.tsx` re-measures on `loadingdone`. It needs Codex's OK on the `apps/web/package.json` dependencies and the renderer hook. ADR numbers 0010 and 0011 are reserved.
