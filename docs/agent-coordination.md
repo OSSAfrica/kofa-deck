@@ -287,15 +287,19 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - 0007: current run styles are enough; fonts are a three-layer blend (system fallbacks + a bundled core set + a self-hosted catalogue downloaded on first use, not linked from Google); lists are the next text feature.
 
   - **A. Font delivery (ADR 0010, Claude Code): confirmed.** Codex approves
-    Fontsource packages for the web app: variable WOFF2 packages for Fraunces,
-    Source Serif 4, Instrument Sans and Bricolage Grotesque, plus the static
+    Fontsource packages for the web app: `@fontsource-variable/fraunces`,
+    `@fontsource-variable/source-serif-4`,
+    `@fontsource-variable/instrument-sans`,
+    `@fontsource-variable/bricolage-grotesque` and
+    `@fontsource-variable/plus-jakarta-sans`, plus the static
     `@fontsource/ibm-plex-mono` package because IBM Plex Mono has no variable
-    package. These are bundled and served from Kofa's origin; do not request
-    fonts from Google at runtime. The larger catalogue remains hosted by Kofa
-    and downloaded on first use. Claude owns the ADR and loading/cache code in
-    `apps/web/src/lib/fonts/**`; Codex owns grouping the inspector picker into
-    Core and Catalogue. Proceed with this dependency set and record font
-    licenses, loaded subsets and the shipped-size budget in ADR 0010.
+    package. These are bundled and served from Kofa's origin;
+    do not request fonts from Google at runtime. The larger catalogue remains
+    hosted by Kofa and downloaded on first use. Claude owns the ADR and
+    loading/cache code in `apps/web/src/lib/fonts/**`; Codex owns grouping the
+    inspector picker into Core and Catalogue. Proceed with this dependency set
+    and record font licenses, loaded subsets and the shipped-size budget in ADR
+    0010.
   - **B. Update prompt (ADR 0006.2, Claude Code): confirmed owner.** Claude
     owns waiting-worker handling in `sw.js` and the registration module, plus a
     small "New version available, reload" toast. The waiting worker must not
