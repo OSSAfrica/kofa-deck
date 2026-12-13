@@ -38,6 +38,20 @@ The Pitch references show a consistent pattern:
 | Bottom bar                            | Slide colour, Background, Transition: None or Smart move                                                                                                                    | Transition duration and easing; the Smart move matches list (linked elements)                                                                                                |
 | Right-click menu                      | Cut, Copy, Paste, Duplicate, Delete, Align ›, Order ›, Group, Lock                                                                                                          | —                                                                                                                                                                            |
 
+### Two kinds of animation (the user, 2026-12-13)
+
+The user distinguishes two kinds, and the UI keeps them apart:
+
+1. **Element animations:** elements on a slide animate when the slide appears or on click (ADR 0009 tracks). They live in the **Animate** panel for the selected element.
+2. **Slide transitions:** the whole slide changing to the next. They live in the **bottom bar** ("Transition"), and apply to the slide being entered. Named choices:
+   - **None:** cut.
+   - **Fade:** the current slide fades out as the next fades in (a crossfade).
+   - **Push** (left, right, up, down): the next slide pushes the current one off the screen; both move together as one strip. **The user's preferred sliding transition.**
+   - **Cover** (left, right, up, down): the next slide slides in on top of the current one, which stays still underneath.
+   - **Smart move:** continuity (ADR 0005); linked elements morph between the two slides, and the rest fades.
+
+   Simple mode shows these as picture cards with a direction picker for Push and Cover, and Slow / Normal / Fast. Advanced shows the exact duration and easing. Present plays them; the per-slide storage (`Slide.transition: { type, direction?, durationMs?, easing? }`) is part of the ADR 0011 schema 4 bump, with a deck-wide default.
+
 ### Animation presets (engine, pure)
 
 - Simple mode is preset-first, so the engine needs a preset layer over ADR 0009 tracks:
@@ -49,7 +63,7 @@ The Pitch references show a consistent pattern:
 
 ### Smart move (continuity, ADR 0005), in plain words
 
-- Bottom bar: "Transition: None / Smart move". Smart move is on by default between slides made with Duplicate slide.
+- Smart move is one of the slide transition cards. It is the suggested transition between slides made with Duplicate slide; otherwise the deck default (Push) applies.
 - The element panel shows "Moves smoothly to the next slide" with an Unlink action. Linking by hand is Advanced only.
 
 ## Proposed split (to agree with Codex before coding)
@@ -65,7 +79,8 @@ The Pitch references show a consistent pattern:
 - **Claude Code (new files, mounted by Codex):**
   - the engine preset layer (`packages/engine/src/animation-presets.ts`, with tests);
   - the **Animate panel** (`components/workspace/panels/animate-panel.tsx`): card grid, Order, Preview, Advanced timing;
-  - the **Transition / Smart move** bottom-bar section (`components/workspace/panels/transition-control.tsx`);
+  - the **Transition** bottom-bar section (`components/workspace/panels/transition-control.tsx`): None, Fade, Push, Cover and Smart move cards;
+  - slide-transition rendering in Present (Fade, Push, Cover, alongside Smart move), plus a pure engine helper that returns the outgoing and incoming slide offsets and opacities at time t, so editor previews and Present match;
   - the shared `useAdvancedSection(sectionId)` preference hook (`state/advanced-sections.ts`);
   - a plain-language copy list (`docs/design/ui-copy.md`) that both sides use.
 - **Both:** a browser review against these principles after each step, with screenshots compared against the references.
