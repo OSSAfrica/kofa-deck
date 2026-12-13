@@ -806,7 +806,10 @@ test('every animation preset, start and speed passes the save guard', () => {
       for (const speed of ['slow', 'normal', 'fast'] as const) {
         const slide = applyAnimationPreset(base, 'orb', preset, { start, speed })
         assert.equal(
-          isPresentationDocument({ ...rendererFixture, slides: [slide] }),
+          isPresentationDocument({
+            ...rendererFixture,
+            slides: [slide],
+          } as VersionedDocument),
           true,
           `${preset} ${start} ${speed}`,
         )
