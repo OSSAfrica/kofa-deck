@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ArrowLeft } from 'reicon-react'
 import { findNode, rendererFixture, type Slide } from '@kofa/engine'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { useCanvasPreview } from '@/state/animation-preview'
 import { AnimatePanel } from '@/components/workspace/panels/animate-panel'
 import { TransitionControl } from '@/components/workspace/panels/transition-control'
 import { Button } from '@/components/ui/button'
@@ -27,6 +28,7 @@ function AnimateLab() {
     ? (findNode(slide.root, selectedId)?.node ?? null)
     : null
   const { width, height } = rendererFixture.format
+  const previewFrame = useCanvasPreview(slide)
 
   return (
     <main className="flex min-h-dvh flex-col bg-[var(--background)] text-[var(--foreground)]">
@@ -53,7 +55,10 @@ function AnimateLab() {
               onClick={() => setSelectedId(null)}
             >
               <rect width={width} height={height} fill={slide.background} />
-              <SvgScene nodes={slide.root} onSelectNode={setSelectedId} />
+              <SvgScene
+                nodes={(previewFrame ?? slide).root}
+                onSelectNode={setSelectedId}
+              />
             </svg>
           </div>
         </section>
@@ -65,7 +70,7 @@ function AnimateLab() {
             slide={slide}
             selectedNode={selectedNode}
             onUpdateSlide={(update) => setSlide(update)}
-            format={{ width, height }}
+            onSelectNode={setSelectedId}
           />
           <section
             aria-labelledby="transition-heading"

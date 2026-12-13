@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Play } from 'reicon-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, Menu, Play } from 'reicon-react'
 import {
   findNode,
-  poseSlide,
-  timelineEnd,
   type AnimationTrack,
   type Easing,
   type SceneNode,
@@ -20,7 +18,6 @@ import {
   type AnimationStart,
   type NodeAnimation,
 } from '@kofa/engine'
-import { SvgScene } from '@/components/editor/svg-scene'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -39,6 +36,12 @@ import {
 } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
 import { useAdvancedSection } from '@/state/advanced-sections'
+import { useAnimationPreview } from '@/state/animation-preview'
+import {
+  AnimationOrderHandle,
+  AnimationOrderItem,
+  AnimationOrderRoot,
+} from './animation-order-behavior'
 
 export type AnimatePanelProps = {
   slide: Slide
@@ -46,8 +49,8 @@ export type AnimatePanelProps = {
   selectedNode: SceneNode | null
   /** Apply a change to this slide; the editor commits it (undo, autosave). */
   onUpdateSlide: (update: (slide: Slide) => Slide) => void
-  /** Slide width and height, for the preview stage. */
-  format: { width: number; height: number }
+  /** Selects an element on the canvas, e.g. from the Order list. */
+  onSelectNode?: (nodeId: string) => void
 }
 
 const START_OPTIONS: AnimationStart[] = [
@@ -73,13 +76,14 @@ export function AnimatePanel({
   slide,
   selectedNode,
   onUpdateSlide,
-  format,
+  onSelectNode,
 }: AnimatePanelProps) {
   const animation = selectedNode ? animationPresetOf(slide, selectedNode.id) : null
   const order = animationOrder(slide)
   const [advanced, , toggleAdvanced] = useAdvancedSection('animate.timing')
-  const preview = usePreview(slide)
+  const play = useAnimationPreview((state) => state.play)
 
+  // Choosing an animation plays it on the canvas, on the element itself.
   const choose = (preset: AnimationPresetId | null) => {
     if (!selectedNode) return
     onUpdateSlide((current) =>
@@ -88,7 +92,13 @@ export function AnimatePanel({
         start: animation?.start,
       }),
     )
+    if (preset) play(slide.id, selectedNode.id)
   }
+
+  const reorder = (ids: string[]) =>
+    onUpdateSlide((current) =>
+      ids.reduce((next, nodeId, index) => moveAnimation(next, nodeId, index), current),
+    )
 
   return (
     <div className="flex flex-col gap-5 text-[var(--foreground)]">
@@ -133,7 +143,7 @@ export function AnimatePanel({
                         value: speed,
                         label: animationSpeedLabels[speed],
                       }))}
-                      onChange={(speed) =>
+                      onChange={(speed) => {
                         onUpdateSlide((current) =>
                           applyAnimationPreset(
                             current,
@@ -145,7 +155,8 @@ export function AnimatePanel({
                             },
                           ),
                         )
-                      }
+                        play(slide.id, selectedNode.id)
+                      }}
                     />
                   </Field>
                 ) : null}
@@ -207,53 +218,66 @@ export function AnimatePanel({
             size="sm"
             variant="outline"
             disabled={order.length === 0}
-            onClick={preview.play}
+            onClick={() => play(slide.id)}
             className="h-7 gap-1.5 px-2.5"
           >
             <Play size={12} weight="Filled" aria-hidden />
-            Preview
+            Play all
           </Button>
         </div>
-        {preview.posed ? (
-          <div className="overflow-hidden rounded-md border border-[var(--border)]">
-            <svg
-              viewBox={`0 0 ${format.width} ${format.height}`}
-              className="block aspect-video w-full"
-              role="img"
-              aria-label="Animation preview"
-            >
-              <rect
-                width={format.width}
-                height={format.height}
-                fill={preview.posed.background}
-              />
-              <SvgScene nodes={preview.posed.root} />
-            </svg>
-          </div>
-        ) : null}
         {order.length === 0 ? (
           <p className="text-xs leading-relaxed text-[var(--foreground-muted)]">
             Animations you add appear here in the order they play.
           </p>
         ) : (
-          <ol className="space-y-1">
-            {order.map((entry, index) => (
-              <OrderRow
-                key={entry.nodeId}
-                name={nodeName(slide, entry.nodeId)}
-                animation={entry.animation}
-                step={clickStepLabel(order, index)}
-                selected={entry.nodeId === selectedNode?.id}
-                canMoveUp={index > 0}
-                canMoveDown={index < order.length - 1}
-                onMove={(delta) =>
-                  onUpdateSlide((current) =>
-                    moveAnimation(current, entry.nodeId, index + delta),
+          <>
+            <AnimationOrderRoot
+              value={order.map((entry) => entry.nodeId)}
+              labels={Object.fromEntries(
+                order.map((entry) => [
+                  entry.nodeId,
+                  `${nodeName(slide, entry.nodeId)}, ${elementAnimationLabels[entry.animation.preset].label}`,
+                ]),
+              )}
+              onValueChange={reorder}
+              aria-label="Animation order"
+              aria-describedby="animate-order-help"
+              className="space-y-1"
+            >
+              {({ order: ids }: { order: string[] }) =>
+                ids.map((nodeId) => {
+                  const index = order.findIndex((entry) => entry.nodeId === nodeId)
+                  const entry = order[index]
+                  if (!entry) return null
+                  return (
+                    <OrderRow
+                      key={nodeId}
+                      nodeId={nodeId}
+                      name={nodeName(slide, nodeId)}
+                      animation={entry.animation}
+                      step={clickStepLabel(order, index)}
+                      selected={nodeId === selectedNode?.id}
+                      canMoveUp={index > 0}
+                      canMoveDown={index < order.length - 1}
+                      onMove={(delta) =>
+                        onUpdateSlide((current) =>
+                          moveAnimation(current, nodeId, index + delta),
+                        )
+                      }
+                      onShow={() => {
+                        onSelectNode?.(nodeId)
+                        play(slide.id, nodeId)
+                      }}
+                    />
                   )
-                }
-              />
-            ))}
-          </ol>
+                })
+              }
+            </AnimationOrderRoot>
+            <p id="animate-order-help" className="sr-only">
+              Drag an animation to change when it plays. With the keyboard, focus its
+              grip, press Space, move it with the arrow keys and press Space again.
+            </p>
+          </>
         )}
       </section>
     </div>
@@ -374,6 +398,7 @@ function clickStepLabel(order: ReturnType<typeof animationOrder>, index: number)
 }
 
 function OrderRow({
+  nodeId,
   name,
   animation,
   step,
@@ -381,7 +406,9 @@ function OrderRow({
   canMoveUp,
   canMoveDown,
   onMove,
+  onShow,
 }: {
+  nodeId: string
   name: string
   animation: NodeAnimation
   step: string
@@ -389,23 +416,37 @@ function OrderRow({
   canMoveUp: boolean
   canMoveDown: boolean
   onMove: (delta: -1 | 1) => void
+  onShow: () => void
 }) {
   return (
-    <li
+    <AnimationOrderItem
+      value={nodeId}
       className={cn(
-        'flex items-center gap-2 rounded-md px-2 py-1.5 text-xs',
+        'flex cursor-grab items-center gap-1.5 rounded-md bg-[var(--surface)] py-1.5 pl-1 pr-2 text-xs active:cursor-grabbing',
+        'data-[dragging]:relative data-[dragging]:z-10 data-[dragging]:translate-x-[var(--drag-x,0)] data-[dragging]:translate-y-[var(--drag-y,0)] data-[dragging]:shadow-lg data-[moving]:ring-1 data-[moving]:ring-[var(--accent)]',
         selected ? 'bg-[var(--surface-muted)]' : 'hover:bg-[var(--surface-muted)]/70',
       )}
     >
+      <AnimationOrderHandle
+        value={nodeId}
+        className="grid size-6 shrink-0 cursor-grab place-items-center rounded text-[var(--foreground-faint)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+      >
+        <Menu size={13} aria-hidden />
+      </AnimationOrderHandle>
       <span className="w-[88px] shrink-0 whitespace-nowrap rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-center font-mono text-[10px] text-[var(--foreground-muted)]">
         {step}
       </span>
-      <span className="min-w-0 flex-1">
+      <button
+        type="button"
+        onClick={onShow}
+        title={`Select ${name} and play its animation`}
+        className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+      >
         <span className="block truncate">{name}</span>
         <span className="block truncate text-[10px] text-[var(--foreground-faint)]">
           {elementAnimationLabels[animation.preset].label}
         </span>
-      </span>
+      </button>
       <span className="flex shrink-0">
         <IconButton
           label={`Play ${name} earlier`}
@@ -422,65 +463,8 @@ function OrderRow({
           <ArrowDown size={13} aria-hidden />
         </IconButton>
       </span>
-    </li>
+    </AnimationOrderItem>
   )
-}
-
-// ---------------------------------------------------------------------------
-// Preview: plays the slide's animations in a small stage, clicking through
-// each step automatically.
-
-const CLICK_GAP_MS = 350
-
-function autoClickSchedule(slide: Slide) {
-  const clickTimes: number[] = []
-  const steps = new Set(
-    slide.timeline.tracks.flatMap((track) =>
-      track.trigger.type === 'on-click' ? [track.trigger.sequence] : [],
-    ),
-  ).size
-  for (let step = 0; step < steps; step += 1) {
-    clickTimes.push(timelineEnd(slide, { clickTimes }) + CLICK_GAP_MS)
-  }
-  return { clickTimes, end: timelineEnd(slide, { clickTimes }) }
-}
-
-/** Plays the slide's animations once; `posed` is the frame to draw, or null when idle. */
-function usePreview(slide: Slide) {
-  const [time, setTime] = useState<number | null>(null)
-  const schedule = useMemo(() => autoClickSchedule(slide), [slide])
-  const frame = useRef<number | null>(null)
-
-  useEffect(
-    () => () => {
-      if (frame.current !== null) cancelAnimationFrame(frame.current)
-    },
-    [],
-  )
-
-  const play = () => {
-    if (frame.current !== null) cancelAnimationFrame(frame.current)
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setTime(schedule.end)
-      return
-    }
-    const started = performance.now()
-    const tick = (now: number) => {
-      const elapsed = now - started
-      if (elapsed > schedule.end + 600) {
-        frame.current = null
-        setTime(null)
-        return
-      }
-      setTime(Math.min(elapsed, schedule.end))
-      frame.current = requestAnimationFrame(tick)
-    }
-    frame.current = requestAnimationFrame(tick)
-  }
-
-  const posed =
-    time === null ? null : poseSlide(slide, time, { clickTimes: schedule.clickTimes })
-  return { play, posed }
 }
 
 // ---------------------------------------------------------------------------

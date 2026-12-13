@@ -105,6 +105,7 @@ import {
 } from '@/components/editor/canvas-behavior'
 import { DomScene } from '@/components/editor/text-renderers'
 import { useWorkspaceStore } from '@/state/workspace-store'
+import { useCanvasPreview } from '@/state/animation-preview'
 import { useAdvancedSection } from '@/state/advanced-sections'
 import { AnimatePanel } from './panels/animate-panel'
 import { TransitionControl } from './panels/transition-control'
@@ -183,6 +184,7 @@ export function WorkspaceEditor({
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
   const presentSlide = document.slides.findIndex((item) => item.id === slide.id) + 1
+  const previewFrame = useCanvasPreview(slide)
   const activeGroupId = activeGroupPath.at(-1)
   const activeGroupEntry = activeGroupId
     ? findNode(slide.root, activeGroupId)
@@ -1102,7 +1104,7 @@ export function WorkspaceEditor({
                           }}
                         >
                           <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
-                            <DomScene nodes={slide.root} />
+                            <DomScene nodes={(previewFrame ?? slide).root} />
                           </div>
                           {visibleEntries.map((entry) => {
                             const node = entry.node
@@ -1705,7 +1707,7 @@ export function WorkspaceEditor({
                       ),
                     }))
                   }
-                  format={document.format}
+                  onSelectNode={(nodeId) => selectNode(nodeId)}
                 />
               ) : (
                 <p className="text-xs text-[var(--foreground-muted)]">
