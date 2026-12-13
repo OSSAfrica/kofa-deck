@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Add, More, Presentation } from 'reicon-react'
+import { Add, More } from 'reicon-react'
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -31,6 +31,7 @@ import {
 import { getPresentationStore } from '@/lib/persistence/presentation-storage'
 import { formatEdited } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
+import { KofaLogo } from '@/components/brand/kofa-logo'
 
 type ReadyDeck = Extract<DeckSummary, { state: 'ready' }>
 type Library =
@@ -118,9 +119,7 @@ export function DeckLibrary() {
     <main className="min-h-svh bg-[var(--background)] text-[var(--foreground)]">
       <header className="flex h-14 items-center border-b border-[var(--border)] bg-[var(--surface)] px-6">
         <div className="flex items-center gap-2.5 text-sm tracking-tight">
-          <span className="grid size-7 place-items-center rounded-lg bg-[var(--foreground)] text-[var(--background)]">
-            <Presentation size={16} weight="Filled" />
-          </span>
+          <KofaLogo />
           <span>
             Kofa <b className="font-semibold">Deck</b>
           </span>

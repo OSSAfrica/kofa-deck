@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Home, Presentation, Search3 } from 'reicon-react'
+import { Home, Search3 } from 'reicon-react'
 import { Button } from '@/components/ui/button'
 import { useLabStore } from '@/state/lab-store'
+import { KofaLogo } from '@/components/brand/kofa-logo'
 
 export const Route = createFileRoute('/lab')({
   head: () => ({ meta: [{ title: 'Kofa Deck · Engine lab' }] }),
@@ -16,9 +17,7 @@ function LabHome() {
     <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       <header className="flex h-14 items-center border-b border-[var(--border)] bg-[var(--surface)] px-6">
         <div className="flex items-center gap-2.5 text-sm tracking-tight">
-          <span className="grid size-7 place-items-center rounded-lg bg-[var(--foreground)] text-[var(--background)]">
-            <Presentation size={16} weight="Filled" />
-          </span>
+          <KofaLogo />
           <span>
             Kofa <b className="font-semibold">Deck</b>
           </span>

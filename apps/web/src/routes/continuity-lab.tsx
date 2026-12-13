@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Play, Presentation } from 'reicon-react'
+import { ArrowLeft, Play } from 'reicon-react'
 import {
   evaluateContinuityAt,
   planContinuity,
@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
+import { KofaLogo } from '@/components/brand/kofa-logo'
 
 export const Route = createFileRoute('/continuity-lab')({
   head: () => ({ meta: [{ title: 'Kofa Deck · Continuity lab' }] }),
@@ -179,9 +180,7 @@ function ContinuityLab() {
             <ArrowLeft size={18} />
           </Link>
         </Button>
-        <span className="grid size-7 place-items-center rounded-lg bg-[var(--foreground)] text-[var(--background)]">
-          <Presentation size={16} weight="Filled" />
-        </span>
+        <KofaLogo />
         <div className="text-xs text-[var(--foreground-muted)]">
           Creative Engine Lab{' '}
           <span className="px-2 text-[var(--foreground-faint)]">/</span>

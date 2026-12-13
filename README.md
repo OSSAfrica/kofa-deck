@@ -1,3 +1,5 @@
+<img src="apps/web/public/favicon.svg" alt="Kofa Deck logo" width="64" height="64">
+
 # Kofa Deck
 
 **An open-source, motion-first presentation studio that works offline and keeps your decks on your device.**
