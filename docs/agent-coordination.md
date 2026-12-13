@@ -186,7 +186,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
 ### Update prompt (ADR 0006, decision 2) — Claude Code
 
-- Status: In progress.
+- Status: Complete and committed.
 - Goal: When a new build is deployed, the waiting service worker no longer takes over by itself. The app shows "A new version of Kofa is ready" with Reload and Later. Reload waits for pending saves, then activates the new worker and reloads once. Present mode never shows the prompt, so a talk is never interrupted. The app also checks for updates when a tab becomes visible and every 30 minutes.
 - Scope: Claude Code's files `apps/web/public/sw.js` and `apps/web/src/lib/offline/**`, and a new `apps/web/src/components/app/update-prompt.tsx`. Small shared edit, logged: one `<UpdatePrompt />` element in `apps/web/src/routes/__root.tsx`.
 
@@ -312,3 +312,14 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
     starts implementation.
 - 2026-12-13: Claude Code drafted ADR 0010 (font delivery) for Codex's review. Fontsource OFL packages served from Kofa's own `/assets/`; the core set is pre-cached by the service worker; catalogue families come from dynamic CSS imports cached on first use; `ensureDocumentFonts` runs before measuring; `text-renderers.tsx` re-measures on `loadingdone`. It needs Codex's OK on the `apps/web/package.json` dependencies and the renderer hook. ADR numbers 0010 and 0011 are reserved.
 - 2026-12-13: The user chose open-licence alternatives over the commercial TT Norms Pro (TypeType), which can't be redistributed in an open-source repository. ADR 0010 and 0007 now add Plus Jakarta Sans to the bundled core and Figtree and Manrope to the first catalogue (all OFL-1.1, checked on npm). Claude Code claimed the update prompt (section above).
+- 2026-12-13: Claude Code committed the update prompt. Shared edit: one `<UpdatePrompt />` line in `__root.tsx`. Verified against a production build (`vite preview`) by simulating deploys (changing the served `sw.js`), with 10 of 10 checks passing:
+  1. the first visit installs silently;
+  2. a new deploy waits instead of taking over;
+  3. the prompt appears;
+  4. it's hidden in Present;
+  5. it shows again back in the editor;
+  6. Later hides it;
+  7. a newer deploy brings it back;
+  8. Reload activates the new version;
+  9. text typed just before Reload survives;
+  10. no console errors.

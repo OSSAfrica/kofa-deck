@@ -50,7 +50,8 @@ self.addEventListener('install', (event) => {
           await Promise.allSettled(urls.map((url) => assets.add(url)))
         }),
       )
-      await self.skipWaiting()
+      // No skipWaiting here: an update waits until the user chooses to reload
+      // (ADR 0006, decision 2). A first install activates straight away anyway.
     })(),
   )
 })
@@ -74,6 +75,11 @@ self.addEventListener('activate', (event) => {
  * lazy chunks such as the IndexedDB adapter) never pass through `fetch`. The
  * page reports what it loaded so those files are cached too.
  */
+/** The page asks the waiting worker to take over once the user clicks Reload. */
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'kofa:skip-waiting') void self.skipWaiting()
+})
+
 self.addEventListener('message', (event) => {
   const data = event.data
   if (!data || data.type !== 'kofa:cache-assets' || !Array.isArray(data.urls)) return

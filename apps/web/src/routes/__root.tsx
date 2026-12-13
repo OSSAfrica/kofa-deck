@@ -1,4 +1,5 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import { UpdatePrompt } from '../components/app/update-prompt'
 import { ServiceWorkerRegistration } from '../lib/offline/service-worker'
 import { LabStoreProvider } from '../state/lab-store'
 import appCss from '../styles.css?url'
@@ -33,6 +34,7 @@ function RootDocument() {
           <Outlet />
         </LabStoreProvider>
         <ServiceWorkerRegistration />
+        <UpdatePrompt />
         <Scripts />
       </body>
     </html>
