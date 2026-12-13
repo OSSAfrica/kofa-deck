@@ -21,3 +21,8 @@
 - `tailwind-patterns`
 - `drizzle-orm`
 - `ui-sdk`
+- `emil-design-eng` (Emil Kowalski)
+- `animate` (Emil Kowalski)
+- `review-animations` (Emil Kowalski)
+- `animation-performance` (Emil Kowalski)
+- `learn-taste` (Emil Kowalski; propose rules before writing)
