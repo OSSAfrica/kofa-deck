@@ -10,7 +10,6 @@ import {
   Layers,
   OrderedList,
   Play,
-  Presentation,
   Redo,
   Shapes3,
   Sliders,
@@ -96,6 +95,7 @@ import {
 } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { KofaLogo } from '@/components/brand/kofa-logo'
 import {
   Select,
   SelectContent,
@@ -1094,9 +1094,7 @@ export function WorkspaceEditor({
               <ArrowLeft size={17} weight="Outline" />
             </a>
           </Button>
-          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[var(--foreground)] text-[var(--background)]">
-            <Presentation size={16} weight="Filled" />
-          </span>
+          <KofaLogo />
           <Input
             aria-label="Presentation title"
             className="h-8 min-w-24 max-w-56 border-transparent bg-transparent px-2 text-sm shadow-none hover:border-[var(--border)] focus-visible:border-[var(--border)]"
