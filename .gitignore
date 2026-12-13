@@ -10,3 +10,10 @@ drizzle/meta/_journal.json
 
 .references/
 .idea/
+
+# Agent skills kept local: no recorded source or licence, so not published.
+agent-skills/architecture/
+agent-skills/drizzle-orm/
+agent-skills/tailwind-patterns/
+agent-skills/tanstack-start-best-practices/
+agent-skills/ui-ux-pro-max/
