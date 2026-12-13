@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  clickStepCount,
   evaluateContinuityAt,
   planContinuity,
+  poseSlide,
+  settledPose,
+  timelineEnd,
   type ContinuityPlan,
   type PresentationDocument,
 } from '@kofa/engine'
@@ -15,14 +19,21 @@ const TRANSITION_MS = 700
 const HUD_IDLE_MS = 2200
 
 type Transition = { to: number; plan: ContinuityPlan; startedAt: number }
+/** The current slide's timeline clock: when it started and when each click step fired. */
+type Timeline = { startedAt: number; clickTimes: number[] }
 
 /**
- * Full-viewport presentation of a deck (IDEA.MD's Stage mode, first slice).
- * Still slides draw the scene tree with `SvgScene`; moving between slides
- * plays a continuity transition (ADR 0005) of flattened frames. The two are
- * pixel-identical at the ends, so nothing jumps when a transition starts or
- * settles. Pressing a key mid-transition finishes it and starts the next, so
- * fast navigation never queues up.
+ * Full-viewport presentation of a deck (IDEA.MD's Stage mode).
+ *
+ * Playback follows ADR 0009. Each slide's timeline starts when the slide
+ * settles; forward input (→, Space, click) fires the next click step, and
+ * only moves on once every step has fired. Backward, Home and End jump
+ * directly. Between slides a continuity transition (ADR 0005) runs from the
+ * outgoing slide's settled pose to the incoming slide's time-zero pose, so
+ * nothing pops when the transition ends and the timeline begins. Forward
+ * input during a transition finishes it, then applies to the new slide.
+ * Reduced motion applies each step at once. One rAF clock drives everything
+ * and stops whenever nothing is moving.
  */
 export function Presenter({
   document: deck,
@@ -40,59 +51,123 @@ export function Presenter({
     (index: number) => Math.min(Math.max(index, 0), slides.length - 1),
     [slides.length],
   )
-  const [index, setIndex] = useState(() => clamp(initialSlide))
-  const [transition, setTransition] = useState<Transition | null>(null)
+  const [index, setIndexState] = useState(() => clamp(initialSlide))
+  const [transition, setTransitionState] = useState<Transition | null>(null)
+  const [timeline, setTimelineState] = useState<Timeline>({
+    startedAt: 0,
+    clickTimes: [],
+  })
   const [now, setNow] = useState(0)
+  const [reduceMotion, setReduceMotion] = useState(false)
   const [hudVisible, setHudVisible] = useState(true)
   const textLines = useCanvasTextLines()
+
+  // Refs mirror state so input handlers and the clock always see the latest values.
+  const live = useRef({ index, transition, timeline, reduceMotion })
+  const setIndex = (value: number) => {
+    live.current.index = value
+    setIndexState(value)
+  }
+  const setTransition = (value: Transition | null) => {
+    live.current.transition = value
+    setTransitionState(value)
+  }
+  const setTimeline = (value: Timeline) => {
+    live.current.timeline = value
+    setTimelineState(value)
+  }
   const frameRequest = useRef<number | null>(null)
   const hudTimer = useRef<number | null>(null)
-  const state = useRef({ index, transition })
-  state.current = { index, transition }
 
-  const settle = useCallback(() => {
-    const current = state.current.transition
-    if (frameRequest.current !== null) cancelAnimationFrame(frameRequest.current)
-    frameRequest.current = null
-    if (!current) return state.current.index
+  /** True while a transition or the current slide's timeline still has frames to draw. */
+  const isMoving = useCallback(
+    (time: number) => {
+      const {
+        transition: current,
+        timeline: clock,
+        index: position,
+        reduceMotion: reduced,
+      } = live.current
+      if (current) return true
+      if (reduced) return false
+      return (
+        time - clock.startedAt <
+        timelineEnd(slides[position]!, { clickTimes: clock.clickTimes })
+      )
+    },
+    [slides],
+  )
+
+  const runClock = useCallback(() => {
+    if (frameRequest.current !== null) return
+    const tick = (time: number) => {
+      const current = live.current.transition
+      if (current && time - current.startedAt >= TRANSITION_MS) {
+        setTransition(null)
+        setIndex(current.to)
+        setTimeline({ startedAt: time, clickTimes: [] })
+      }
+      setNow(time)
+      frameRequest.current = isMoving(time) ? requestAnimationFrame(tick) : null
+    }
+    frameRequest.current = requestAnimationFrame(tick)
+  }, [isMoving])
+
+  /** Ends any running transition at once; returns the slide now showing. */
+  const finishTransition = useCallback(() => {
+    const current = live.current.transition
+    if (!current) return live.current.index
+    const time = performance.now()
     setTransition(null)
     setIndex(current.to)
+    setTimeline({ startedAt: time, clickTimes: [] })
+    setNow(time)
     return current.to
   }, [])
 
   const go = useCallback(
     (target: number) => {
-      const from = settle()
+      const from = finishTransition()
       const to = clamp(target)
       if (to === from) return
       onSlideChange?.(to)
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (reduceMotion) {
+      const time = performance.now()
+      setNow(time)
+      if (live.current.reduceMotion) {
         setIndex(to)
+        setTimeline({ startedAt: time, clickTimes: [] })
         return
       }
-      const plan = planContinuity(slides[from]!, slides[to]!, {
-        durationMs: TRANSITION_MS,
-        easing: 'ease-in-out',
-        textLines,
-      })
-      const startedAt = performance.now()
-      setTransition({ to, plan, startedAt })
-      setNow(startedAt)
-      const tick = (time: number) => {
-        setNow(time)
-        if (time - startedAt < TRANSITION_MS) {
-          frameRequest.current = requestAnimationFrame(tick)
-        } else {
-          frameRequest.current = null
-          setTransition(null)
-          setIndex(to)
-        }
-      }
-      frameRequest.current = requestAnimationFrame(tick)
+      const plan = planContinuity(
+        settledPose(slides[from]!),
+        poseSlide(slides[to]!, 0),
+        {
+          durationMs: TRANSITION_MS,
+          easing: 'ease-in-out',
+          textLines,
+        },
+      )
+      setTransition({ to, plan, startedAt: time })
+      runClock()
     },
-    [clamp, onSlideChange, settle, slides, textLines],
+    [clamp, finishTransition, onSlideChange, runClock, slides, textLines],
   )
+
+  const forward = useCallback(() => {
+    const position = finishTransition()
+    const clock = live.current.timeline
+    if (clock.clickTimes.length < clickStepCount(slides[position]!)) {
+      const time = performance.now()
+      setTimeline({
+        ...clock,
+        clickTimes: [...clock.clickTimes, time - clock.startedAt],
+      })
+      setNow(time)
+      runClock()
+      return
+    }
+    go(position + 1)
+  }, [finishTransition, go, runClock, slides])
 
   const showHud = useCallback(() => {
     setHudVisible(true)
@@ -100,18 +175,34 @@ export function Presenter({
     hudTimer.current = window.setTimeout(() => setHudVisible(false), HUD_IDLE_MS)
   }, [])
 
+  // Start the first slide's timeline once mounted (clock values are browser-only).
   useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const applyPreference = () => {
+      live.current.reduceMotion = query.matches
+      setReduceMotion(query.matches)
+    }
+    applyPreference()
+    query.addEventListener('change', applyPreference)
+    const time = performance.now()
+    setTimeline({ startedAt: time, clickTimes: [] })
+    setNow(time)
+    runClock()
     showHud()
     return () => {
+      query.removeEventListener('change', applyPreference)
       if (hudTimer.current !== null) window.clearTimeout(hudTimer.current)
       if (frameRequest.current !== null) cancelAnimationFrame(frameRequest.current)
+      frameRequest.current = null
     }
-  }, [showHud])
+    // Mount only: the clock reads everything else through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
-      const position = state.current.transition?.to ?? state.current.index
+      const position = live.current.transition?.to ?? live.current.index
       switch (event.key) {
         case 'ArrowRight':
         case 'ArrowDown':
@@ -119,7 +210,7 @@ export function Presenter({
         case ' ':
         case 'Enter':
           event.preventDefault()
-          go(position + 1)
+          forward()
           break
         case 'ArrowLeft':
         case 'ArrowUp':
@@ -152,8 +243,13 @@ export function Presenter({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, onExit, showHud, slides.length])
+  }, [forward, go, onExit, showHud, slides.length])
 
+  const slide = slides[index]!
+  const schedule = useMemo(
+    () => ({ clickTimes: timeline.clickTimes }),
+    [timeline.clickTimes],
+  )
   const frame = useMemo(
     () =>
       transition
@@ -161,16 +257,23 @@ export function Presenter({
         : null,
     [now, transition],
   )
-  const slide = slides[index]!
+  const posed = useMemo(() => {
+    if (transition) return null
+    const time = reduceMotion ? timelineEnd(slide, schedule) : now - timeline.startedAt
+    return poseSlide(slide, time, schedule)
+  }, [now, reduceMotion, schedule, slide, timeline.startedAt, transition])
+
   const { width, height } = deck.format
   const position = transition?.to ?? index
+  const steps = clickStepCount(slides[position]!)
+  const stepsFired = transition ? 0 : timeline.clickTimes.length
 
   return (
     <main
       className="fixed inset-0 select-none bg-[#141412]"
       style={{ cursor: hudVisible ? 'default' : 'none' }}
       onMouseMove={showHud}
-      onClick={() => go(position + 1)}
+      onClick={forward}
       aria-roledescription="presentation"
     >
       <svg
@@ -178,21 +281,30 @@ export function Presenter({
         className="absolute inset-0 h-full w-full"
         role="img"
         aria-label={`Slide ${position + 1} of ${slides.length}: ${slides[position]!.title}`}
+        data-step={`${stepsFired}/${steps}`}
       >
         <rect
           width={width}
           height={height}
           fill={frame ? frame.background : slide.background}
         />
-        {frame ? <ContinuityLayers frame={frame} /> : <SvgScene nodes={slide.root} />}
+        {frame ? <ContinuityLayers frame={frame} /> : <SvgScene nodes={posed!.root} />}
       </svg>
 
       <div
         className={`pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-5 text-[11px] text-white/70 transition-opacity duration-500 ${hudVisible ? 'opacity-100' : 'opacity-0'}`}
       >
-        <span className="rounded-full bg-black/45 px-3 py-1.5 font-mono tabular-nums backdrop-blur-sm">
+        <span className="flex items-center gap-2 rounded-full bg-black/45 px-3 py-1.5 font-mono tabular-nums backdrop-blur-sm">
           {String(position + 1).padStart(2, '0')} /{' '}
           {String(slides.length).padStart(2, '0')}
+          {steps > 0 ? (
+            <span
+              className="text-white/50"
+              aria-label={`${stepsFired} of ${steps} steps shown`}
+            >
+              · {stepsFired}/{steps}
+            </span>
+          ) : null}
         </span>
         <span className="rounded-full bg-black/45 px-3 py-1.5 backdrop-blur-sm max-[640px]:hidden">
           ← → or click to move · F fullscreen · Esc to exit
@@ -200,6 +312,7 @@ export function Presenter({
       </div>
       <p className="sr-only" aria-live="polite">
         Slide {position + 1} of {slides.length}
+        {steps > 0 ? `, step ${stepsFired} of ${steps}` : ''}
       </p>
     </main>
   )
