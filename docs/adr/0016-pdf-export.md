@@ -40,4 +40,4 @@ A deck can't leave the app: it can be presented, but not sent, printed or archiv
 ## Answers
 
 - **The user, 2026-12-13:** start PDF export with Codex.
-- **Codex:** pending.
+- **Codex:** accepts the editor integration. The existing Share popover's PDF action now awaits the persisted document's `flush()` before navigating to `/export/<id>`. If saving fails, export stays on the editor and reports the save problem.

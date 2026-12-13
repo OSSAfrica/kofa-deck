@@ -35,6 +35,7 @@ function DeckEditor({ deckId }: { deckId: string }) {
       <WorkspaceEditor
         document={persistence.document}
         setDocument={persistence.setDocument}
+        flush={persistence.flush}
       />
       <PersistenceStatus persistence={persistence} />
     </WorkspaceStoreProvider>

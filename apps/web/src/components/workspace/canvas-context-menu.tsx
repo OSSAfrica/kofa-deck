@@ -11,6 +11,8 @@ import {
   Trash,
 } from 'reicon-react'
 import { MenuContent, MenuItem, MenuItemIcon, MenuSeparator } from '@ui-sdk/react/menu'
+import type { HotkeyChord } from '@tanstack/react-hotkeys'
+import { Shortcut } from '@/components/ui/shortcut'
 import { cn } from '@/lib/utils'
 
 export type CanvasMenuAction =
@@ -47,7 +49,7 @@ export function CanvasContextMenu({
     <MenuContent className="z-50 min-w-52 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
       {selectionCount === 0 ? (
         <>
-          <Item value="paste" icon={ClipboardText} shortcut="mod+v">
+          <Item value="paste" icon={ClipboardText} shortcut="Mod+V">
             Paste
           </Item>
           <Separator />
@@ -62,29 +64,29 @@ export function CanvasContextMenu({
         <>
           {canEditText ? (
             <>
-              <Item value="edit-text" icon={Edit2} shortcut="enter">
+              <Item value="edit-text" icon={Edit2} shortcut="Enter">
                 Edit text
               </Item>
               <Separator />
             </>
           ) : null}
-          <Item value="copy" icon={Copy} shortcut="mod+c">
+          <Item value="copy" icon={Copy} shortcut="Mod+C">
             Copy
           </Item>
-          <Item value="paste" icon={ClipboardText} shortcut="mod+v">
+          <Item value="paste" icon={ClipboardText} shortcut="Mod+V">
             Paste
           </Item>
-          <Item value="duplicate" icon={DocumentCopy} shortcut="mod+d">
+          <Item value="duplicate" icon={DocumentCopy} shortcut="Mod+D">
             Duplicate
           </Item>
           {canGroup || canUngroup ? <Separator /> : null}
           {canGroup ? (
-            <Item value="group" icon={Group} shortcut="mod+g">
+            <Item value="group" icon={Group} shortcut="Mod+G">
               Group selection
             </Item>
           ) : null}
           {canUngroup ? (
-            <Item value="ungroup" icon={Layers} shortcut="mod+shift+g">
+            <Item value="ungroup" icon={Layers} shortcut="Mod+Shift+G">
               Ungroup
             </Item>
           ) : null}
@@ -92,7 +94,7 @@ export function CanvasContextMenu({
           <Item
             value="delete"
             icon={Trash}
-            shortcut="delete"
+            shortcut="Delete"
             destructive
             disabled={!canDelete}
           >
@@ -114,7 +116,7 @@ function Item({
 }: {
   value: CanvasMenuAction
   icon: typeof Add
-  shortcut?: string
+  shortcut?: HotkeyChord
   destructive?: boolean
   disabled?: boolean
   children: React.ReactNode
@@ -122,14 +124,11 @@ function Item({
   return (
     <MenuItem
       value={value}
-      shortcut={shortcut}
       destructive={destructive}
       disabled={disabled}
       className={cn(
         'flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-[13px] outline-none',
         'data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
-        // Shortcut hint: pushed right, muted, a little letter-spaced.
-        '[&_[data-slot=menu-shortcut]]:ml-auto [&_[data-slot=menu-shortcut]]:pl-6 [&_[data-slot=menu-shortcut]]:text-[11px] [&_[data-slot=menu-shortcut]]:tracking-widest [&_[data-slot=menu-shortcut]]:text-[var(--foreground-faint)]',
         destructive &&
           'text-[var(--accent-strong)] data-[highlighted]:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
       )}
@@ -145,6 +144,7 @@ function Item({
         <Icon size={15} weight="Outline" />
       </MenuItemIcon>
       {children}
+      {shortcut ? <Shortcut hotkey={shortcut} className="ml-auto pl-6" /> : null}
     </MenuItem>
   )
 }

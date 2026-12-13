@@ -132,6 +132,8 @@ import { fitViewport } from '@/lib/canvas/zoom'
 import { cn } from '@/lib/utils'
 import { CanvasZoomControl } from './canvas-zoom'
 import { SharePopover } from '@/components/export/share-popover'
+import { CanvasContextMenu, type CanvasMenuAction } from './canvas-context-menu'
+import { ShortcutTip } from '@/components/ui/shortcut'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
 import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable'
 import {
@@ -297,11 +299,13 @@ function canHandleWorkspaceShortcut(event: KeyboardEvent, allowControls = false)
 export function WorkspaceEditor({
   document,
   setDocument,
+  flush,
 }: {
   document: PresentationDocument
   setDocument: (
     update: (document: PresentationDocument) => PresentationDocument,
   ) => void
+  flush: () => Promise<void>
 }) {
   const selectedSlideId = useWorkspaceStore((state) => state.selectedSlideId)
   const selectedNodeId = useWorkspaceStore((state) => state.selectedNodeId)
@@ -557,13 +561,32 @@ export function WorkspaceEditor({
     },
     [commitDocument],
   )
+  /**
+   * After adding something from the toolbar, put the keyboard on the canvas,
+   * so Delete, arrow nudge and Mod+D act on the new element at once instead of
+   * on the toolbar button. Two frames: a closing popover first returns focus to
+   * its trigger, and the canvas has to take it after that.
+   */
+  const focusCanvasSoon = useCallback(() => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        globalThis.document
+          .querySelector<HTMLElement>('[aria-label^="Presentation canvas"]')
+          ?.focus({ preventScroll: true }),
+      ),
+    )
+  }, [])
+
   const { importFiles, message: imageImportMessage } = useImageInsertion({
     documentRef,
     slideId: slide.id,
     activeGroupId,
     slideSize: document.format,
     commitDocument,
-    selectNodes,
+    selectNodes: (ids) => {
+      selectNodes(ids)
+      focusCanvasSoon()
+    },
   })
 
   const { importFiles: replaceImageFiles, message: replaceImageMessage } =
@@ -1076,16 +1099,30 @@ export function WorkspaceEditor({
     [selectNode, slide.root],
   )
 
-  const handleCanvasMenuAction = useCallback(
-    (action: string) => {
-      if (action === 'edit-text' && isEditableTextNode(selectedNode)) {
-        beginTextEditing(selectedNode.id)
-      } else if (action === 'delete') {
-        deleteSelection()
-      }
-    },
-    [beginTextEditing, deleteSelection, selectedNode],
-  )
+  // A plain function: it calls addNode, which is declared further down.
+  const handleCanvasMenuAction = (action: string) => {
+    switch (action as CanvasMenuAction) {
+      case 'edit-text':
+        if (isEditableTextNode(selectedNode)) beginTextEditing(selectedNode.id)
+        return
+      case 'copy':
+        return void copySelection()
+      case 'paste':
+        return void pasteSelection()
+      case 'duplicate':
+        return void duplicateSelection()
+      case 'group':
+        return groupSelection()
+      case 'ungroup':
+        return ungroupSelection()
+      case 'delete':
+        return deleteSelection()
+      case 'add-text':
+        return addNode('text')
+      case 'add-shape':
+        return addNode('shape', { shape: 'rectangle', fill: shapeFill })
+    }
+  }
 
   const handleCanvasContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -1613,6 +1650,7 @@ export function WorkspaceEditor({
       }
     })
     selectNode(id)
+    focusCanvasSoon()
   }
 
   const updateGeometry = (key: 'x' | 'y' | 'width' | 'height', value: number) => {
@@ -1971,27 +2009,29 @@ export function WorkspaceEditor({
         </nav>
 
         <div className="flex min-w-0 items-center justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={history.past.length === 0}
-            aria-label="Undo"
-            title="Undo (Ctrl/⌘ Z)"
-            onClick={undo}
-          >
-            <Undo size={16} weight="Outline" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={history.future.length === 0}
-            aria-label="Redo"
-            title="Redo (Ctrl/⌘ Shift Z)"
-            onClick={redo}
-          >
-            <Redo size={16} weight="Outline" />
-          </Button>
-          <SharePopover document={document} />
+          <ShortcutTip label="Undo" hotkey="Mod+Z">
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={history.past.length === 0}
+              aria-label="Undo"
+              onClick={undo}
+            >
+              <Undo size={16} weight="Outline" />
+            </Button>
+          </ShortcutTip>
+          <ShortcutTip label="Redo" hotkey="Mod+Shift+Z">
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={history.future.length === 0}
+              aria-label="Redo"
+              onClick={redo}
+            >
+              <Redo size={16} weight="Outline" />
+            </Button>
+          </ShortcutTip>
+          <SharePopover document={document} beforePdfExport={flush} />
           <Button asChild variant="outline" size="icon">
             <RouterLink
               to="/present"
@@ -2048,32 +2088,34 @@ export function WorkspaceEditor({
                     <span className="ml-1 text-[var(--foreground-faint)]">Esc</span>
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-[10px]"
-                  aria-label="Group selected layers"
-                  title="Group selected layers (⌘/Ctrl+G)"
-                  disabled={selectedNodeIds.length < 2}
-                  onClick={groupSelection}
-                >
-                  <Group size={14} weight="Outline" />
-                  Group
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-[10px]"
-                  aria-label="Ungroup selected layer"
-                  title="Ungroup selected layer (Shift+⌘/Ctrl+G)"
-                  disabled={
-                    selectedNodeIds.length !== 1 || selectedNode?.type !== 'group'
-                  }
-                  onClick={ungroupSelection}
-                >
-                  <Layers size={14} weight="Outline" />
-                  Ungroup
-                </Button>
+                <ShortcutTip label="Group selected layers" hotkey="Mod+G">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-[10px]"
+                    aria-label="Group selected layers"
+                    disabled={selectedNodeIds.length < 2}
+                    onClick={groupSelection}
+                  >
+                    <Group size={14} weight="Outline" />
+                    Group
+                  </Button>
+                </ShortcutTip>
+                <ShortcutTip label="Ungroup selected layer" hotkey="Mod+Shift+G">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-[10px]"
+                    aria-label="Ungroup selected layer"
+                    disabled={
+                      selectedNodeIds.length !== 1 || selectedNode?.type !== 'group'
+                    }
+                    onClick={ungroupSelection}
+                  >
+                    <Layers size={14} weight="Outline" />
+                    Ungroup
+                  </Button>
+                </ShortcutTip>
                 <span className="text-[10px] text-[var(--foreground-faint)]">
                   {document.format.width} × {document.format.height}
                 </span>
@@ -2321,35 +2363,19 @@ export function WorkspaceEditor({
                           </CanvasFrame>
                         }
                       />
-                      <MenuContent className="z-50 min-w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
-                        {isEditableTextNode(selectedNode) && (
-                          <MenuItem
-                            value="edit-text"
-                            disabled={
-                              !selectedEntry || isEffectivelyLocked(selectedEntry)
-                            }
-                            className="flex h-8 cursor-default items-center rounded px-2 text-xs outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
-                          >
-                            Edit text
-                          </MenuItem>
-                        )}
-                        {(isEditableTextNode(selectedNode) ||
-                          selectedNodeIds.length > 0) && (
-                          <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
-                        )}
-                        <MenuItem
-                          value="delete"
-                          destructive
-                          shortcut="Delete"
-                          disabled={!canDeleteSelection}
-                          className="flex h-8 cursor-default items-center rounded px-2 text-xs text-[var(--accent-strong)] outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
-                        >
-                          Delete
-                          {selectedNodeIds.length > 1
-                            ? ` ${selectedNodeIds.length} layers`
-                            : ''}
-                        </MenuItem>
-                      </MenuContent>
+                      <CanvasContextMenu
+                        selectionCount={selectedNodeIds.length}
+                        canEditText={
+                          isEditableTextNode(selectedNode) &&
+                          !!selectedEntry &&
+                          !isEffectivelyLocked(selectedEntry)
+                        }
+                        canGroup={selectedNodeIds.length >= 2}
+                        canUngroup={
+                          selectedNodeIds.length === 1 && selectedNode?.type === 'group'
+                        }
+                        canDelete={canDeleteSelection}
+                      />
                     </Menu>
                   </div>
                 </div>

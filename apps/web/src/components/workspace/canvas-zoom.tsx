@@ -1,4 +1,4 @@
-import { useFormatForDisplay, useHotkeys } from '@tanstack/react-hotkeys'
+import { useHotkeys } from '@tanstack/react-hotkeys'
 import { ChevronRight } from 'reicon-react'
 import {
   Menu,
@@ -15,6 +15,7 @@ import {
   type Size,
   type Viewport,
 } from '@/lib/canvas/zoom'
+import { Shortcut } from '@/components/ui/shortcut'
 
 const FIT = 'Mod+0'
 const ZOOM_IN = 'Mod+='
@@ -39,7 +40,6 @@ export function CanvasZoomControl({
   /** `fit` is true when the slide should stay fitted as the stage resizes. */
   onChange: (viewport: Viewport, options: { fit: boolean }) => void
 }) {
-  const formatForDisplay = useFormatForDisplay()
   const fit = () => onChange(fitViewport(stage, page), { fit: true })
   const zoomIn = () => onChange(stepZoom(viewport, 1, stage), { fit: false })
   const zoomOut = () => onChange(stepZoom(viewport, -1, stage), { fit: false })
@@ -70,21 +70,15 @@ export function CanvasZoomControl({
       <MenuContent className="z-50 min-w-48 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
         <MenuItem value="fit" className={MENU_ITEM}>
           Fit slide
-          <kbd className="font-sans text-[10px] text-[var(--foreground-faint)]">
-            {formatForDisplay(FIT)}
-          </kbd>
+          <Shortcut hotkey={FIT} />
         </MenuItem>
         <MenuItem value="in" className={MENU_ITEM}>
           Zoom in
-          <kbd className="font-sans text-[10px] text-[var(--foreground-faint)]">
-            {formatForDisplay(ZOOM_IN)}
-          </kbd>
+          <Shortcut hotkey={ZOOM_IN} />
         </MenuItem>
         <MenuItem value="out" className={MENU_ITEM}>
           Zoom out
-          <kbd className="font-sans text-[10px] text-[var(--foreground-faint)]">
-            {formatForDisplay(ZOOM_OUT)}
-          </kbd>
+          <Shortcut hotkey={ZOOM_OUT} />
         </MenuItem>
         <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
         {ZOOM_PRESETS.map((level) => (

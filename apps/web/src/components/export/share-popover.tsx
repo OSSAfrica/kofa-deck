@@ -47,7 +47,13 @@ const IMAGE_SCALE = 2
  * The editor's Share button (ADR 0016): export the deck as a PDF, or as a
  * ZIP of slide images. Sharing a link and inviting people come with sync.
  */
-export function SharePopover({ document }: { document: PresentationDocument }) {
+export function SharePopover({
+  document,
+  beforePdfExport,
+}: {
+  document: PresentationDocument
+  beforePdfExport?: () => Promise<void>
+}) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [format, setFormat] = useState<Format>('pdf')
@@ -55,9 +61,17 @@ export function SharePopover({ document }: { document: PresentationDocument }) {
   const [problem, setProblem] = useState<string | null>(null)
   const busy = progress !== null
 
-  const start = () => {
+  const start = async () => {
     setProblem(null)
     if (format === 'pdf') {
+      try {
+        await beforePdfExport?.()
+      } catch {
+        setProblem(
+          'Your latest changes could not be saved. Try again before exporting.',
+        )
+        return
+      }
       setOpen(false)
       void navigate({ to: '/export/$deckId', params: { deckId: document.id } })
       return
@@ -139,7 +153,7 @@ export function SharePopover({ document }: { document: PresentationDocument }) {
                 ? `Rendering slide ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`
                 : ''}
             </span>
-            <Button size="sm" disabled={busy} onClick={start}>
+            <Button size="sm" disabled={busy} onClick={() => void start()}>
               {format === 'pdf' ? 'Export PDF' : 'Download images'}
             </Button>
           </div>
