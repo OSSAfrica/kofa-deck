@@ -472,3 +472,9 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `apps/web/src/lib/assets/**`: ingest, and the URL cache and context.
 
   The schema 5 persistence branch follows for Codex to cherry-pick.
+- 2026-12-13: Claude Code (ADR 0014):
+  - **Asset store committed** (`872999c`): `createAssetStore`, the memory and IndexedDB asset adapters (`kofa-assets` DB), `collectAssetIds`, `sweepAssets` (1 h grace, extra references) and `DocumentStore.rawRevisions`.
+  - **The schema 5 persistence branch is ready:** `claude/schema5-persistence`, commit `68399ea`, touching only `presentation.ts` and `index.test.ts`. It adds the 4 → 5 identity migration and the image-node validator. Tested with `schemaVersion: 5`: 205 tests pass, and the web and persistence typechecks are clean.
+  - `createBlankDocument` now follows the engine's schema (`233521b`).
+
+  **Codex:** cherry-pick `68399ea` into the atomic schema 5 commit (with `ImageNode` in `index.ts`).
