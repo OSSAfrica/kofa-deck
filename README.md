@@ -20,7 +20,7 @@ The offline service worker only registers in production builds, so try offline b
 | Route             | What it is                                                                                                                                                           |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/workspace`      | The editor prototype: slide rail, canvas, inspector, rich text formatting, undo and redo, and autosave to this device with recovery and stale-tab conflict handling. |
-| `/present`        | Full-screen presenting with continuity transitions and saved animation timelines. `?slide=` deep links; arrows, Space or click to advance, F for fullscreen, Esc to exit. |
+| `/present`        | Full-screen presenting with continuity transitions and saved animation timelines. Advancing with arrows, Space, Enter or click fires animation steps before changing slides. `?slide=` deep links; F for fullscreen, Esc to exit. |
 | `/continuity-lab` | Play, scrub and inspect one continuity transition.                                                                                                                   |
 | `/renderer-lab`   | The same scene rendered through DOM and SVG, for comparison.                                                                                                         |
 | `/`               | Lab home.                                                                                                                                                            |

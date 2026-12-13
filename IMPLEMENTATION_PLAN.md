@@ -17,10 +17,10 @@ Turborepo.
 3. **Typography — complete for the first editor slice.** Rich-text runs,
    font selection, measurement-driven layout and inspector formatting are
    implemented. Bundled fonts and export parity remain open.
-4. **Motion — authoring and persistence integrated; Present playback in progress.**
-   Schema 3 stores per-slide tracks, the engine can compute animation poses,
-   and the workspace inspector can author basic tracks. Finish click-triggered
-   playback in Present and verify the full author-preview flow. See ADR 0009.
+4. **Motion — complete for the first authoring slice.** Schema 3 stores
+   per-slide tracks; the workspace can author them; Present plays entry and
+   click-triggered tracks with continuity and reduced-motion support. See ADR
+   0009. A dedicated timeline scrubber and canvas preview remain follow-up work.
 5. **Local persistence and offline use — complete for the web slice.**
    IndexedDB snapshots, schema migration, recovery, autosave, conflict
    handling and production offline loading are implemented.
@@ -37,14 +37,15 @@ continuity authoring, autosave and offline reopening. Present mode plays
 cross-slide continuity. This is a functional vertical slice, not yet the full
 professional editor described in `IDEA.MD`.
 
-## Current slice — saved animation authoring and playback
+## Completed slice — saved animation authoring and playback
 
 1. Schema 3 timelines, the 2 → 3 migration, save validation and track cleanup
    are integrated.
 2. The workspace inspector can add and edit x/y/rotation/opacity tracks.
-3. Finish Present playback, including click-step input, continuity endpoints,
-   direct navigation and reduced-motion behavior.
-4. Verify the full author-preview flow, persistence recovery and undo/redo.
+3. Present playback consumes click steps before advancing, starts each timeline
+   after continuity settles, and supports reduced motion.
+4. The author-to-Present flow was browser checked; migration and persistence
+   recovery are covered by tests.
 
 Implementation details and agent ownership are in
 [`docs/adr/0009-slide-animation-authoring.md`](docs/adr/0009-slide-animation-authoring.md)

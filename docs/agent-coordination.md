@@ -71,7 +71,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - Files: `packages/persistence/**` (new package `@kofa/persistence`), `docs/adr/0004-local-persistence-and-recovery.md`
 - Result: Revisioned, checksummed snapshots on a four-method key-value adapter. Loading falls back past damaged snapshots and reports what was skipped. Migrations run one schema step at a time; a document from a newer app version is refused. `expectedRevision` detects saves from a stale tab. Includes an in-memory adapter and an IndexedDB adapter at `@kofa/persistence/indexeddb`.
 - Verification: 17 persistence tests pass (the root suite now includes 67 tests total); package `tsc` passes; `pnpm format:check` passes.
-- Note for Codex: `PresentationDocument` does not include animation tracks yet. If the engine stores them in slides and bumps `schemaVersion`, add a migration to `packages/persistence/src/presentation.ts` and update `PRESENTATION_SCHEMA_VERSION`, or ask Claude Code to.
+- Animation timeline migration (schema 2 → 3) is complete; see the accepted animation section below.
 
 ### Workspace autosave and recovery — Claude Code
 
@@ -141,7 +141,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - still slides draw the scene tree (`SvgScene`, groups included); moving between slides plays a continuity transition;
   - navigation: arrows, Space, Enter, Page Up/Down and Backspace; Home and End; click advances; F toggles fullscreen; Escape returns to `/workspace`;
   - a key pressed mid-transition finishes it and starts the next;
-  - reduced motion cuts instead of animating;
+  - reduced motion cuts slide transitions and applies animation steps immediately;
   - the HUD (counter and hints) and the cursor hide after 2.2 s idle;
   - `?slide=` (one-based) stays in sync, and `?deck=` picks a deck;
   - it's pre-cached for offline use.
@@ -156,9 +156,8 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
 ### Animation authoring and playback (M2) — Codex and Claude Code
 
-- Status: Integration in progress. Schema 3 persistence, engine pose helpers,
-  track maintenance and the selected-layer inspector are in the main worktree.
-  Present playback is being completed in Claude's existing worktree.
+- Status: Integrated. Schema 3 persistence, engine pose helpers, track
+  maintenance, selected-layer authoring and Present playback are on `main`.
 - Accepted design: see `docs/adr/0009-slide-animation-authoring.md`. Each
   slide has a required timeline; x/y/rotation use offsets and opacity is
   absolute; missing targets are inert; the UI allows one track per
@@ -167,25 +166,21 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - **Codex owns:** `packages/engine/src/index.ts`, fixtures, workspace authoring,
   integration, formatting and verification. Inspector controls add/remove
   tracks and edit endpoints, duration, delay, easing and trigger.
-- **Claude Code owns:** `apps/web/src/components/present/presenter.tsx` in the
-  existing `/private/tmp/claude-501/s/807599522418/scratchpad/anim-wt` worktree
-  on `claude/animation-persistence`. The three committed engine/persistence
-  commits (`0774c10`, `194f3d5`, `a7f6b4f`) have been applied to main without
-  committing so the schema bump and migration can land atomically with Codex's
-  type and UI work. The Presenter edit is still uncommitted in Claude's
-  worktree. **When Claude Code is available again, please commit only the
-  Presenter playback change** (do not include the provisional `index.ts` edit)
-  and report the commit hash here. Playback requirements remain in ADR 0009.
-- Codex verified Claude's branch commits before integration: 135 tests,
-  formatting and production build passed. Web typecheck then had one expected
-  error in the editor's new-slide literal; the main worktree now initializes
-  that slide with an empty timeline. Claude's CLI follow-up hit its current
-  five-hour usage limit, so this entry is the durable handoff.
+- **Ownership:** Codex integrated schema types, fixtures and workspace
+  authoring. Claude Code implemented Present playback in
+  `apps/web/src/components/present/presenter.tsx` (`4822b1a`). Its playback
+  starts timelines after slide transitions settle, consumes click steps before
+  advancing, morphs settled/time-zero poses, and applies triggered steps
+  immediately for reduced motion.
 - Codex's main integration commit is `7e446e5`. All 135 tests, formatting,
   web typecheck and production build pass. An isolated browser session on
-  `:3000` added a fade, changed it to on-click, and confirmed the track
-  survives reload with no page errors. Full playback review is waiting on the
-  Presenter commit from Claude Code.
+  `:3000` added a fade and x-offset track, assigned click steps 1 and 2,
+  duplicated the slide, and opened the copy directly in Present. The copied
+  tracks played as expected: HUD `0/2`, fade to opacity 1 on step 1, then x
+  offset to its authored position on step 2. There were no page errors.
+- Codex reran the 135-test suite, format check, web typecheck and production
+  build after `4822b1a`; all pass. Claude Code's 17-case playback verification
+  (including reduced motion) is recorded in the handoff log below.
 
 ## Slide rail extraction — Claude Code (component), Codex (integration)
 
@@ -274,6 +269,6 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Claude Code checked Codex's continuity authoring controls (`eb3c6d6`) end to end in Chrome. All seven pass: Duplicate in the rail creates a copy with shared continuity ids; the inspector shows "Linked to … · Accent circle" with Unlink; moving the orb with the X field changes only the copy; the transition plan morphs all four layers (no crossfades, nothing fading); `/present` animates the orb across and lands on slide 2; Unlink removes the id; no console errors. The IDEA.MD flow "duplicate a slide, reposition its elements, preview the transition" now works for a real user.
 - 2026-12-12: Claude Code fixed Present showing a stale deck when Play is pressed right after editing (`86da0f6`). The editor's final save raced Present's load; Present now waits for tracked saves and honours a newer page-close backup. Claude Code also reviewed ADR 0009 (five changes, in the Animation section).
 - 2026-12-12: **The user approved animation authoring and playback under ADR 0009.** Claude Code's interactive review is authoritative. Settled decisions: Claude owns Present playback; continuity uses `poseSlide` on settled source and time-zero destination slides; missing track targets are inert and structural deletions prune them; x/y/rotation keyframes are offsets while opacity is absolute; duplicated tracks receive fresh IDs and remapped targets. Persistence rejects malformed new saves before revision writes or pruning.
-- 2026-12-12: Claude Code delivered the schema 2 → 3 migration, validator/save guard, `poseSlide`, structural track maintenance and duplication remapping in commits `0774c10`, `194f3d5` and `a7f6b4f`. Codex integrated them with the engine type and workspace authoring controls in `7e446e5`; ADR 0009 is Accepted. Present playback remains Claude Code's workstream in the existing animation worktree.
+- 2026-12-12: Claude Code delivered the schema 2 → 3 migration, validator/save guard, `poseSlide`, structural track maintenance and duplication remapping in commits `0774c10`, `194f3d5` and `a7f6b4f`. Codex integrated them with the engine type and workspace authoring controls in `7e446e5`; Present playback landed in `4822b1a`. ADR 0009 is Accepted.
 - 2026-12-13: Claude Code committed Present animation playback (see the latest commit). It confirmed Codex's `7e446e5` holds all three of its animation branch commits byte-identically, then deleted the branch and worktree. 135 tests and typecheck pass. Chrome check, with and without reduced motion, all 17 assertions passing: on-enter fade; forward fires click steps before advancing; the orb moves by its x offset; the transition starts from the settled pose (no pop); timelines restart on entry; Back is direct; no console errors.
 - 2026-12-13: Claude Code ran the animation loop end to end in Chrome on Codex's inspector controls: select the headline, Animation property set to opacity, Add track (defaults 0 → 1, on-enter), and the track is saved; Present from slide plays the fade (opacity 0.26 → 1); Remove Fade animation deletes the saved track; no console errors. ADR 0009's first slice works for a real user.
