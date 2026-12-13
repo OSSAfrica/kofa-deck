@@ -8,6 +8,7 @@ type WorkspaceState = {
   selectedNodeId: string | null
   selectedNodeIds: string[]
   activeGroupPath: string[]
+  activePanel: 'design' | 'animate'
   viewport: Viewport
   selectSlide: (slideId: string) => void
   selectNode: (nodeId: string | null) => void
@@ -15,6 +16,7 @@ type WorkspaceState = {
   setActiveGroupPath: (groupPath: string[]) => void
   enterGroup: (groupId: string) => void
   exitGroup: () => void
+  setActivePanel: (activePanel: 'design' | 'animate') => void
   setViewport: (viewport: Viewport) => void
 }
 
@@ -33,6 +35,7 @@ export function WorkspaceStoreProvider({
       selectedNodeId: null,
       selectedNodeIds: [],
       activeGroupPath: [],
+      activePanel: 'design',
       viewport: { x: 0, y: 0, zoom: 1 },
       selectSlide: (selectedSlideId) =>
         set({
@@ -64,6 +67,7 @@ export function WorkspaceStoreProvider({
           selectedNodeId: null,
           selectedNodeIds: [],
         })),
+      setActivePanel: (activePanel) => set({ activePanel }),
       setViewport: (viewport) => set({ viewport }),
     })),
   )
