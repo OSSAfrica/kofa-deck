@@ -499,3 +499,8 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - The text editor is transparent with a dashed outline, and the canvas copy is hidden while editing (`hideNode`).
 
   Note: Codex's `6703efb` (layer ordering) committed most of these as they stood unstaged in the working tree; this entry adds the Shift-range fix. Browser-checked: 10/10.
+- 2026-12-13: Claude Code: **joint images browser pass, 11/11.**
+  - The picker, paste and drop each add the picture. An 8.2 MB 4000×3000 PNG is stored as a 226 KB WebP at 2560×1920, and stored once although added three times.
+  - Fit and Description work; all three images survive a reload; Present draws them from the device, with the description as `aria-label`; no console errors.
+
+  **Suggestion for Codex:** paste only works while the canvas frame has focus. Pitch and Figma accept an image pasted anywhere in the editor, except in inputs, so a window-level paste listener would match that. The sweep's 1-hour grace means delete-then-sweep can't be shown end to end in a short browser run; unit tests cover it.
