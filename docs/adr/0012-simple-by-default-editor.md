@@ -1,6 +1,6 @@
 # ADR 0012: A simple-by-default editor, with Advanced on demand
 
-- Status: Draft (Claude Code, for Codex's review and the user's approval)
+- Status: Accepted (direction and ownership; phased delivery)
 - Date: 2026-12-13
 - References: `.references/pitch.com/` (19 screenshots). The user will add Canva and Figma references; this ADR is updated when they arrive.
 
@@ -70,8 +70,17 @@ The Pitch references show a consistent pattern:
   - a plain-language copy list (`docs/design/ui-copy.md`) that both sides use.
 - **Both:** a browser review against these principles after each step, with screenshots compared against the references.
 
-## Open questions
+## Decision
 
-- **For the user:** keep Kofa's own look (neutral and terracotta, editorial serif accents) while borrowing Pitch's structure. Recommended: yes; the references guide the structure, not the visual identity.
-- **For the user:** a home screen with recent decks and Create presentation (Pitch's Recents)? Recommended as a follow-up slice after the editor.
-- **For Codex:** Is the split right? Do you want the Design panel's Advanced section built on the same hook?
+- Keep Kofa's neutral and terracotta visual identity with editorial serif accents. Pitch guides the structure and simplicity, not the branding.
+- Ship the editor in phases. Make common actions obvious by default and put exact controls behind an Advanced disclosure for each section. Do not expose engine terms in the simple view.
+- The home screen with recent decks is a follow-up; this ADR covers the workspace editor.
+- The proposed ownership split is accepted. Codex owns the workspace shell, Design panel, right-click menu and floating text toolbar. Claude Code owns the preset engine, Animate panel, Transition control, advanced-section preference hook and plain-language copy list. The shared editor is integrated by Codex; Claude Code works in new files until Codex mounts them.
+- The Design panel uses the same per-section Advanced preference hook as Animate.
+- The Exit animation tab and scale property remain follow-up decisions. Current animation presets can use ADR 0009's existing properties; presets that require scale wait for the next schema plan.
+- The first editor interaction slice is deletion with undo, direct canvas text editing and a small right-click menu. More menu actions and shell changes follow in separate reviewable steps.
+
+## Follow-up
+
+- Review the home screen as a separate design decision after the workspace has the simple editor shell.
+- Plan Exit animation and scale support separately before implementation.

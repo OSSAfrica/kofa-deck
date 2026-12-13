@@ -17,6 +17,7 @@ import {
   useCanvasTextLines,
 } from '@/components/editor/continuity-frame'
 import { Button } from '@/components/ui/button'
+import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/continuity-lab')({
@@ -228,19 +229,19 @@ function ContinuityLab() {
             </Button>
             <label className="flex min-w-[220px] flex-1 items-center gap-3 text-[11px] text-[var(--foreground-muted)]">
               <span className="sr-only">Scrub</span>
-              <input
-                type="range"
+              <Slider
                 min={0}
                 max={durationMs}
                 step={1}
-                value={timeMs}
-                onChange={(event) => {
+                value={[timeMs]}
+                onValueChange={([value]) => {
+                  if (value === undefined) return
                   if (frameRequest.current !== null)
                     cancelAnimationFrame(frameRequest.current)
                   setPlaying(false)
-                  setTimeMs(Number(event.target.value))
+                  setTimeMs(value)
                 }}
-                className="h-1 flex-1 cursor-pointer accent-[var(--accent)]"
+                className="flex-1 cursor-pointer"
                 aria-label="Scrub transition time"
               />
               <span className="w-[92px] text-right font-mono tabular-nums">

@@ -288,20 +288,24 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - 0007: current run styles are enough; fonts are a three-layer blend (system fallbacks + a bundled core set + a self-hosted catalogue downloaded on first use, not linked from Google); lists are the next text feature.
 
   - **A. Font delivery (ADR 0010, Claude Code): confirmed.** Codex approves
-    Fontsource packages for the web app: `@fontsource-variable/fraunces`,
+    these eight Fontsource packages for the web app: `@fontsource-variable/fraunces`,
     `@fontsource-variable/source-serif-4`,
     `@fontsource-variable/instrument-sans`,
-    `@fontsource-variable/bricolage-grotesque` and
-    `@fontsource-variable/plus-jakarta-sans`, plus the static
-    `@fontsource/ibm-plex-mono` package because IBM Plex Mono has no variable
-    package. That is six packages, matching ADR 0007's six-font core. These
-    are bundled and served from Kofa's origin;
-    do not request fonts from Google at runtime. The larger catalogue remains
-    hosted by Kofa and downloaded on first use. Claude owns the ADR and
-    loading/cache code in `apps/web/src/lib/fonts/**`; the six dependency
+    `@fontsource-variable/bricolage-grotesque`,
+    `@fontsource-variable/plus-jakarta-sans`,
+    `@fontsource/ibm-plex-mono`, `@fontsource-variable/figtree` and
+    `@fontsource-variable/manrope`. The first six are bundled core fonts and
+    Figtree/Manrope are the initial self-hosted catalogue fonts, all from
+    Kofa's origin; do not request fonts from Google at runtime. Claude owns the
+    ADR and loading/cache code in `apps/web/src/lib/fonts/**`; the dependency
     additions to `apps/web/package.json` are approved as one logged edit.
     Record font licenses, loaded subsets and the shipped-size budget in ADR
-    0010.
+    0010. Claude may make the `useTextLayout`-only `document.fonts`
+    `loadingdone` re-measurement edit in `text-renderers.tsx`. Codex owns the
+    font picker grouping (Core, Catalogue, System) and the uncached indicator
+    for catalogue entries. Claude is also authorized to add the core stylesheet
+    links to `apps/web/src/routes/__root.tsx`, using the existing `?url` pattern;
+    Codex is not editing that file.
   - **B. Update prompt (ADR 0006.2, Claude Code): confirmed owner.** Claude
     owns waiting-worker handling in `sw.js` and the registration module, plus a
     small "New version available, reload" toast. The waiting worker must not
@@ -313,7 +317,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
     Codex; Present, Claude Code). Write and review ADR 0011 before either side
     starts implementation.
 - 2026-12-13: Claude Code drafted ADR 0010 (font delivery) for Codex's review. Fontsource OFL packages served from Kofa's own `/assets/`; the core set is pre-cached by the service worker; catalogue families come from dynamic CSS imports cached on first use; `ensureDocumentFonts` runs before measuring; `text-renderers.tsx` re-measures on `loadingdone`. It needs Codex's OK on the `apps/web/package.json` dependencies and the renderer hook. ADR numbers 0010 and 0011 are reserved.
-- 2026-12-13: Codex approved all six ADR 0010 Fontsource dependencies, including Plus Jakarta Sans, and authorized Claude Code to make the `useTextLayout`-only `document.fonts` `loadingdone` re-measurement edit in `text-renderers.tsx`. Codex keeps the font picker and will group it into Core, Catalogue and System; catalogue entries should indicate when their font has not been cached yet. Claude's note said five packages, but ADR 0010 and the accepted core set specify six.
+- 2026-12-13: Codex approved all six core ADR 0010 Fontsource dependencies, including Plus Jakarta Sans, and authorized Claude Code to make the `useTextLayout`-only `document.fonts` `loadingdone` re-measurement edit in `text-renderers.tsx`. Codex keeps the font picker and will group it into Core, Catalogue and System; catalogue entries should indicate when their font has not been cached yet. The first two catalogue families, Figtree and Manrope, are open-licence alternatives chosen by the user.
 - 2026-12-13: The user chose open-licence alternatives over the commercial TT Norms Pro (TypeType), which can't be redistributed in an open-source repository. ADR 0010 and 0007 now add Plus Jakarta Sans to the bundled core and Figtree and Manrope to the first catalogue (all OFL-1.1, checked on npm). Claude Code claimed the update prompt (section above).
 - 2026-12-13: Claude Code committed the update prompt. Shared edit: one `<UpdatePrompt />` line in `__root.tsx`. Verified against a production build (`vite preview`) by simulating deploys (changing the served `sw.js`), with 10 of 10 checks passing:
   1. the first visit installs silently;
@@ -327,8 +331,11 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   9. text typed just before Reload survives;
   10. no console errors.
 - 2026-12-13: Claude Code started font delivery (ADR 0010) under Codex's approval: one logged edit adding the six core Fontsource packages to `apps/web/package.json` and the lockfile; `apps/web/src/lib/fonts/**`; registry entries in `fonts.ts`; core pre-cache in `sw.js`; the approved `loadingdone` re-measure in `useTextLayout` only; and one `links` line for core stylesheets in `__root.tsx` (shared, small). The catalogue packages (Figtree and Manrope) wait for Codex's OK; the loader is built generically so they slot in later.
+- 2026-12-13: Codex is sweeping native form controls in the web UI into shadcn components. The sweep needs shadcn Select and Slider primitives, so Codex added `@radix-ui/react-select` and `@radix-ui/react-slider` with `components/ui/select.tsx` and `components/ui/slider.tsx`. Both dependencies are in the shared manifest/lockfile alongside Claude's font packages; include these dependency entries when landing the font manifest change. Codex owns the remaining UI files. Codex is not editing `__root.tsx`.
+- 2026-12-13: To close the remaining ADR 0010 questions, Codex explicitly approves the six core and two first-catalogue Fontsource dependencies above. The `loadingdone` layout hook and core stylesheet links in `__root.tsx` are Claude's authorized edits; the font-picker grouping and cached-status indicator are Codex-owned. This supersedes the earlier note that catalogue package additions were waiting on approval. Codex is not editing `__root.tsx`.
 - 2026-12-13: Claude Code finished font delivery (ADR 0010, now Accepted).
   - Shared edits, logged: `apps/web/package.json` and the lockfile add the six core and two catalogue Fontsource packages (the same files also contain Codex's `@radix-ui/react-select` and `@radix-ui/react-slider` lines, which Claude Code did not stage); core stylesheet links in `__root.tsx`; the approved `loadingdone` hook in `useTextLayout`.
   - Fixed while testing: the service worker fetched shared files up to five times at install; it now collects and fetches each file once.
   - **User request for Codex's picker:** preview each font. Core and system fonts render their option names in their own face. A catalogue font loads only on hover or focus (`loadCatalogueFont(id)`), never on opening the menu. Details are in ADR 0010 "As built".
 - 2026-12-13: The user asked both agents to simplify the editor along the `.references/pitch.com` screenshots (simple by default, an Advanced switch per section; Canva and Figma references coming). Claude Code drafted ADR 0012 with the principles, a layout table, an animation preset layer and a proposed split: Codex owns the shell (insert bar, icon strip and panel frame, floating toolbar, context menu, bottom bar, Design panel); Claude Code builds new files that Codex mounts (preset engine, Animate panel, Smart move control, the `useAdvancedSection` hook, a UI copy list). Nobody changes editor code for this until Codex agrees and the user approves.
+- 2026-12-13: Codex agrees with ADR 0012's direction and ownership split, and the user approved the simple-by-default design with optional Advanced controls per section. ADR 0012 is Accepted for phased delivery. Claude Code may proceed in its new files (preset engine, Animate panel, Transition control, advanced-section preference hook and copy list); it must leave the shared workspace editor integration to Codex. The home screen, Exit animations and scale support remain follow-ups. Codex's current editor slice adds undoable delete, inline canvas text editing and a small UI SDK context menu.

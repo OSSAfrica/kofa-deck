@@ -17,6 +17,13 @@ import {
   Underline,
 } from 'reicon-react'
 import { matchesShortcut } from '@ui-sdk/core'
+import {
+  Menu,
+  MenuContent,
+  MenuContextTrigger,
+  MenuItem,
+  MenuSeparator,
+} from '@ui-sdk/react/menu'
 import { Link as RouterLink } from '@tanstack/react-router'
 import {
   Tree,
@@ -40,6 +47,7 @@ import {
   linkContinuity,
   moveNode,
   normalizeGroup,
+  removeNodes,
   redoHistory,
   nearestWeight,
   primaryFamily,
@@ -68,10 +76,28 @@ import {
   type TextRunStylePatch,
 } from '@kofa/engine'
 import { useMeasure } from '@uidotdev/usehooks'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { isFontCachedForOffline } from '@/lib/fonts/load-fonts'
 import {
   CanvasBox,
   CanvasFrame,
@@ -114,6 +140,12 @@ export function WorkspaceEditor({
     start: 0,
     end: 0,
   })
+  const [fontPickerOpen, setFontPickerOpen] = useState(false)
+  const [catalogueFontCache, setCatalogueFontCache] = useState<Record<string, boolean>>(
+    {},
+  )
+  const [editingTextId, setEditingTextId] = useState<string | null>(null)
+  const textEditorRef = useRef<HTMLTextAreaElement>(null)
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
   const [continuityTargetId, setContinuityTargetId] = useState('')
   const [newAnimationProperty, setNewAnimationProperty] =
@@ -129,9 +161,14 @@ export function WorkspaceEditor({
   const activeGroup =
     activeGroupEntry?.node.type === 'group' ? activeGroupEntry.node : undefined
   const nodes = activeGroup?.children ?? slide.root
-  const selectedNode = selectedNodeId
-    ? findNode(slide.root, selectedNodeId)?.node
+  const selectedEntry = selectedNodeId
+    ? findNode(slide.root, selectedNodeId)
     : undefined
+  const selectedNode = selectedEntry?.node
+  const canDeleteSelection = selectedNodeIds.some((id) => {
+    const entry = findNode(slide.root, id)
+    return !!entry && !isEffectivelyLocked(entry)
+  })
   const animationTracks = selectedNode
     ? slide.timeline.tracks.filter((track) => track.targetNodeId === selectedNode.id)
     : []
@@ -235,6 +272,40 @@ export function WorkspaceEditor({
     selectedFontFamily === 'mixed' ? '__mixed__' : selectedFontFamily
   const customFontFamily =
     typeof selectedFontFamily === 'string' && !selectedFont ? selectedFontFamily : null
+
+  useEffect(() => {
+    if (!fontPickerOpen) return
+
+    let cancelled = false
+
+    void Promise.all(
+      fontRegistry
+        .filter((font) => font.source === 'catalogue')
+        .map(async (font) => [font.id, await isFontCachedForOffline(font)] as const),
+    ).then((entries) => {
+      if (!cancelled) setCatalogueFontCache(Object.fromEntries(entries))
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [fontPickerOpen])
+
+  useEffect(() => {
+    if (!editingTextId) return
+
+    const editor = textEditorRef.current
+    if (!editor) return
+
+    editor.focus()
+    editor.setSelectionRange(editor.value.length, editor.value.length)
+  }, [editingTextId])
+
+  useEffect(() => {
+    if (editingTextId && selectedNodeId !== editingTextId) {
+      setEditingTextId(null)
+    }
+  }, [editingTextId, selectedNodeId])
   const colorValue =
     typeof selectedTextFill === 'string' && /^#[\da-f]{6}$/i.test(selectedTextFill)
       ? selectedTextFill
@@ -386,6 +457,52 @@ export function WorkspaceEditor({
     selectNodes(childIds)
   }, [commitDocument, selectNodes, selectedNodeIds, slide.root])
 
+  const deleteSelection = useCallback(() => {
+    if (selectedNodeIds.length === 0) return
+
+    const deleted = commitDocument((current) => removeNodes(current, selectedNodeIds))
+    if (deleted) selectNodes([])
+  }, [commitDocument, selectNodes, selectedNodeIds])
+
+  const beginTextEditing = useCallback(
+    (nodeId: string) => {
+      const entry = findNode(slide.root, nodeId)
+      if (!entry || entry.node.type !== 'text' || isEffectivelyLocked(entry)) return
+
+      selectNode(nodeId)
+      editGroup.current = false
+      setEditingTextId(nodeId)
+    },
+    [selectNode, slide.root],
+  )
+
+  const handleCanvasMenuAction = useCallback(
+    (action: string) => {
+      if (action === 'edit-text' && selectedNode?.type === 'text') {
+        beginTextEditing(selectedNode.id)
+      } else if (action === 'delete') {
+        deleteSelection()
+      }
+    },
+    [beginTextEditing, deleteSelection, selectedNode],
+  )
+
+  const handleCanvasContextMenu = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+
+      const nodeId = target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId
+      if (!nodeId) {
+        selectNode(null)
+        return
+      }
+      if (selectedNodeIds.includes(nodeId)) return
+      selectNode(nodeId)
+    },
+    [selectNode, selectedNodeIds],
+  )
+
   const enterSelectedGroup = useCallback(
     (groupId: string) => {
       const entry = findNode(slide.root, groupId)
@@ -425,6 +542,21 @@ export function WorkspaceEditor({
           target instanceof HTMLInputElement ||
           target instanceof HTMLTextAreaElement)
       ) {
+        return
+      }
+
+      if (
+        target instanceof HTMLElement &&
+        target.closest('button, a, select, [role="menuitem"]') &&
+        !target.closest('[data-node-id]')
+      ) {
+        return
+      }
+
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (selectedNodeIds.length === 0) return
+        event.preventDefault()
+        deleteSelection()
         return
       }
 
@@ -470,6 +602,7 @@ export function WorkspaceEditor({
     exitGroup,
     groupSelection,
     redo,
+    deleteSelection,
     selectedNodeIds.length,
     undo,
     ungroupSelection,
@@ -936,61 +1069,167 @@ export function WorkspaceEditor({
           >
             <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]">
               <div ref={stageRef} className="absolute inset-8 grid place-items-center">
-                <CanvasFrame
-                  className="aspect-video max-w-full border border-black/5 shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
-                  style={{ width: canvasWidth, background: slide.background }}
-                  onClick={(event) => {
-                    if (event.target === event.currentTarget) selectNode(null)
-                  }}
-                >
-                  <CanvasWorld
-                    className="h-[540px] w-[960px] origin-top-left"
-                    onClick={(event) => {
-                      if (event.target === event.currentTarget) selectNode(null)
-                    }}
-                  >
-                    <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
-                      <DomScene nodes={slide.root} />
-                    </div>
-                    {visibleEntries.map((entry) => {
-                      const node = entry.node
-                      const selected = selectedNodeIds.includes(node.id)
-                      const locked = isEffectivelyLocked(entry)
-                      return (
-                        <CanvasBox
-                          key={node.id}
-                          id={node.id}
-                          style={{
-                            zIndex: node.transform.zIndex,
-                            background: 'transparent',
-                          }}
-                          className={
-                            selected
-                              ? 'cursor-move outline outline-1 outline-[var(--accent)]'
-                              : 'cursor-default'
-                          }
-                          onDoubleClick={(event) => {
-                            if (node.type !== 'group' || locked) return
-                            event.stopPropagation()
-                            enterSelectedGroup(node.id)
+                <Menu onAction={handleCanvasMenuAction}>
+                  <MenuContextTrigger
+                    tabIndex={0}
+                    render={
+                      <CanvasFrame
+                        className="aspect-video max-w-full border border-black/5 shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
+                        style={{ width: canvasWidth, background: slide.background }}
+                        onContextMenuCapture={handleCanvasContextMenu}
+                        onClick={(event) => {
+                          if (event.target === event.currentTarget) selectNode(null)
+                        }}
+                      >
+                        <CanvasWorld
+                          className="h-[540px] w-[960px] origin-top-left"
+                          onClick={(event) => {
+                            if (event.target === event.currentTarget) selectNode(null)
                           }}
                         >
-                          <div className="h-full w-full bg-transparent" />
-                          {selected && selectedNodeIds.length === 1 && (
-                            <CanvasHandle
-                              id={node.id}
-                              edge="se"
-                              aria-label={`Resize ${node.name} from the bottom right`}
-                              tabIndex={locked ? -1 : 0}
-                              onPointerDown={(event) => event.stopPropagation()}
-                              className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-[var(--accent)] shadow"
-                            />
-                          )}
-                        </CanvasBox>
-                      )
-                    })}
-                  </CanvasWorld>
-                </CanvasFrame>
+                          <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
+                            <DomScene nodes={slide.root} />
+                          </div>
+                          {visibleEntries.map((entry) => {
+                            const node = entry.node
+                            const selected = selectedNodeIds.includes(node.id)
+                            const locked = isEffectivelyLocked(entry)
+                            const bounds = boxes[node.id]!
+                            const rotation = [
+                              ...entry.parents.map(
+                                (parent) => parent.transform.rotation,
+                              ),
+                              node.transform.rotation,
+                            ].reduce((total, value) => total + value, 0)
+
+                            return (
+                              <CanvasBox
+                                key={node.id}
+                                id={node.id}
+                                style={{
+                                  zIndex: node.transform.zIndex,
+                                  background: 'transparent',
+                                }}
+                                className={
+                                  selected
+                                    ? 'cursor-move outline outline-1 outline-[var(--accent)]'
+                                    : 'cursor-default'
+                                }
+                                onDoubleClick={(event) => {
+                                  if (locked) return
+                                  event.stopPropagation()
+                                  if (node.type === 'group') {
+                                    enterSelectedGroup(node.id)
+                                  } else if (node.type === 'text') {
+                                    beginTextEditing(node.id)
+                                  }
+                                }}
+                              >
+                                <div className="h-full w-full bg-transparent" />
+                                {editingTextId === node.id && node.type === 'text' ? (
+                                  <Textarea
+                                    ref={textEditorRef}
+                                    aria-label={`Edit ${node.name}`}
+                                    className="absolute z-10 resize-none rounded-none border border-dashed border-[var(--accent)] p-1 shadow-md focus-visible:ring-0"
+                                    wrap={node.typography.wrap ? 'soft' : 'off'}
+                                    value={node.text}
+                                    style={{
+                                      left: (bounds.width - node.transform.width) / 2,
+                                      top: (bounds.height - node.transform.height) / 2,
+                                      width: node.transform.width,
+                                      height: node.transform.height,
+                                      transform: `rotate(${rotation}deg)`,
+                                      transformOrigin: 'center center',
+                                      color: node.fill,
+                                      background: 'var(--surface)',
+                                      fontFamily: node.typography.fontFamily,
+                                      fontSize: `${node.typography.fontSize}px`,
+                                      fontWeight: node.typography.fontWeight,
+                                      letterSpacing: `${node.typography.letterSpacing}px`,
+                                      lineHeight: `${node.typography.fontSize * node.typography.lineHeight}px`,
+                                      textAlign: node.typography.textAlign,
+                                    }}
+                                    onPointerDown={(event) => event.stopPropagation()}
+                                    onContextMenu={(event) => event.stopPropagation()}
+                                    onFocus={() => {
+                                      editGroup.current = false
+                                    }}
+                                    onBlur={() => {
+                                      editGroup.current = false
+                                      setEditingTextId(null)
+                                    }}
+                                    onChange={(event) =>
+                                      updateSelectedText(
+                                        event.currentTarget.value,
+                                        event.currentTarget.selectionStart,
+                                        event.currentTarget.selectionEnd,
+                                      )
+                                    }
+                                    onSelect={(event) =>
+                                      recordTextSelection(
+                                        node.id,
+                                        event.currentTarget.selectionStart,
+                                        event.currentTarget.selectionEnd,
+                                      )
+                                    }
+                                    onKeyDown={(event) => {
+                                      if (
+                                        event.key === 'Escape' ||
+                                        ((event.metaKey || event.ctrlKey) &&
+                                          event.key === 'Enter')
+                                      ) {
+                                        event.preventDefault()
+                                        event.stopPropagation()
+                                        setEditingTextId(null)
+                                        editGroup.current = false
+                                      }
+                                    }}
+                                  />
+                                ) : null}
+                                {selected && selectedNodeIds.length === 1 && (
+                                  <CanvasHandle
+                                    id={node.id}
+                                    edge="se"
+                                    aria-label={`Resize ${node.name} from the bottom right`}
+                                    tabIndex={locked ? -1 : 0}
+                                    onPointerDown={(event) => event.stopPropagation()}
+                                    className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-[var(--accent)] shadow"
+                                  />
+                                )}
+                              </CanvasBox>
+                            )
+                          })}
+                        </CanvasWorld>
+                      </CanvasFrame>
+                    }
+                  />
+                  <MenuContent className="z-50 min-w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
+                    {selectedNode?.type === 'text' && (
+                      <MenuItem
+                        value="edit-text"
+                        disabled={!selectedEntry || isEffectivelyLocked(selectedEntry)}
+                        className="flex h-8 cursor-default items-center rounded px-2 text-xs outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                      >
+                        Edit text
+                      </MenuItem>
+                    )}
+                    {(selectedNode?.type === 'text' || selectedNodeIds.length > 0) && (
+                      <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
+                    )}
+                    <MenuItem
+                      value="delete"
+                      destructive
+                      shortcut="Delete"
+                      disabled={!canDeleteSelection}
+                      className="flex h-8 cursor-default items-center rounded px-2 text-xs text-[var(--accent-strong)] outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                    >
+                      Delete
+                      {selectedNodeIds.length > 1
+                        ? ` ${selectedNodeIds.length} layers`
+                        : ''}
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
               </div>
             </div>
           </CanvasRoot>
@@ -1076,21 +1315,24 @@ export function WorkspaceEditor({
                     <div className="space-y-2">
                       <label className="block space-y-1 text-[10px] text-[var(--foreground-muted)]">
                         <span>Link to a layer on another slide</span>
-                        <select
-                          aria-label="Layer to link on another slide"
-                          className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                          value={continuityTargetId}
-                          onChange={(event) =>
-                            setContinuityTargetId(event.target.value)
-                          }
+                        <Select
+                          value={continuityTargetId || undefined}
+                          onValueChange={setContinuityTargetId}
                         >
-                          <option value="">Choose a layer</option>
-                          {continuityTargets.map(({ slide: targetSlide, node }) => (
-                            <option key={node.id} value={node.id}>
-                              {targetSlide.title} · {node.name}
-                            </option>
-                          ))}
-                        </select>
+                          <SelectTrigger
+                            aria-label="Layer to link on another slide"
+                            className="h-8 text-[10px]"
+                          >
+                            <SelectValue placeholder="Choose a layer" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {continuityTargets.map(({ slide: targetSlide, node }) => (
+                              <SelectItem key={node.id} value={node.id}>
+                                {targetSlide.title} · {node.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </label>
                       <Button
                         type="button"
@@ -1124,23 +1366,27 @@ export function WorkspaceEditor({
                     Add a fade or motion offset. Present plays the timeline.
                   </p>
                   <div className="mb-3 flex items-center gap-2">
-                    <select
-                      aria-label="Animation property"
-                      className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-50"
+                    <Select
                       value={selectedAnimationProperty}
                       disabled={availableAnimationProperties.length === 0}
-                      onChange={(event) =>
-                        setNewAnimationProperty(
-                          event.target.value as AnimatableProperty,
-                        )
+                      onValueChange={(value) =>
+                        setNewAnimationProperty(value as AnimatableProperty)
                       }
                     >
-                      {availableAnimationProperties.map((property) => (
-                        <option key={property} value={property}>
-                          {animationPropertyLabel(property)}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger
+                        aria-label="Animation property"
+                        className="h-8 min-w-0 flex-1 text-[10px]"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {availableAnimationProperties.map((property) => (
+                          <SelectItem key={property} value={property}>
+                            {animationPropertyLabel(property)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <Button
                       type="button"
                       size="sm"
@@ -1270,67 +1516,87 @@ export function WorkspaceEditor({
                               </label>
                               <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
                                 <span>Trigger</span>
-                                <select
-                                  aria-label={`${animationPropertyLabel(track.property)} trigger`}
-                                  className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                                <Select
                                   value={
                                     track.trigger.type === 'on-click'
                                       ? 'on-click'
                                       : 'on-enter'
                                   }
-                                  onChange={(event) =>
+                                  onValueChange={(value) =>
                                     setAnimationTrigger(
                                       track,
-                                      event.target.value as 'on-enter' | 'on-click',
+                                      value as 'on-enter' | 'on-click',
                                     )
                                   }
                                 >
-                                  <option value="on-enter">On enter</option>
-                                  <option value="on-click">On click</option>
-                                </select>
+                                  <SelectTrigger
+                                    aria-label={`${animationPropertyLabel(track.property)} trigger`}
+                                    className="h-8 text-[10px]"
+                                  >
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="on-enter">On enter</SelectItem>
+                                    <SelectItem value="on-click">On click</SelectItem>
+                                  </SelectContent>
+                                </Select>
                               </label>
                               <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
                                 <span>Easing</span>
-                                <select
-                                  aria-label={`${animationPropertyLabel(track.property)} easing`}
-                                  className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                                <Select
                                   value={track.easing}
-                                  onChange={(event) =>
+                                  onValueChange={(value) =>
                                     updateAnimationTrack(track.id, (current) => ({
                                       ...current,
-                                      easing: event.target.value as Easing,
+                                      easing: value as Easing,
                                     }))
                                   }
                                 >
-                                  <option value="linear">Linear</option>
-                                  <option value="ease-in">Ease in</option>
-                                  <option value="ease-out">Ease out</option>
-                                  <option value="ease-in-out">Ease in and out</option>
-                                </select>
+                                  <SelectTrigger
+                                    aria-label={`${animationPropertyLabel(track.property)} easing`}
+                                    className="h-8 text-[10px]"
+                                  >
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="linear">Linear</SelectItem>
+                                    <SelectItem value="ease-in">Ease in</SelectItem>
+                                    <SelectItem value="ease-out">Ease out</SelectItem>
+                                    <SelectItem value="ease-in-out">
+                                      Ease in and out
+                                    </SelectItem>
+                                  </SelectContent>
+                                </Select>
                               </label>
                               {track.trigger.type === 'on-click' && (
                                 <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
                                   <span>Click step</span>
-                                  <select
-                                    aria-label={`${animationPropertyLabel(track.property)} click step`}
-                                    className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                                    value={track.trigger.sequence}
-                                    onChange={(event) =>
-                                      setAnimationSequence(
-                                        track.id,
-                                        Number(event.target.value),
-                                      )
+                                  <Select
+                                    value={String(track.trigger.sequence)}
+                                    onValueChange={(value) =>
+                                      setAnimationSequence(track.id, Number(value))
                                     }
                                   >
-                                    {Array.from(
-                                      { length: maxClickSequence },
-                                      (_, index) => index + 1,
-                                    ).map((sequence) => (
-                                      <option key={sequence} value={sequence}>
-                                        {sequence}
-                                      </option>
-                                    ))}
-                                  </select>
+                                    <SelectTrigger
+                                      aria-label={`${animationPropertyLabel(track.property)} click step`}
+                                      className="h-8 text-[10px]"
+                                    >
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {Array.from(
+                                        { length: maxClickSequence },
+                                        (_, index) => index + 1,
+                                      ).map((sequence) => (
+                                        <SelectItem
+                                          key={sequence}
+                                          value={String(sequence)}
+                                        >
+                                          {sequence}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
                                 </label>
                               )}
                               <label className="space-y-1 text-[9px] text-[var(--foreground-muted)]">
@@ -1482,32 +1748,71 @@ export function WorkspaceEditor({
                       </label>
                       <label>
                         <span className="sr-only">Font family</span>
-                        <select
-                          aria-label="Font family"
-                          className="h-7 max-w-24 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-50"
+                        <Select
                           value={fontFamilyValue}
                           disabled={!hasTextSelection}
-                          onFocus={() => {
-                            editGroup.current = false
-                          }}
-                          onChange={(event) =>
-                            applyTextStyle({ fontFamily: event.currentTarget.value })
+                          onOpenChange={setFontPickerOpen}
+                          onValueChange={(value) =>
+                            applyTextStyle({ fontFamily: value })
                           }
                         >
-                          {selectedFontFamily === 'mixed' ? (
-                            <option value="__mixed__">Mixed fonts</option>
-                          ) : null}
-                          {customFontFamily ? (
-                            <option value={customFontFamily}>
-                              {primaryFamily(customFontFamily)}
-                            </option>
-                          ) : null}
-                          {fontRegistry.map((font) => (
-                            <option key={font.id} value={font.stack}>
-                              {font.label}
-                            </option>
-                          ))}
-                        </select>
+                          <SelectTrigger
+                            aria-label="Font family"
+                            className="h-7 max-w-24 text-[10px]"
+                            onFocus={() => {
+                              editGroup.current = false
+                            }}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(selectedFontFamily === 'mixed' || customFontFamily) && (
+                              <>
+                                <SelectGroup>
+                                  <SelectLabel>Current</SelectLabel>
+                                  {selectedFontFamily === 'mixed' ? (
+                                    <SelectItem value="__mixed__">
+                                      Mixed fonts
+                                    </SelectItem>
+                                  ) : null}
+                                  {customFontFamily ? (
+                                    <SelectItem value={customFontFamily}>
+                                      {primaryFamily(customFontFamily)}
+                                    </SelectItem>
+                                  ) : null}
+                                </SelectGroup>
+                                <SelectSeparator />
+                              </>
+                            )}
+                            {(
+                              [
+                                ['bundled', 'Core'],
+                                ['catalogue', 'Catalogue'],
+                                ['system', 'System'],
+                              ] as const
+                            ).map(([source, label]) => {
+                              const fonts = fontRegistry.filter(
+                                (font) => font.source === source,
+                              )
+                              if (fonts.length === 0) return null
+
+                              return (
+                                <SelectGroup key={source}>
+                                  <SelectLabel>{label}</SelectLabel>
+                                  {fonts.map((font) => (
+                                    <SelectItem key={font.id} value={font.stack}>
+                                      {font.label}
+                                      {font.source === 'catalogue' &&
+                                      catalogueFontCache[font.id] === false
+                                        ? ' · Not downloaded yet'
+                                        : ''}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              )
+                            })}
+                          </SelectContent>
+                        </Select>
                       </label>
                     </div>
                     <label className="mt-3 block space-y-1 text-[10px] text-[var(--foreground-muted)]">
