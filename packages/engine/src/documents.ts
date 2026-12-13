@@ -1,4 +1,4 @@
-import type { PresentationDocument, Slide } from './index.ts'
+import { rendererFixture, type PresentationDocument, type Slide } from './index.ts'
 
 /**
  * Whole-deck helpers for the deck library (ADR 0013). Pure: ids come from
@@ -32,7 +32,8 @@ export function createBlankDocument(options: {
   format?: PresentationDocument['format']
 }): PresentationDocument {
   return {
-    schemaVersion: 4,
+    // The current schema, whatever it is: the fixture is always kept at it.
+    schemaVersion: rendererFixture.schemaVersion,
     id: options.id,
     title: options.title?.trim() || DEFAULT_DECK_TITLE,
     format: options.format ?? DEFAULT_FORMAT,

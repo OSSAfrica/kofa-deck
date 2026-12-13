@@ -11,7 +11,7 @@ import {
 
 test('a blank deck has one empty slide and the default title and format', () => {
   const deck = createBlankDocument({ id: 'd1', slideId: 's1' })
-  assert.equal(deck.schemaVersion, 4)
+  assert.equal(deck.schemaVersion, rendererFixture.schemaVersion)
   assert.equal(deck.title, DEFAULT_DECK_TITLE)
   assert.deepEqual(deck.format, { type: 'fixed', width: 960, height: 540 })
   assert.equal(deck.slides.length, 1)
