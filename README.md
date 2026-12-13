@@ -1,63 +1,90 @@
 # Kofa Deck
 
-An open source presentation studio, starting as a browser-based Creative Engine Lab. Desktop packaging is intentionally out of scope for this milestone.
+**An open-source, motion-first presentation studio that works offline and keeps your decks on your device.**
+
+Kofa Deck aims for the creative polish of Pitch, the precision of Figma and the presentation quality of Keynote, with the freedom of open-source software: offline editing, portable documents and independent hosting. The editor is simple by default, with advanced controls one click away for anyone who wants them.
+
+> **Status: early prototype.** The editor and presenting work in the browser today. Accounts, collaboration, AI, export and desktop apps are planned but not built yet. Expect breaking changes.
+
+## What works today
+
+- **Editor** (`/workspace`): slides, text and shapes, nested groups, mixed text styles, undo and redo, and a right-click menu. Animations and slide transitions are chosen from picture cards, with exact controls behind an Advanced switch in each section.
+- **Element animations:** Fade in and Slide up, down, left or right, at Slow, Normal or Fast. Each can play on click, with or after the previous one, or when the slide appears; there's an order list and an in-panel preview.
+- **Slide transitions:**
+  - **Push:** the next slide pushes the current one away.
+  - **Cover:** the next slide slides over the current one.
+  - **Fade.**
+  - **None.**
+  - **Smart move:** elements linked across slides morph into their new place, for example after Duplicate slide.
+- **Presenting** (`/present`): full screen, keyboard and click navigation, animation steps, deep links to a slide, and fullscreen.
+- **Local-first:** decks autosave to the browser with crash recovery, warn when another tab has changed the same deck, and keep working offline after one visit. An in-app prompt offers new versions instead of swapping code under you.
+- **Fonts:** a bundled open-licence core set (Fraunces, Source Serif 4, Instrument Sans, Bricolage Grotesque, Plus Jakarta Sans, IBM Plex Mono), more families downloaded on first use, and system fallbacks. Everything is served from Kofa's own origin.
 
 ## Run it
 
+Requires Node 22+ and pnpm 10.
+
 ```sh
 pnpm install
-pnpm dev            # web app on http://localhost:3000
-pnpm test           # engine, persistence and web unit tests (Node test runner)
-pnpm format:check   # oxfmt
-pnpm build          # production build into apps/web/dist
-pnpm --filter @kofa/web start   # serve the production build (vite preview)
+pnpm dev                         # http://localhost:3000
+pnpm test                        # engine, persistence and web unit tests
+pnpm format:check                # oxfmt
+pnpm build                       # production build into apps/web/dist
+pnpm --filter @kofa/web start    # serve the production build
 ```
 
-The offline service worker only registers in production builds, so try offline behaviour with `build` and `start`, not `dev`.
+Offline support registers only in production builds, so try it with `build` and `start`.
 
-## What's here
+| Route             | What it is                                           |
+| ----------------- | ---------------------------------------------------- |
+| `/workspace`      | The editor                                           |
+| `/present`        | Full-screen presenting (`?slide=3` opens slide 3)    |
+| `/animate-lab`    | The Animate panel and transition picker on their own |
+| `/continuity-lab` | Play, scrub and inspect one Smart move transition    |
+| `/renderer-lab`   | The same scene in DOM and SVG, side by side          |
+| `/`               | Lab home                                             |
 
-| Route             | What it is                                                                                                                                                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/workspace`      | The editor prototype: slide rail, canvas, inspector, rich text formatting, undo and redo, and autosave to this device with recovery and stale-tab conflict handling.                                                              |
-| `/present`        | Full-screen presenting with continuity transitions and saved animation timelines. Advancing with arrows, Space, Enter or click fires animation steps before changing slides. `?slide=` deep links; F for fullscreen, Esc to exit. |
-| `/continuity-lab` | Play, scrub and inspect one continuity transition.                                                                                                                                                                                |
-| `/renderer-lab`   | The same scene rendered through DOM and SVG, for comparison.                                                                                                                                                                      |
-| `/`               | Lab home.                                                                                                                                                                                                                         |
+## How it's built
 
-Decks are saved in the browser (IndexedDB) and the app keeps working offline after one online visit.
+A pnpm workspace (no Turborepo):
 
-## Packages
+- **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage. It covers:
+  - the versioned document model (schema 3: nested groups, styled text runs, per-slide animation timelines);
+  - editing commands and undo history;
+  - text layout;
+  - the scene graph (world and local space, group and ungroup, hit-testing);
+  - the deterministic motion timeline, animation presets and slide transitions;
+  - Smart move continuity;
+  - the font registry.
+- **`packages/persistence`** (`@kofa/persistence`): revisioned, checksummed snapshots on a small key-value adapter, with crash recovery, schema migrations, a save guard and stale-tab detection. It has memory and IndexedDB adapters.
+- **`apps/web`** (`@kofa/web`): TanStack Start with Tailwind CSS, shadcn/ui, Reicon icons, Zustand for UI state and UI SDK for canvas interactions.
 
-- **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage.
-  - The versioned document model: schema 3, with nested groups and per-slide animation timelines.
-  - Editing commands and undo history.
-  - Text layout, including styled runs.
-  - The deterministic motion timeline.
-  - Cross-slide continuity, including duplicate, link and unlink.
-  - The scene graph: matrices, world and local space, group, ungroup, reparent and hit-testing.
-  - The font registry.
-- **`packages/persistence`** (`@kofa/persistence`): revisioned, checksummed local snapshots on a small key-value adapter, with crash recovery, schema migrations and stale-tab detection. It ships memory and IndexedDB adapters.
-- **`apps/web`** (`@kofa/web`): the TanStack Start app, using Tailwind CSS, shadcn/ui, Reicon, Zustand for transient UI state, and UI SDK for canvas interactions.
+Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 
-## Decisions
+| ADR                                                       | Decision                              | Status   |
+| --------------------------------------------------------- | ------------------------------------- | -------- |
+| [0001](docs/adr/0001-browser-first-engine-lab.md)         | Browser-first engine lab              | Accepted |
+| [0002](docs/adr/0002-shared-text-layout-for-renderers.md) | Shared text layout for renderers      | Accepted |
+| [0003](docs/adr/0003-deterministic-motion-timeline.md)    | Deterministic motion timeline         | Accepted |
+| [0004](docs/adr/0004-local-persistence-and-recovery.md)   | Local persistence and recovery        | Accepted |
+| [0005](docs/adr/0005-cross-slide-continuity.md)           | Cross-slide continuity (Smart move)   | Accepted |
+| [0006](docs/adr/0006-offline-app-loading.md)              | Offline app loading and update prompt | Accepted |
+| [0007](docs/adr/0007-rich-text-runs-and-fonts.md)         | Rich text runs and fonts              | Accepted |
+| [0008](docs/adr/0008-nested-groups.md)                    | Nested groups                         | Accepted |
+| [0009](docs/adr/0009-slide-animation-authoring.md)        | Slide animation authoring             | Accepted |
+| [0010](docs/adr/0010-font-delivery.md)                    | Font delivery                         | Accepted |
+| [0012](docs/adr/0012-simple-by-default-editor.md)         | Simple-by-default editor              | Accepted |
 
-Architecture decisions are recorded in [`docs/adr`](docs/adr):
+ADR 0011 (lists, per-slide transitions, Exit animations, Grow and Shrink, as one schema bump) is being planned.
 
-| ADR  | Topic                            | Status   |
-| ---- | -------------------------------- | -------- |
-| 0001 | Browser-first engine lab         | Accepted |
-| 0002 | Shared text layout for renderers | Accepted |
-| 0003 | Deterministic motion timeline    | Accepted |
-| 0004 | Local persistence and recovery   | Accepted |
-| 0005 | Cross-slide continuity           | Accepted |
-| 0006 | Offline app loading              | Accepted |
-| 0007 | Rich text runs and fonts         | Accepted |
-| 0008 | Nested groups                    | Accepted |
-| 0009 | Slide animation authoring        | Accepted |
+## Roadmap
 
-## Working on this repository
+Next up: bullet and numbered lists, per-slide transitions, Exit animations, and a home screen of recent decks. Later: images and media, export to PDF and PowerPoint, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
 
-- pnpm workspaces, no Turborepo. Keep the engine free of UI framework, browser, database and host APIs.
-- Two coding agents (Codex and Claude Code) work here at the same time. Read [`docs/agent-coordination.md`](docs/agent-coordination.md) and [`AGENTS.md`](AGENTS.md) before editing: claim a file area first, and log any change to shared files.
-- Reusable agent skills live in `agent-skills/`; `.claude/skills` and `.opencode/skills` point to them.
+## Contributing
+
+The project is in an early, fast-moving phase. Read [`AGENTS.md`](AGENTS.md) for the repository rules: keep the engine free of UI, browser and storage APIs; use shadcn/ui and Reicon for controls; and use plain language in the UI ([`docs/design/ui-copy.md`](docs/design/ui-copy.md)). Two coding agents (Codex and Claude Code) work in this repository at the same time and coordinate through [`docs/agent-coordination.md`](docs/agent-coordination.md); contributors can follow the same convention of claiming an area before editing it. Reusable agent skills live in `agent-skills/`; `.claude/skills` and `.opencode/skills` point to them.
+
+## Licence
+
+Not chosen yet. [`IDEA.MD`](IDEA.MD) §32 compares Apache 2.0 and AGPL. Until a `LICENSE` file is added, default copyright applies, so please ask before reusing the code.
