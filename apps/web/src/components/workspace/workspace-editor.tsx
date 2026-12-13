@@ -70,6 +70,7 @@ import {
   type AnimationTimeline,
   type AnimationTrack,
   type Easing,
+  type FontDefinition,
   type PresentationDocument,
   type SceneNode,
   type TextNode,
@@ -97,7 +98,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { isFontCachedForOffline } from '@/lib/fonts/load-fonts'
+import { isFontCachedForOffline, loadCatalogueFont } from '@/lib/fonts/load-fonts'
 import {
   CanvasBox,
   CanvasFrame,
@@ -144,6 +145,7 @@ export function WorkspaceEditor({
   const [catalogueFontCache, setCatalogueFontCache] = useState<Record<string, boolean>>(
     {},
   )
+  const catalogueFontLoads = useRef(new Set<string>())
   const [editingTextId, setEditingTextId] = useState<string | null>(null)
   const textEditorRef = useRef<HTMLTextAreaElement>(null)
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
@@ -272,6 +274,15 @@ export function WorkspaceEditor({
     selectedFontFamily === 'mixed' ? '__mixed__' : selectedFontFamily
   const customFontFamily =
     typeof selectedFontFamily === 'string' && !selectedFont ? selectedFontFamily : null
+
+  const previewFont = useCallback((font: FontDefinition) => {
+    if (font.source !== 'catalogue' || catalogueFontLoads.current.has(font.id)) return
+
+    catalogueFontLoads.current.add(font.id)
+    void loadCatalogueFont(font.id).catch(() => {
+      catalogueFontLoads.current.delete(font.id)
+    })
+  }, [])
 
   useEffect(() => {
     if (!fontPickerOpen) return
@@ -1800,7 +1811,13 @@ export function WorkspaceEditor({
                                 <SelectGroup key={source}>
                                   <SelectLabel>{label}</SelectLabel>
                                   {fonts.map((font) => (
-                                    <SelectItem key={font.id} value={font.stack}>
+                                    <SelectItem
+                                      key={font.id}
+                                      value={font.stack}
+                                      style={{ fontFamily: font.stack }}
+                                      onPointerMove={() => previewFont(font)}
+                                      onFocus={() => previewFont(font)}
+                                    >
                                       {font.label}
                                       {font.source === 'catalogue' &&
                                       catalogueFontCache[font.id] === false
