@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { rendererFixture, type PresentationDocument } from '@kofa/engine'
+import {
+  animationPresetIds,
+  applyAnimationPreset,
+  rendererFixture,
+  type PresentationDocument,
+} from '@kofa/engine'
 import {
   FutureSchemaError,
   InvalidDocumentError,
@@ -786,4 +791,23 @@ test('the validator enforces the ADR 0011 rules', () => {
   for (const [name, deck] of cases) {
     assert.equal(isPresentationDocument(deck), false, name)
   }
+})
+
+test('every animation preset, start and speed passes the save guard', () => {
+  const base = { ...rendererFixture.slides[0]!, timeline: { tracks: [] } }
+  for (const preset of animationPresetIds)
+    for (const start of [
+      'on-enter',
+      'on-click',
+      'with-previous',
+      'after-previous',
+    ] as const)
+      for (const speed of ['slow', 'normal', 'fast'] as const) {
+        const slide = applyAnimationPreset(base, 'orb', preset, { start, speed })
+        assert.equal(
+          isPresentationDocument({ ...rendererFixture, slides: [slide] }),
+          true,
+          `${preset} ${start} ${speed}`,
+        )
+      }
 })

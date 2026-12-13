@@ -305,6 +305,14 @@ const PRESET_MOTION: Record<string, Keyframe[]> = {
     { opacity: 0, transform: 'translateX(-70%)' },
     { opacity: 1, transform: 'translateX(0)' },
   ],
+  grow: [
+    { opacity: 0, transform: 'scale(0.85)' },
+    { opacity: 1, transform: 'scale(1)' },
+  ],
+  shrink: [
+    { opacity: 0, transform: 'scale(1.15)' },
+    { opacity: 1, transform: 'scale(1)' },
+  ],
 }
 
 /** Strong ease-out (animate skill): previews should start fast, like the real thing. */

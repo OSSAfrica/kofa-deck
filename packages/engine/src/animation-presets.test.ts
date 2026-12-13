@@ -150,3 +150,23 @@ test('resequenceClicks leaves an already ordered slide untouched', () => {
   const slide = applyAnimationPreset(base, 'headline', 'fade-in')
   assert.equal(resequenceClicks(slide), slide)
 })
+
+test('Grow and Shrink start near full size, fade in and settle at the authored size', () => {
+  for (const [preset, from] of [
+    ['grow', 0.85],
+    ['shrink', 1.15],
+  ] as const) {
+    const slide = applyAnimationPreset(base, 'orb', preset, { start: 'on-enter' })
+    assert.deepEqual(animationPresetOf(slide, 'orb'), {
+      preset,
+      speed: 'normal',
+      start: 'on-enter',
+    })
+    const orbAt = (time: number) =>
+      poseSlide(slide, time).root.find((node) => node.id === 'orb')!.transform
+    assert.equal(orbAt(0).scale, from)
+    assert.equal(orbAt(0).opacity, 0)
+    assert.equal(orbAt(5000).scale, 1)
+    assert.equal(orbAt(5000).opacity, 1)
+  }
+})

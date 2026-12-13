@@ -13,7 +13,8 @@ import type {
  * A node's animation is the contiguous block of tracks that target it. The
  * first track carries the chosen start (on enter, on click, with or after the
  * previous animation); the rest run with it. Position and rotation keyframes
- * are offsets from the authored transform; opacity is absolute.
+ * are offsets from the authored transform, scale keyframes multiply the
+ * authored scale, and opacity is absolute.
  */
 
 export type AnimationPresetId =
@@ -22,6 +23,8 @@ export type AnimationPresetId =
   | 'slide-down'
   | 'slide-left'
   | 'slide-right'
+  | 'grow'
+  | 'shrink'
 export type AnimationSpeed = 'slow' | 'normal' | 'fast'
 export type AnimationStart = AnimationTrigger['type']
 
@@ -31,6 +34,8 @@ export const animationPresetIds: readonly AnimationPresetId[] = [
   'slide-down',
   'slide-left',
   'slide-right',
+  'grow',
+  'shrink',
 ]
 
 export const animationSpeedMs: Record<AnimationSpeed, number> = {
@@ -41,6 +46,13 @@ export const animationSpeedMs: Record<AnimationSpeed, number> = {
 
 /** How far slide presets travel, in slide units (a 960 × 540 slide is the reference). */
 export const SLIDE_DISTANCE = 80
+
+/**
+ * Where Grow and Shrink start, as a multiple of the authored size (ADR 0011).
+ * Close to 1 on purpose: nothing appears from nothing, it settles into place.
+ */
+export const GROW_FROM = 0.85
+export const SHRINK_FROM = 1.15
 
 const PRESET_EASING: Easing = 'ease-out'
 
@@ -63,6 +75,14 @@ const recipes: Record<AnimationPresetId, PresetRecipe> = {
   'slide-right': [
     { property: 'opacity', from: 0, to: 1 },
     { property: 'x', from: -SLIDE_DISTANCE, to: 0 },
+  ],
+  grow: [
+    { property: 'opacity', from: 0, to: 1 },
+    { property: 'scale', from: GROW_FROM, to: 1 },
+  ],
+  shrink: [
+    { property: 'opacity', from: 0, to: 1 },
+    { property: 'scale', from: SHRINK_FROM, to: 1 },
   ],
 }
 

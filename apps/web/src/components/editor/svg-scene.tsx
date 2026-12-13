@@ -25,6 +25,15 @@ export function SvgScene({
   )
 }
 
+/** Rotation and visual scale (ADR 0011), both about the point (cx, cy). */
+function aboutCentre(rotation: number, scale: number, cx: number, cy: number) {
+  const parts: string[] = []
+  if (rotation) parts.push(`rotate(${rotation} ${cx} ${cy})`)
+  if (scale !== 1)
+    parts.push(`translate(${cx} ${cy}) scale(${scale}) translate(${-cx} ${-cy})`)
+  return parts.length ? parts.join(' ') : undefined
+}
+
 export const SvgSceneNode = memo(function SvgSceneNode({
   node,
   onSelectNode,
@@ -34,12 +43,12 @@ export const SvgSceneNode = memo(function SvgSceneNode({
 }) {
   if (!node.visible) return null
   const { x, y, width, height, rotation, opacity } = node.transform
-  const rotate = rotation
-    ? `rotate(${rotation} ${x + width / 2} ${y + height / 2})`
-    : undefined
+  const scale = node.transform.scale ?? 1
+  const rotate = aboutCentre(rotation, scale, x + width / 2, y + height / 2)
 
   if (node.type === 'group') {
-    const local = `translate(${x} ${y})${rotation ? ` rotate(${rotation} ${width / 2} ${height / 2})` : ''}`
+    const inner = aboutCentre(rotation, scale, width / 2, height / 2)
+    const local = `translate(${x} ${y})${inner ? ` ${inner}` : ''}`
     return (
       <g
         transform={local}

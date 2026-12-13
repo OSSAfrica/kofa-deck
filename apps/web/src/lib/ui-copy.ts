@@ -12,6 +12,8 @@ export const elementAnimationLabels = {
   'slide-down': { label: 'Slide down', hint: 'Drops into place' },
   'slide-left': { label: 'Slide left', hint: 'Comes in from the right' },
   'slide-right': { label: 'Slide right', hint: 'Comes in from the left' },
+  grow: { label: 'Grow', hint: 'Grows gently into place' },
+  shrink: { label: 'Shrink', hint: 'Settles down to size' },
   custom: { label: 'Custom', hint: 'Edited in Advanced' },
 } as const
 
