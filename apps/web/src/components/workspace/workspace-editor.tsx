@@ -57,6 +57,7 @@ import {
   nearestWeight,
   primaryFamily,
   rangeStyleValue,
+  renameDocument,
   paragraphStyles,
   rendererFixture,
   resizeGroup,
@@ -188,6 +189,7 @@ export function WorkspaceEditor({
   const historyRef = useRef(history)
   const documentRef = useRef(document)
   const editGroup = useRef(false)
+  const [titleDraft, setTitleDraft] = useState(document.title)
   const [textSelection, setTextSelection] = useState({
     nodeId: '',
     start: 0,
@@ -209,6 +211,7 @@ export function WorkspaceEditor({
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [continuityTargetId, setContinuityTargetId] = useState('')
   useEffect(() => setContinuityTargetId(''), [selectedNodeId, selectedSlideId])
+  useEffect(() => setTitleDraft(document.title), [document.title])
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
   const presentSlide = document.slides.findIndex((item) => item.id === slide.id) + 1
@@ -1097,16 +1100,19 @@ export function WorkspaceEditor({
           <Input
             aria-label="Presentation title"
             className="h-8 min-w-24 max-w-56 border-transparent bg-transparent px-2 text-sm shadow-none hover:border-[var(--border)] focus-visible:border-[var(--border)]"
-            value={document.title}
+            value={titleDraft}
             onFocus={() => {
               editGroup.current = false
             }}
             onBlur={() => {
               editGroup.current = false
+              commitDocument((current) => renameDocument(current, titleDraft))
             }}
-            onChange={(event) =>
-              commitEdit((current) => ({ ...current, title: event.target.value }))
-            }
+            onChange={(event) => setTitleDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setTitleDraft(document.title)
+              if (event.key === 'Enter') event.currentTarget.blur()
+            }}
           />
         </div>
 
