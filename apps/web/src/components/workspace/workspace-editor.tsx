@@ -1,9 +1,14 @@
 'use client'
 
 import {
+  ArrowDown3,
   ArrowLeft,
+  ArrowUp3,
   Bold,
   ChevronRight,
+  Copy,
+  DocumentCopy,
+  Edit2,
   Gallery,
   Group,
   Italic,
@@ -16,17 +21,21 @@ import {
   Shapes3,
   Sliders,
   TextTool,
+  Trash,
   Undo,
   Underline,
   UnorderedList,
 } from 'reicon-react'
 import {
+  createMenuController,
   Menu,
   MenuContent,
   MenuContextTrigger,
   MenuItem,
+  MenuItemIcon,
   MenuSeparator,
 } from '@ui-sdk/react/menu'
+import type { HotkeyChord } from '@tanstack/react-hotkeys'
 import { Link as RouterLink } from '@tanstack/react-router'
 import {
   Tree,
@@ -133,7 +142,7 @@ import { cn } from '@/lib/utils'
 import { CanvasZoomControl } from './canvas-zoom'
 import { SharePopover } from '@/components/export/share-popover'
 import { CanvasContextMenu, type CanvasMenuAction } from './canvas-context-menu'
-import { ShortcutTip } from '@/components/ui/shortcut'
+import { Shortcut, ShortcutTip } from '@/components/ui/shortcut'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
 import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable'
 import {
@@ -349,6 +358,7 @@ export function WorkspaceEditor({
   const [editingTextId, setEditingTextId] = useState<string | null>(null)
   const textEditorRef = useRef<HTMLTextAreaElement>(null)
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
+  const [layerMenu] = useState(() => createMenuController<LayerMenuPayload>())
   const [positionAdvanced, , togglePositionAdvanced] =
     useAdvancedSection('design.position')
   const [shapeFill, setShapeFill] = useState<string>(SHAPE_COLORS[1].value)
@@ -1240,6 +1250,38 @@ export function WorkspaceEditor({
     if (entry.node.type === 'group') return enterSelectedGroup(nodeId)
     selectFromLayers([nodeId])
     setActivePanel('design')
+  }
+
+  const handleLayerMenuAction = (action: string) => {
+    const nodeId = layerMenu.getPayload()?.nodeId
+    if (!nodeId) return
+
+    switch (action) {
+      case 'edit':
+        return activateLayer(nodeId)
+      case 'rename':
+        return setRenamingLayerId(nodeId)
+      case 'copy':
+        return void copySelection()
+      case 'duplicate':
+        return void duplicateSelection()
+      case 'bring-to-front':
+        return arrangeSelectedNode('front')
+      case 'send-to-back':
+        return arrangeSelectedNode('back')
+      case 'group':
+        return groupSelection()
+      case 'ungroup':
+        return ungroupSelection()
+      case 'delete':
+        return deleteSelection()
+    }
+  }
+
+  const selectLayerFromContextMenu = (nodeId: string) => {
+    if (selectedNodeIds.includes(nodeId)) return
+    layerAnchor.current = nodeId
+    selectNode(nodeId)
   }
 
   const selectFromLayers = useCallback(
@@ -2976,28 +3018,129 @@ export function WorkspaceEditor({
                     <div className="min-h-0 flex-1 overflow-y-auto p-3">
                       {slide.root.length > 0 ? (
                         <>
-                          <Tree
-                            aria-label="Slide layers"
-                            aria-describedby={`layer-order-help-${slide.id}`}
-                            className="space-y-0.5"
-                            items={layerItems}
-                            mode="multiple"
-                            value={selectedNodeIds}
-                            onValueChange={onLayersChange}
-                            expanded={expandedGroups}
-                            onExpandedChange={setExpandedGroups}
-                            expandOnPress={false}
-                          >
-                            <LayerTreeItems
-                              nodes={slide.root}
-                              lockedIds={lockedLayerIds}
-                              onReorder={reorderLayers}
-                              renamingId={renamingLayerId}
-                              onStartRename={setRenamingLayerId}
-                              onRename={renameLayer}
-                              onActivate={activateLayer}
-                            />
-                          </Tree>
+                          <Menu controller={layerMenu} onAction={handleLayerMenuAction}>
+                            <Tree
+                              aria-label="Slide layers"
+                              aria-describedby={`layer-order-help-${slide.id}`}
+                              className="space-y-0.5"
+                              items={layerItems}
+                              mode="multiple"
+                              value={selectedNodeIds}
+                              onValueChange={onLayersChange}
+                              expanded={expandedGroups}
+                              onExpandedChange={setExpandedGroups}
+                              expandOnPress={false}
+                            >
+                              <LayerTreeItems
+                                nodes={slide.root}
+                                lockedIds={lockedLayerIds}
+                                menu={layerMenu}
+                                onContextMenu={selectLayerFromContextMenu}
+                                onReorder={reorderLayers}
+                                renamingId={renamingLayerId}
+                                onStartRename={setRenamingLayerId}
+                                onRename={renameLayer}
+                                onActivate={activateLayer}
+                              />
+                            </Tree>
+                            <MenuContent<LayerMenuPayload> className="z-50 min-w-52 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+                              {(state) => {
+                                const nodeId = state.payload?.nodeId
+                                const entry = nodeId
+                                  ? findNode(slide.root, nodeId)
+                                  : null
+                                const node = entry?.node
+                                const locked = !entry || isEffectivelyLocked(entry)
+
+                                return (
+                                  <>
+                                    {node?.type === 'text' ? (
+                                      <>
+                                        <LayerMenuItem
+                                          value="edit"
+                                          icon={Edit2}
+                                          disabled={locked}
+                                        >
+                                          Edit text
+                                        </LayerMenuItem>
+                                        <LayerMenuSeparator />
+                                      </>
+                                    ) : null}
+                                    <LayerMenuItem
+                                      value="rename"
+                                      icon={Edit2}
+                                      disabled={locked}
+                                    >
+                                      Rename
+                                    </LayerMenuItem>
+                                    <LayerMenuItem
+                                      value="copy"
+                                      icon={Copy}
+                                      disabled={locked}
+                                      shortcut="Mod+C"
+                                    >
+                                      Copy
+                                    </LayerMenuItem>
+                                    <LayerMenuItem
+                                      value="duplicate"
+                                      icon={DocumentCopy}
+                                      disabled={locked}
+                                      shortcut="Mod+D"
+                                    >
+                                      Duplicate
+                                    </LayerMenuItem>
+                                    <LayerMenuSeparator />
+                                    <LayerMenuItem
+                                      value="bring-to-front"
+                                      icon={ArrowUp3}
+                                      disabled={locked}
+                                    >
+                                      Bring to front
+                                    </LayerMenuItem>
+                                    <LayerMenuItem
+                                      value="send-to-back"
+                                      icon={ArrowDown3}
+                                      disabled={locked}
+                                    >
+                                      Send to back
+                                    </LayerMenuItem>
+                                    {selectedNodeIds.length > 1 ? (
+                                      <LayerMenuItem
+                                        value="group"
+                                        icon={Group}
+                                        disabled={lockedLayerIds.some((id) =>
+                                          selectedNodeIds.includes(id),
+                                        )}
+                                        shortcut="Mod+G"
+                                      >
+                                        Group selection
+                                      </LayerMenuItem>
+                                    ) : null}
+                                    {node?.type === 'group' ? (
+                                      <LayerMenuItem
+                                        value="ungroup"
+                                        icon={Layers}
+                                        disabled={locked}
+                                        shortcut="Mod+Shift+G"
+                                      >
+                                        Ungroup
+                                      </LayerMenuItem>
+                                    ) : null}
+                                    <LayerMenuSeparator />
+                                    <LayerMenuItem
+                                      value="delete"
+                                      icon={Trash}
+                                      disabled={!canDeleteSelection}
+                                      destructive
+                                      shortcut="Delete"
+                                    >
+                                      Delete
+                                    </LayerMenuItem>
+                                  </>
+                                )
+                              }}
+                            </MenuContent>
+                          </Menu>
                           <p id={`layer-order-help-${slide.id}`} className="sr-only">
                             Drag a layer to change its front-to-back order. With the
                             keyboard, focus a layer, press Space, use the arrow keys,
@@ -3213,9 +3356,13 @@ function hideNode(nodes: SceneNode[], nodeId: string | null): SceneNode[] {
   )
 }
 
+type LayerMenuPayload = { nodeId: string }
+
 type LayerTreeItemsProps = {
   nodes: readonly SceneNode[]
   lockedIds: string[]
+  menu: ReturnType<typeof createMenuController<LayerMenuPayload>>
+  onContextMenu: (nodeId: string) => void
   onReorder: (orderedFrontToBack: string[]) => void
   renamingId: string | null
   onStartRename: (nodeId: string) => void
@@ -3229,6 +3376,8 @@ function LayerTreeItems(props: LayerTreeItemsProps) {
   const {
     nodes,
     lockedIds,
+    menu,
+    onContextMenu,
     onReorder,
     renamingId,
     onStartRename,
@@ -3262,69 +3411,126 @@ function LayerTreeItems(props: LayerTreeItemsProps) {
                 : Shapes3
 
           return (
-            <LayerOrderItem
+            <MenuContextTrigger
               key={node.id}
-              value={node.id}
-              className="cursor-grab active:cursor-grabbing data-[dragging]:opacity-40"
+              controller={menu}
+              payload={{ nodeId: node.id }}
+              tabIndex={-1}
+              className="contents"
+              onContextMenu={() => onContextMenu(node.id)}
             >
-              <TreeItem
+              <LayerOrderItem
                 value={node.id}
-                className="rounded outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                className="cursor-grab active:cursor-grabbing data-[dragging]:opacity-40"
               >
-                <TreeItemLabel className="flex h-8 cursor-default select-none items-center gap-1.5 rounded px-1.5 text-[10px] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] data-[selected]:bg-[#f1e7e0] data-[selected]:text-[#864a36]">
-                  {branch ? (
-                    <TreeItemIndicator className="grid size-4 shrink-0 place-items-center">
-                      <ChevronRight
-                        size={12}
-                        weight="Outline"
-                        className="transition-transform data-[expanded]:rotate-90"
-                      />
-                    </TreeItemIndicator>
-                  ) : (
-                    <span className="w-4 shrink-0" />
-                  )}
-                  <span
-                    title={
-                      branch ? 'Double-click to open the group' : 'Double-click to edit'
-                    }
-                    className="grid shrink-0 place-items-center"
-                    onDoubleClick={(event) => {
-                      event.stopPropagation()
-                      onActivate(node.id)
-                    }}
-                  >
-                    <Icon size={13} weight="Outline" />
-                  </span>
-                  {renamingId === node.id ? (
-                    <LayerNameField
-                      name={node.name}
-                      onDone={(name) => onRename(node.id, name)}
-                    />
-                  ) : (
+                <TreeItem
+                  value={node.id}
+                  className="rounded outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                >
+                  <TreeItemLabel className="flex h-8 cursor-default select-none items-center gap-1.5 rounded px-1.5 text-[10px] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] data-[selected]:bg-[#f1e7e0] data-[selected]:text-[#864a36]">
+                    {branch ? (
+                      <TreeItemIndicator className="grid size-4 shrink-0 place-items-center">
+                        <ChevronRight
+                          size={12}
+                          weight="Outline"
+                          className="transition-transform data-[expanded]:rotate-90"
+                        />
+                      </TreeItemIndicator>
+                    ) : (
+                      <span className="w-4 shrink-0" />
+                    )}
                     <span
-                      className="truncate"
-                      title="Double-click to rename"
+                      title={
+                        branch
+                          ? 'Double-click to open the group'
+                          : 'Double-click to edit'
+                      }
+                      className="grid shrink-0 place-items-center"
                       onDoubleClick={(event) => {
                         event.stopPropagation()
-                        onStartRename(node.id)
+                        onActivate(node.id)
                       }}
                     >
-                      {node.name}
+                      <Icon size={13} weight="Outline" />
                     </span>
+                    {renamingId === node.id ? (
+                      <LayerNameField
+                        name={node.name}
+                        onDone={(name) => onRename(node.id, name)}
+                      />
+                    ) : (
+                      <span
+                        className="truncate"
+                        title="Double-click to rename"
+                        onDoubleClick={(event) => {
+                          event.stopPropagation()
+                          onStartRename(node.id)
+                        }}
+                      >
+                        {node.name}
+                      </span>
+                    )}
+                  </TreeItemLabel>
+                  {branch && (
+                    <TreeGroup className="ml-3 border-l border-[var(--border)] pl-1">
+                      <LayerTreeItems {...props} nodes={node.children} />
+                    </TreeGroup>
                   )}
-                </TreeItemLabel>
-                {branch && (
-                  <TreeGroup className="ml-3 border-l border-[var(--border)] pl-1">
-                    <LayerTreeItems {...props} nodes={node.children} />
-                  </TreeGroup>
-                )}
-              </TreeItem>
-            </LayerOrderItem>
+                </TreeItem>
+              </LayerOrderItem>
+            </MenuContextTrigger>
           )
         })
       }
     </LayerOrderRoot>
   )
+}
+
+function LayerMenuItem({
+  value,
+  icon: Icon,
+  shortcut,
+  destructive = false,
+  disabled = false,
+  children,
+}: {
+  value: string
+  icon: typeof Edit2
+  shortcut?: HotkeyChord
+  destructive?: boolean
+  disabled?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <MenuItem
+      value={value}
+      destructive={destructive}
+      disabled={disabled}
+      className={cn(
+        'flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-[13px] outline-none',
+        'data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
+        destructive &&
+          'text-[var(--accent-strong)] data-[highlighted]:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
+      )}
+    >
+      <MenuItemIcon
+        className={cn(
+          'grid size-4 shrink-0 place-items-center',
+          destructive
+            ? 'text-[var(--accent-strong)]'
+            : 'text-[var(--foreground-muted)]',
+        )}
+      >
+        <Icon size={15} weight="Outline" />
+      </MenuItemIcon>
+      {children}
+      {shortcut ? <Shortcut hotkey={shortcut} className="ml-auto pl-6" /> : null}
+    </MenuItem>
+  )
+}
+
+function LayerMenuSeparator() {
+  return <MenuSeparator className="-mx-1 my-1 h-px bg-[var(--border)]" />
 }
 
 /** Inline rename in the layer tree: Enter or leaving saves, Escape cancels. */
