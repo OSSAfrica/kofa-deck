@@ -126,9 +126,17 @@ import {
 } from '@/components/ui/tooltip'
 import { useCanvasPreview } from '@/state/animation-preview'
 import { useAdvancedSection } from '@/state/advanced-sections'
+import { imageFilesFrom } from '@/lib/assets/ingest'
 import { AnimatePanel } from './panels/animate-panel'
+import { ImagePanel } from './panels/image-panel'
 import { TransitionControl } from './panels/transition-control'
 import { SlideRail } from './slide-rail'
+import {
+  clipboardImageFiles,
+  ImageInsertButton,
+  useImageInsertion,
+  useImageReplacement,
+} from './image-insert-control'
 import {
   Popover,
   PopoverContent,
@@ -416,6 +424,20 @@ export function WorkspaceEditor({
     },
     [commitDocument],
   )
+  const { importFiles, message: imageImportMessage } = useImageInsertion({
+    documentRef,
+    slideId: slide.id,
+    activeGroupId,
+    slideSize: document.format,
+    commitDocument,
+    selectNodes,
+  })
+  const { importFiles: replaceImageFiles, message: replaceImageMessage } =
+    useImageReplacement({
+      documentRef,
+      nodeId: selectedNode?.type === 'image' ? selectedNode.id : undefined,
+      commitDocument,
+    })
 
   const recordTextSelection = (nodeId: string, start: number, end: number) => {
     const next = { nodeId, start, end }
@@ -1122,6 +1144,10 @@ export function WorkspaceEditor({
             <TextTool size={16} weight="Outline" />
             Text
           </Button>
+          <ImageInsertButton
+            onFiles={(files) => void importFiles(files)}
+            message={imageImportMessage}
+          />
           <Popover open={shapePickerOpen} onOpenChange={setShapePickerOpen}>
             <PopoverTrigger
               render={
@@ -1348,12 +1374,48 @@ export function WorkspaceEditor({
                             className="aspect-video max-w-full border border-black/5 shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
                             style={{ width: canvasWidth, background: slide.background }}
                             onContextMenuCapture={handleCanvasContextMenu}
+                            onPaste={(event) => {
+                              const target = event.target
+                              if (
+                                target instanceof HTMLElement &&
+                                target.closest(
+                                  'input, textarea, [contenteditable="true"]',
+                                )
+                              )
+                                return
+                              const files = clipboardImageFiles(event.clipboardData)
+                              if (files.length === 0) return
+                              event.preventDefault()
+                              void importFiles(files)
+                            }}
                             onClick={(event) => {
                               if (event.target === event.currentTarget) selectNode(null)
                             }}
                           >
                             <CanvasWorld
                               className="h-[540px] w-[960px] origin-top-left"
+                              onDragOver={(event) => {
+                                if (!event.dataTransfer.types.includes('Files')) return
+                                event.preventDefault()
+                                event.dataTransfer.dropEffect = 'copy'
+                              }}
+                              onDrop={(event) => {
+                                if (!event.dataTransfer.types.includes('Files')) return
+                                event.preventDefault()
+                                const files = imageFilesFrom(event.dataTransfer)
+                                if (files.length === 0) return
+                                const rect = event.currentTarget.getBoundingClientRect()
+                                if (!rect.width || !rect.height) return
+                                const point = {
+                                  x:
+                                    ((event.clientX - rect.left) / rect.width) *
+                                    document.format.width,
+                                  y:
+                                    ((event.clientY - rect.top) / rect.height) *
+                                    document.format.height,
+                                }
+                                void importFiles(files, point)
+                              }}
                               onClick={(event) => {
                                 if (event.target === event.currentTarget)
                                   selectNode(null)
@@ -1595,6 +1657,26 @@ export function WorkspaceEditor({
                               </div>
                             ) : null}
                           </section>
+
+                          {selectedNode.type === 'image' ? (
+                            <ImagePanel
+                              node={selectedNode}
+                              onFocus={() => {
+                                editGroup.current = false
+                              }}
+                              onUpdate={(patch) =>
+                                commitEdit((current) =>
+                                  updateNodeDeep(current, selectedNode.id, (node) =>
+                                    node.type === 'image'
+                                      ? { ...node, ...patch }
+                                      : node,
+                                  ),
+                                )
+                              }
+                              onReplace={(files) => void replaceImageFiles(files)}
+                              replaceMessage={replaceImageMessage}
+                            />
+                          ) : null}
 
                           <section
                             className="border-t border-[var(--border)] pt-4"
