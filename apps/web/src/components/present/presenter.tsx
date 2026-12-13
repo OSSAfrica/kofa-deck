@@ -8,17 +8,43 @@ import {
   timelineEnd,
   type ContinuityPlan,
   type PresentationDocument,
+  type Slide,
 } from '@kofa/engine'
 import {
   ContinuityLayers,
   useCanvasTextLines,
 } from '@/components/editor/continuity-frame'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { readDeckTransition } from '@/lib/presentation/transition-setting'
+// TODO: import from '@kofa/engine' once index.ts re-exports slide-transitions.ts.
+import {
+  evaluateSlideTransition,
+  resolveSlideTransition,
+  reverseTransition,
+  transitionDuration,
+  type SlidePlacement,
+  type SlideTransition,
+} from '../../../../../packages/engine/src/slide-transitions.ts'
 
-const TRANSITION_MS = 700
 const HUD_IDLE_MS = 2200
 
-type Transition = { to: number; plan: ContinuityPlan; startedAt: number }
+type Transition =
+  | {
+      kind: 'continuity'
+      to: number
+      startedAt: number
+      durationMs: number
+      plan: ContinuityPlan
+    }
+  | {
+      kind: 'slide'
+      to: number
+      startedAt: number
+      durationMs: number
+      transition: SlideTransition
+      fromPose: Slide
+      toPose: Slide
+    }
 /** The current slide's timeline clock: when it started and when each click step fired. */
 type Timeline = { startedAt: number; clickTimes: number[] }
 
@@ -102,7 +128,7 @@ export function Presenter({
     if (frameRequest.current !== null) return
     const tick = (time: number) => {
       const current = live.current.transition
-      if (current && time - current.startedAt >= TRANSITION_MS) {
+      if (current && time - current.startedAt >= current.durationMs) {
         setTransition(null)
         setIndex(current.to)
         setTimeline({ startedAt: time, clickTimes: [] })
@@ -138,19 +164,43 @@ export function Presenter({
         setTimeline({ startedAt: time, clickTimes: [] })
         return
       }
-      const plan = planContinuity(
-        settledPose(slides[from]!),
-        poseSlide(slides[to]!, 0),
-        {
-          durationMs: TRANSITION_MS,
-          easing: 'ease-in-out',
-          textLines,
-        },
+      // The deck's chosen transition, or automatic (Smart move between linked
+      // slides, otherwise Push); played in reverse when going back.
+      let chosen = resolveSlideTransition(
+        slides[from]!,
+        slides[to]!,
+        readDeckTransition(deck.id),
       )
-      setTransition({ to, plan, startedAt: time })
+      if (to < from) chosen = reverseTransition(chosen)
+      const durationMs = transitionDuration(chosen)
+      if (chosen.type === 'none' || durationMs === 0) {
+        setIndex(to)
+        setTimeline({ startedAt: time, clickTimes: [] })
+        return
+      }
+      const fromPose = settledPose(slides[from]!)
+      const toPose = poseSlide(slides[to]!, 0)
+      if (chosen.type === 'smart-move') {
+        const plan = planContinuity(fromPose, toPose, {
+          durationMs,
+          easing: chosen.easing ?? 'ease-in-out',
+          textLines,
+        })
+        setTransition({ kind: 'continuity', to, plan, startedAt: time, durationMs })
+      } else {
+        setTransition({
+          kind: 'slide',
+          to,
+          startedAt: time,
+          durationMs,
+          transition: chosen,
+          fromPose,
+          toPose,
+        })
+      }
       runClock()
     },
-    [clamp, finishTransition, onSlideChange, runClock, slides, textLines],
+    [clamp, deck.id, finishTransition, onSlideChange, runClock, slides, textLines],
   )
 
   const forward = useCallback(() => {
@@ -252,8 +302,15 @@ export function Presenter({
   )
   const frame = useMemo(
     () =>
-      transition
+      transition?.kind === 'continuity'
         ? evaluateContinuityAt(transition.plan, now - transition.startedAt)
+        : null,
+    [now, transition],
+  )
+  const slideFrame = useMemo(
+    () =>
+      transition?.kind === 'slide'
+        ? evaluateSlideTransition(transition.transition, now - transition.startedAt)
         : null,
     [now, transition],
   )
@@ -283,12 +340,40 @@ export function Presenter({
         aria-label={`Slide ${position + 1} of ${slides.length}: ${slides[position]!.title}`}
         data-step={`${stepsFired}/${steps}`}
       >
-        <rect
-          width={width}
-          height={height}
-          fill={frame ? frame.background : slide.background}
-        />
-        {frame ? <ContinuityLayers frame={frame} /> : <SvgScene nodes={posed!.root} />}
+        {/* Clip to the slide: the window is rarely exactly 16:9, and slides
+            moving in or out must not show in the letterbox bars. */}
+        <defs>
+          <clipPath id="kofa-present-slide">
+            <rect width={width} height={height} />
+          </clipPath>
+        </defs>
+        <g clipPath="url(#kofa-present-slide)">
+          <rect
+            width={width}
+            height={height}
+            fill={frame ? frame.background : slide.background}
+          />
+          {slideFrame && transition?.kind === 'slide' ? (
+            <>
+              <SlideLayer
+                slide={transition.fromPose}
+                placement={slideFrame.outgoing}
+                width={width}
+                height={height}
+              />
+              <SlideLayer
+                slide={transition.toPose}
+                placement={slideFrame.incoming}
+                width={width}
+                height={height}
+              />
+            </>
+          ) : frame ? (
+            <ContinuityLayers frame={frame} />
+          ) : (
+            <SvgScene nodes={posed!.root} />
+          )}
+        </g>
       </svg>
 
       <div
@@ -315,5 +400,28 @@ export function Presenter({
         {steps > 0 ? `, step ${stepsFired} of ${steps}` : ''}
       </p>
     </main>
+  )
+}
+
+/** One whole slide moved and faded as a unit, for Push, Cover and Fade. */
+function SlideLayer({
+  slide,
+  placement,
+  width,
+  height,
+}: {
+  slide: Slide
+  placement: SlidePlacement
+  width: number
+  height: number
+}) {
+  return (
+    <g
+      transform={`translate(${placement.x * width} ${placement.y * height})`}
+      opacity={placement.opacity}
+    >
+      <rect width={width} height={height} fill={slide.background} />
+      <SvgScene nodes={slide.root} />
+    </g>
   )
 }

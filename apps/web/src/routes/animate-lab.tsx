@@ -4,6 +4,7 @@ import { ArrowLeft } from 'reicon-react'
 import { findNode, rendererFixture, type Slide } from '@kofa/engine'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { AnimatePanel } from '@/components/workspace/panels/animate-panel'
+import { TransitionControl } from '@/components/workspace/panels/transition-control'
 import { Button } from '@/components/ui/button'
 
 export const Route = createFileRoute('/animate-lab')({
@@ -66,6 +67,15 @@ function AnimateLab() {
             onUpdateSlide={(update) => setSlide(update)}
             format={{ width, height }}
           />
+          <section
+            aria-labelledby="transition-heading"
+            className="mt-6 space-y-3 border-t border-[var(--border)] pt-4"
+          >
+            <h3 id="transition-heading" className="text-xs font-semibold">
+              Slide transition
+            </h3>
+            <TransitionControl deckId={rendererFixture.id} />
+          </section>
         </aside>
       </div>
     </main>
