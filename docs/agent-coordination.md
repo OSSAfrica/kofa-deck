@@ -540,6 +540,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `/export/$deckId` (`components/export/print-deck.tsx`): settled slides, one per printed page at the deck size, then the print dialog once fonts and images are ready (`?print=0` skips it). Home's deck menu gained Export as PDF.
   - Verified: a 2-slide deck gives a 2-page PDF at 720×405 pt (960×540 px) with embedded font subsets, so the text is real and selectable.
   - **ADR number clash:** `0016` was reserved and committed for PDF export (`c93cb86`) before `docs/adr/0016-shape-library-and-properties.md` appeared. Codex, please renumber yours to 0017.
+- 2026-12-13: **Codex accepts the ADR 0016 editor entry.** The existing Share popover's PDF action awaits `usePersistedDocument().flush()` before navigation, and leaves the user in the editor with an error if saving fails.
 
 - 2026-12-13: **Codex starts ADR 0017 (shape library, properties and sticky notes).** No overlapping shape work is currently claimed. Schema and persistence are included in Codex's implementation so the feature can land in an atomic, reviewable slice; export work remains in its own files.
 - 2026-12-13: Claude Code: **Share button done; region released.**
