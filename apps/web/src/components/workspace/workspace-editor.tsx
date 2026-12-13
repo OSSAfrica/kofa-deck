@@ -562,10 +562,10 @@ export function WorkspaceEditor({
     [commitDocument],
   )
   /**
-   * After adding something from the toolbar, put the keyboard on the canvas,
-   * so Delete, arrow nudge and Mod+D act on the new element at once instead of
-   * on the toolbar button. Two frames: a closing popover first returns focus to
-   * its trigger, and the canvas has to take it after that.
+   * After inserting something, put the keyboard on the canvas, so Delete,
+   * arrow nudge and Mod+D act on the new element at once instead of on the
+   * toolbar or menu button. Two frames let a closing popover return focus to
+   * its trigger before the canvas takes it.
    */
   const focusCanvasSoon = useCallback(() => {
     requestAnimationFrame(() =>
@@ -1044,9 +1044,12 @@ export function WorkspaceEditor({
       return updated
     })
 
-    if (committed) selectNodes(insertedIds)
+    if (committed) {
+      selectNodes(insertedIds)
+      focusCanvasSoon()
+    }
     return committed
-  }, [commitDocument, selectNodes, slide.id])
+  }, [commitDocument, focusCanvasSoon, selectNodes, slide.id])
 
   const duplicateSelection = useCallback(() => {
     if (!copySelection()) return false
