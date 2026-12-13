@@ -28,13 +28,13 @@ type ImageNode = BaseSceneNode & {
   assetId: string // SHA-256 hex of the stored bytes
   fit: 'cover' | 'contain' // cover crops to fill the box; contain shows it whole
   alt: string // a description for screen readers; '' marks it decorative
-  natural: { width: number; height: number } // the image's own size
+  natural: { width: number; height: number } // dimensions of the stored, ingested image
 }
 type SceneNode = TextNode | ShapeNode | GroupNode | ImageNode
 ```
 
 - An image is an ordinary node. It moves, resizes, rotates, groups, animates (all presets, including Grow and Shrink), and Smart moves like a shape.
-- `natural` lets layout keep the aspect ratio without loading the bytes.
+- `natural` is the pixel size after ingest normalization (including downscaling), so default placement matches the stored asset and can preserve its aspect ratio without loading the bytes.
 - **Migration 4 → 5** is the identity apart from the version. The bump makes older builds refuse decks that contain images, rather than dropping them.
 - The validator checks the shape: `assetId` is 64 hex characters, `fit` is known, `alt` is a string, and `natural` sizes are positive.
 - **A missing asset is not invalid.** As with a missing animation target (ADR 0009), the renderer shows a placeholder ("Image unavailable") and the deck still opens.
@@ -56,7 +56,7 @@ type SceneNode = TextNode | ShapeNode | GroupNode | ImageNode
 
 ### 4. Drawing images
 
-- A small **asset URL cache** (web app) turns an `assetId` into an object URL on demand. It shares URLs, revokes them when nothing uses them, and is exposed through a React context, so the canvas, Present, slide thumbnails and Home thumbnails all draw from one place.
+- A small **asset URL cache** (web app) turns an `assetId` into an object URL on demand. It shares URLs, revokes them when nothing uses them, and is exposed through a React context above the Home, editor and Present routes, so the canvas, Present, slide thumbnails and Home thumbnails all draw from one place. Acquiring and releasing a URL is client-only; server rendering and missing assets use the placeholder without creating object URLs.
 - **DOM canvas:** `<img>` with `object-fit` from `fit`, `draggable={false}`, and `alt` as given.
 - **SVG** (Present, thumbnails, labs): `<image href preserveAspectRatio>`, `xMidYMid slice` for cover and `meet` for contain.
 - **Present** waits for the current and next slides' images to decode before playing a transition, so pictures never pop in mid-move. Fonts already work this way (ADR 0010).
@@ -94,8 +94,12 @@ Order: (1) Codex's atomic schema 5 commit with the persistence branch; (2) both 
 
 ## Open questions
 
-- **For Codex:** does the asset URL context fit the DOM canvas, which renders outside React in places? Any concern with images in `hitTestNode` and group bounds?
 - **For the user:**
   - Is 2560 px on the long edge right? It's sharp on a 1440p projector and keeps a photo around 300–600 KB.
   - Is it fine that animated GIFs show their first frame for now?
   - Is it fine that SVG files wait for a later step?
+
+## Codex review
+
+- **Asset URL context:** Yes. `DomScene` in `text-renderers.tsx` is rendered as part of the React tree in both the editor and renderer lab; it does not currently mount outside React. A provider above the routes can expose a shared URL cache to DOM and SVG renderers. Keep `URL.createObjectURL` and release work client-only, and make each mounted image hold a lease so unmounting one thumbnail cannot revoke a URL still used by another view. If a future imperative renderer is added, pass it a URL resolver explicitly rather than relying on React context.
+- **Hit-testing and groups:** No engine concern. `hitTestNode` treats every non-group leaf by its transformed rectangle, and group bounds derive from children’s authored transforms. `ImageNode` can use those same generic paths; `fit`, `natural`, and pixel transparency affect drawing only, not bounds or hit areas. This keeps image selection consistent with shapes and avoids decoding pixels in the engine.
