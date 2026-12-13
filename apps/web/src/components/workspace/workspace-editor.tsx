@@ -154,6 +154,7 @@ type ShapePreset = (typeof SHAPE_OPTIONS)[number]['kind']
 /** The right-hand rail: clicking the open tab hides its panel. */
 const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] = [
   { panel: 'design', label: 'Design', Icon: Sliders },
+  { panel: 'layers', label: 'Layers', Icon: Layers },
   { panel: 'animate', label: 'Animate', Icon: Play },
 ]
 
@@ -205,7 +206,6 @@ export function WorkspaceEditor({
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
   const [positionAdvanced, , togglePositionAdvanced] =
     useAdvancedSection('design.position')
-  const [layersAdvanced, , toggleLayersAdvanced] = useAdvancedSection('design.layers')
   const [shapePreset, setShapePreset] = useState<ShapePreset>('rectangle')
   const [shapeFill, setShapeFill] = useState<string>(SHAPE_COLORS[1].value)
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
@@ -1536,7 +1536,7 @@ export function WorkspaceEditor({
                 <aside className="flex min-h-0 flex-1 flex-col border-l border-[var(--border)] bg-[var(--surface)]">
                   <div className="flex h-12 shrink-0 items-center border-b border-[var(--border)] px-4">
                     <h2 className="text-xs font-semibold">
-                      {activePanel === 'design' ? 'Design' : 'Animate'}
+                      {PANEL_TABS.find((tab) => tab.panel === activePanel)?.label}
                     </h2>
                     {selectedNode ? (
                       <span className="ml-auto max-w-36 truncate text-[10px] text-[var(--foreground-muted)]">
@@ -1993,56 +1993,31 @@ export function WorkspaceEditor({
                           </label>
                         </section>
                       )}
-
-                      <section
-                        className="border-t border-[var(--border)] pt-4"
-                        aria-labelledby="layers-heading"
-                      >
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          id="layers-heading"
-                          aria-expanded={layersAdvanced}
-                          onClick={toggleLayersAdvanced}
-                          className="h-auto w-full justify-between px-1 py-1 text-left text-xs font-medium text-[var(--foreground)]"
+                    </div>
+                  ) : activePanel === 'layers' ? (
+                    <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                      {slide.root.length > 0 ? (
+                        <Tree
+                          aria-label="Slide layers"
+                          className="space-y-0.5"
+                          items={layerItems}
+                          mode="multiple"
+                          value={selectedNodeIds}
+                          onValueChange={selectFromLayers}
+                          expanded={expandedGroups}
+                          onExpandedChange={setExpandedGroups}
+                          expandOnPress={false}
                         >
-                          <span className="flex items-center gap-1.5">
-                            <Layers size={13} weight="Outline" />
-                            Layers
-                            <span className="font-mono text-[10px] text-[var(--foreground-faint)]">
-                              {[...walkNodes(slide.root)].length}
-                            </span>
-                          </span>
-                          <span className="text-[10px] font-normal text-[var(--foreground-faint)]">
-                            {layersAdvanced ? 'Hide' : 'Advanced'}
-                          </span>
-                        </Button>
-                        {layersAdvanced ? (
-                          slide.root.length > 0 ? (
-                            <Tree
-                              aria-label="Slide layers"
-                              className="mt-2 space-y-0.5"
-                              items={layerItems}
-                              mode="multiple"
-                              value={selectedNodeIds}
-                              onValueChange={selectFromLayers}
-                              expanded={expandedGroups}
-                              onExpandedChange={setExpandedGroups}
-                              expandOnPress={false}
-                            >
-                              <LayerTreeItems
-                                nodes={slide.root}
-                                onEnterGroup={enterSelectedGroup}
-                              />
-                            </Tree>
-                          ) : (
-                            <p className="py-2 text-[10px] text-[var(--foreground-faint)]">
-                              Add text or a shape to start this slide.
-                            </p>
-                          )
-                        ) : null}
-                      </section>
+                          <LayerTreeItems
+                            nodes={slide.root}
+                            onEnterGroup={enterSelectedGroup}
+                          />
+                        </Tree>
+                      ) : (
+                        <p className="p-1 text-xs text-[var(--foreground-muted)]">
+                          Add text or a shape to start this slide.
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -2278,7 +2253,7 @@ function LayerTreeItems({
         className="rounded outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
       >
         <TreeItemLabel
-          className="flex h-8 items-center gap-1.5 rounded px-1.5 text-[10px] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] data-[selected]:bg-[#f1e7e0] data-[selected]:text-[#864a36]"
+          className="flex h-8 cursor-default select-none items-center gap-1.5 rounded px-1.5 text-[10px] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] data-[selected]:bg-[#f1e7e0] data-[selected]:text-[#864a36]"
           onDoubleClick={(event) => {
             if (!branch) return
             event.stopPropagation()
