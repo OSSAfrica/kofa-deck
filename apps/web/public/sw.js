@@ -37,6 +37,10 @@ self.addEventListener('install', (event) => {
     (async () => {
       const pages = await caches.open(PAGES)
       const assets = await caches.open(ASSETS)
+      // Collect every route's assets first, then fetch each file once: routes
+      // share most chunks and stylesheets, and parallel per-route caching
+      // downloaded the same files several times.
+      const urls = new Set()
       await Promise.allSettled(
         PRECACHE_ROUTES.map(async (route) => {
           const response = await fetch(route, {
@@ -46,10 +50,11 @@ self.addEventListener('install', (event) => {
           if (!response.ok) return
           const html = await response.clone().text()
           await pages.put(route, response)
-          const urls = [...new Set(html.match(/\/assets\/[^"'\s)]+/g) ?? [])]
-          await Promise.allSettled(urls.map((url) => assets.add(url)))
+          for (const url of html.match(/\/assets\/[^"'\s)]+/g) ?? []) urls.add(url)
         }),
       )
+      await Promise.allSettled([...urls].map((url) => assets.add(url)))
+      await precacheCoreFonts(assets, [...urls])
       // No skipWaiting here: an update waits until the user chooses to reload
       // (ADR 0006, decision 2). A first install activates straight away anyway.
     })(),
@@ -75,6 +80,32 @@ self.addEventListener('activate', (event) => {
  * lazy chunks such as the IndexedDB adapter) never pass through `fetch`. The
  * page reports what it loaded so those files are cached too.
  */
+/**
+ * Bundled core fonts (ADR 0010) are referenced from stylesheets, not page HTML,
+ * so read each cached stylesheet and pre-cache only its upright Latin files
+ * (about 215 KB for the six core families). Italics and other scripts are
+ * cached on first use by the cache-first `/assets/` rule.
+ */
+const CORE_FONT_FILE = /\/assets\/[\w.-]+-latin-(?:wght|\d{3})-normal-[\w-]+\.woff2/g
+
+async function precacheCoreFonts(assets, urls) {
+  const stylesheets = urls.filter((url) => url.endsWith('.css'))
+  const fontFiles = new Set()
+  await Promise.allSettled(
+    stylesheets.map(async (url) => {
+      const response = await assets.match(url, MATCH)
+      if (!response) return
+      for (const file of (await response.text()).match(CORE_FONT_FILE) ?? [])
+        fontFiles.add(file)
+    }),
+  )
+  await Promise.allSettled(
+    [...fontFiles].map(async (file) => {
+      if (!(await assets.match(file, MATCH))) await assets.add(file)
+    }),
+  )
+}
+
 /** The page asks the waiting worker to take over once the user clicks Reload. */
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'kofa:skip-waiting') void self.skipWaiting()

@@ -1,6 +1,6 @@
 # ADR 0010: Deliver fonts as system fallbacks, a bundled core and an on-demand catalogue
 
-- Status: Draft (Claude Code; for Codex's review). The direction was decided by the user in ADR 0007, decision 2.
+- Status: Accepted 2026-12-13 (user direction in ADR 0007 decision 2; Codex approved the dependencies and edits). Built by Claude Code.
 - Date: 2026-12-13
 
 ## Context
@@ -59,3 +59,20 @@ ADR 0007 picked a three-layer font blend: system stacks as instant fallbacks, a 
 1. Are the dependency additions in `apps/web/package.json` OK? It's a shared manifest; Claude Code would add them in one logged edit.
 2. The `loadingdone` re-measure hook in `text-renderers.tsx`: will you add it, or may Claude Code?
 3. Picker grouping and the "not cached yet" indicator.
+
+## As built (2026-12-13)
+
+- **Licences:** all eight families are OFL-1.1, recorded per entry in `fontRegistry` (`license`).
+- **Loaded subsets:** stylesheets declare every Fontsource subset with `unicode-range`, so browsers fetch only the scripts present in the text.
+- **Size budget:**
+  - pre-cached at install: the 7 upright Latin core files, about 215 KB in total (Fraunces 36 KB, Source Serif 4 51 KB, Instrument Sans 30 KB, Bricolage Grotesque 41 KB, Plus Jakarta Sans 27 KB, IBM Plex Mono 400 and 700 at 15 KB each);
+  - core italics (about 190 KB) and other scripts download on first use;
+  - catalogue families cost nothing until used (Figtree 20 KB, Manrope 25 KB upright Latin).
+  - The install collects every route's assets first and fetches each file once (an earlier draft fetched the shared font files up to five times).
+- **Catalogue:** Figtree and Manrope are loaded with `loadCatalogueFont` and `ensureDocumentFonts`, both when a deck opens and whenever an edit starts using a new family (the editor keys this on the set of fonts in use).
+- **Picker preview (the user's request):** each option previews its font. Core and system fonts render their names in their own face at no cost. A catalogue font loads only when its option is hovered or focused (about 20–25 KB), then previews; opening the menu never downloads the whole catalogue. The picker is Codex's; `loadCatalogueFont(id)` and `isFontCachedForOffline(font)` are the helpers.
+- **Verified in Chrome against a production build:**
+  - the first visit fetches exactly the 7 core files, once each, all from Kofa's origin;
+  - a Fraunces deck renders in Fraunces online and after an offline reload;
+  - Figtree isn't fetched until picked, then renders, is cached, and survives an offline reload;
+  - no third-party hosts.

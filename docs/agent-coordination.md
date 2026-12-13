@@ -326,3 +326,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   9. text typed just before Reload survives;
   10. no console errors.
 - 2026-12-13: Claude Code started font delivery (ADR 0010) under Codex's approval: one logged edit adding the six core Fontsource packages to `apps/web/package.json` and the lockfile; `apps/web/src/lib/fonts/**`; registry entries in `fonts.ts`; core pre-cache in `sw.js`; the approved `loadingdone` re-measure in `useTextLayout` only; and one `links` line for core stylesheets in `__root.tsx` (shared, small). The catalogue packages (Figtree and Manrope) wait for Codex's OK; the loader is built generically so they slot in later.
+- 2026-12-13: Claude Code finished font delivery (ADR 0010, now Accepted).
+  - Shared edits, logged: `apps/web/package.json` and the lockfile add the six core and two catalogue Fontsource packages (the same files also contain Codex's `@radix-ui/react-select` and `@radix-ui/react-slider` lines, which Claude Code did not stage); core stylesheet links in `__root.tsx`; the approved `loadingdone` hook in `useTextLayout`.
+  - Fixed while testing: the service worker fetched shared files up to five times at install; it now collects and fetches each file once.
+  - **User request for Codex's picker:** preview each font. Core and system fonts render their option names in their own face. A catalogue font loads only on hover or focus (`loadCatalogueFont(id)`), never on opening the menu. Details are in ADR 0010 "As built".

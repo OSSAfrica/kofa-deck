@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PresentationDocument } from '@kofa/engine'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { fontsUsedIn, type PresentationDocument } from '@kofa/engine'
 import {
   FutureSchemaError,
   UnreadableDocumentError,
@@ -16,6 +16,7 @@ import {
   requestPersistentStorage,
   trackPendingSave,
 } from '@/lib/persistence/presentation-storage'
+import { ensureDocumentFonts } from '@/lib/fonts/load-fonts'
 import { prepareBackup } from '@/lib/persistence/presentation-backup'
 import {
   clearUnloadBackup,
@@ -118,6 +119,9 @@ export function usePersistedDocument(
         const loaded = await store.load(initial.id)
         if (cancelled) return
         const backup = takeUnloadBackup(initial.id, loaded?.revision, prepareBackup)
+        // Load the deck's fonts before first measuring its text (ADR 0010).
+        await ensureDocumentFonts(backup ?? loaded?.document ?? initial)
+        if (cancelled) return
         if (backup) {
           // Edits made just before the last close: adopt them and let autosave write them.
           skipNextChange.current = false
@@ -164,6 +168,20 @@ export function usePersistedDocument(
     }
     controllerRef.current?.change(document)
   }, [document, ready])
+
+  // When an edit starts using a font that isn't loaded yet (for example a
+  // catalogue family picked in the inspector), fetch it; text re-measures when
+  // it arrives. Keyed on the set of fonts, so ordinary edits don't re-run this.
+  const fontKey = useMemo(
+    () =>
+      fontsUsedIn(document)
+        .map((usage) => `${usage.fontStyle} ${usage.fontWeight} ${usage.fontFamily}`)
+        .join('|'),
+    [document],
+  )
+  useEffect(() => {
+    if (ready) void ensureDocumentFonts(documentRef.current)
+  }, [fontKey, ready])
 
   useEffect(() => {
     if (!ready) return

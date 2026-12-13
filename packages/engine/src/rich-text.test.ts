@@ -410,3 +410,50 @@ test('fontsUsedIn finds text inside nested groups', async () => {
     { fontFamily: 'monospace', fontWeight: 700, fontStyle: 'normal' },
   ])
 })
+
+test('the bundled core fonts are open-licence, with fallbacks and real weights', async () => {
+  const { fontRegistry, findFont, nearestWeight, primaryFamily } =
+    await import('./fonts.ts')
+  const core = fontRegistry.filter((font) => font.source === 'bundled')
+  assert.deepEqual(
+    core.map((font) => primaryFamily(font.stack)),
+    [
+      'Fraunces Variable',
+      'Source Serif 4 Variable',
+      'Instrument Sans Variable',
+      'Bricolage Grotesque Variable',
+      'Plus Jakarta Sans Variable',
+      'IBM Plex Mono',
+    ],
+  )
+  for (const font of core) {
+    assert.equal(font.license, 'OFL-1.1', `${font.id} is open-licence`)
+    assert.ok(
+      font.stack.split(',').length >= 3,
+      `${font.id} has system fallbacks before the generic family`,
+    )
+  }
+  assert.equal(findFont("'Fraunces Variable', Georgia, serif")?.id, 'fraunces')
+  assert.equal(
+    nearestWeight(
+      findFont("'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace")!,
+      600,
+    ),
+    700,
+    'Plex Mono ships 400 and 700 only',
+  )
+  assert.equal(
+    findFont("'Bricolage Grotesque Variable', Avenir, 'Segoe UI', sans-serif")?.italic,
+    false,
+  )
+})
+
+test('catalogue fonts are open-licence and marked for download on first use', async () => {
+  const { fontRegistry } = await import('./fonts.ts')
+  const catalogue = fontRegistry.filter((font) => font.source === 'catalogue')
+  assert.deepEqual(
+    catalogue.map((font) => font.id),
+    ['figtree', 'manrope'],
+  )
+  assert.ok(catalogue.every((font) => font.license === 'OFL-1.1'))
+})

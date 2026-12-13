@@ -18,6 +18,9 @@ type TextLayoutResult =
 
 export function useTextLayout(node: TextNode) {
   const [browserReady, setBrowserReady] = useState(false)
+  // Bumped whenever the browser finishes loading fonts, so text first measured
+  // with a fallback re-wraps once the real font arrives (ADR 0010).
+  const [fontEpoch, setFontEpoch] = useState(0)
   const { width, height } = node.transform
   const typography = node.typography
 
@@ -27,9 +30,14 @@ export function useTextLayout(node: TextNode) {
     document.fonts.ready.then(() => {
       if (active) setBrowserReady(true)
     })
+    const onFontsLoaded = () => {
+      if (active) setFontEpoch((epoch) => epoch + 1)
+    }
+    document.fonts.addEventListener('loadingdone', onFontsLoaded)
 
     return () => {
       active = false
+      document.fonts.removeEventListener('loadingdone', onFontsLoaded)
     }
   }, [])
 
@@ -94,7 +102,16 @@ export function useTextLayout(node: TextNode) {
         metrics,
       ),
     } satisfies TextLayoutResult
-  }, [browserReady, height, node.fill, node.runs, node.text, typography, width])
+  }, [
+    browserReady,
+    fontEpoch,
+    height,
+    node.fill,
+    node.runs,
+    node.text,
+    typography,
+    width,
+  ])
 }
 
 export function DomText({ node }: { node: TextNode }) {

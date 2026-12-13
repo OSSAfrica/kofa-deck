@@ -1,5 +1,6 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
 import { UpdatePrompt } from '../components/app/update-prompt'
+import { coreFontStylesheets } from '../lib/fonts/core-fonts'
 import { ServiceWorkerRegistration } from '../lib/offline/service-worker'
 import { LabStoreProvider } from '../state/lab-store'
 import appCss from '../styles.css?url'
@@ -18,6 +19,7 @@ export const Route = createRootRoute({
     links: [
       { rel: 'stylesheet', href: appCss },
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+      ...coreFontStylesheets.map((href) => ({ rel: 'stylesheet', href })),
     ],
   }),
   component: RootDocument,

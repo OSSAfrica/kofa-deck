@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useState } from 'react'
 import { rendererFixture, type PresentationDocument } from '@kofa/engine'
 import { Presenter } from '@/components/present/presenter'
+import { ensureDocumentFonts } from '@/lib/fonts/load-fonts'
 import { prepareBackup } from '@/lib/persistence/presentation-backup'
 import {
   getPresentationStore,
@@ -50,6 +51,11 @@ function PresentRoute() {
       .then((stored) => {
         const backup = peekUnloadBackup(deckId, stored?.revision, prepareBackup)
         return backup ? { ...stored, document: backup } : stored
+      })
+      .then(async (result) => {
+        // Load the deck's fonts before the first frame is measured (ADR 0010).
+        await ensureDocumentFonts(result?.document ?? rendererFixture)
+        return result
       })
       .then((result) => {
         if (cancelled) return

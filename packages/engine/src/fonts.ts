@@ -29,14 +29,113 @@ export type FontDefinition = {
   category: FontCategory
   weights: number[]
   italic: boolean
-  source: 'system' | 'bundled'
-  /** SPDX identifier, for bundled fonts. */
+  /**
+   * Where the files come from (ADR 0010): `system` stacks need nothing;
+   * `bundled` files ship with the app and work offline from the first visit;
+   * `catalogue` files are fetched from Kofa's own origin on first use, then cached.
+   */
+  source: 'system' | 'bundled' | 'catalogue'
+  /** SPDX identifier, for bundled and catalogue fonts. */
   license?: string
   /** Short note for the picker, for example what the stack is good for. */
   note?: string
 }
 
 export const fontRegistry: readonly FontDefinition[] = [
+  // Bundled core (ADR 0007 decision 2, ADR 0010). Each stack ends in a system
+  // fallback, so text renders before (or without) the file.
+  {
+    id: 'fraunces',
+    label: 'Fraunces',
+    stack: "'Fraunces Variable', Georgia, serif",
+    category: 'display',
+    weights: [100, 200, 300, 400, 500, 600, 700, 800, 900],
+    italic: true,
+    source: 'bundled',
+    license: 'OFL-1.1',
+    note: 'Soft, expressive display serif',
+  },
+  {
+    id: 'source-serif-4',
+    label: 'Source Serif 4',
+    stack: "'Source Serif 4 Variable', Charter, Cambria, serif",
+    category: 'serif',
+    weights: [200, 300, 400, 500, 600, 700, 800, 900],
+    italic: true,
+    source: 'bundled',
+    license: 'OFL-1.1',
+    note: 'Readable text serif',
+  },
+  {
+    id: 'instrument-sans',
+    label: 'Instrument Sans',
+    stack:
+      "'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    category: 'sans-serif',
+    weights: [400, 500, 600, 700],
+    italic: true,
+    source: 'bundled',
+    license: 'OFL-1.1',
+    note: 'Clean, neutral sans',
+  },
+  {
+    id: 'bricolage-grotesque',
+    label: 'Bricolage Grotesque',
+    stack: "'Bricolage Grotesque Variable', Avenir, 'Segoe UI', sans-serif",
+    category: 'display',
+    weights: [200, 300, 400, 500, 600, 700, 800],
+    italic: false,
+    source: 'bundled',
+    license: 'OFL-1.1',
+    note: 'Characterful display sans',
+  },
+  {
+    id: 'plus-jakarta-sans',
+    label: 'Plus Jakarta Sans',
+    stack: "'Plus Jakarta Sans Variable', Avenir, Montserrat, 'Segoe UI', sans-serif",
+    category: 'sans-serif',
+    weights: [200, 300, 400, 500, 600, 700, 800],
+    italic: true,
+    source: 'bundled',
+    license: 'OFL-1.1',
+    note: 'Geometric sans',
+  },
+  {
+    id: 'ibm-plex-mono',
+    label: 'IBM Plex Mono',
+    stack: "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace",
+    category: 'monospace',
+    weights: [400, 700],
+    italic: true,
+    source: 'bundled',
+    license: 'OFL-1.1',
+    note: 'Code and figures',
+  },
+  // Catalogue (ADR 0010): fetched from Kofa's own origin the first time a deck
+  // uses them, then cached for offline use.
+  {
+    id: 'figtree',
+    label: 'Figtree',
+    stack: "'Figtree Variable', Avenir, 'Segoe UI', sans-serif",
+    category: 'sans-serif',
+    weights: [300, 400, 500, 600, 700, 800, 900],
+    italic: true,
+    source: 'catalogue',
+    license: 'OFL-1.1',
+    note: 'Friendly geometric sans',
+  },
+  {
+    id: 'manrope',
+    label: 'Manrope',
+    stack: "'Manrope Variable', Avenir, 'Segoe UI', sans-serif",
+    category: 'sans-serif',
+    weights: [200, 300, 400, 500, 600, 700, 800],
+    italic: false,
+    source: 'catalogue',
+    license: 'OFL-1.1',
+    note: 'Technical, modern sans',
+  },
+  // System stacks: instant, offline, look slightly different per platform.
   {
     id: 'georgia',
     label: 'Georgia',
