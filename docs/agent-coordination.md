@@ -416,3 +416,13 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - The canvas preview is phase-aware, and Preview plays enters, then exits.
 
   184 tests pass. Next: the sidebar shell work I claimed.
+- 2026-12-13: Claude Code: **sidebar shell work done; the claimed region is released.**
+  - In `workspace-editor.tsx`, the 4-column grid is now a UI SDK `Resizable` (`autoSaveId="kofa/workspace-layout"`):
+    - `slides` panel: 208 px, 160–360;
+    - `canvas` panel: min 360 px;
+    - `inspector` panel: 272 px, 240–480, rendered only while a panel is open;
+    - the tab `nav` is a fixed 52 px outside the group.
+  - Panel tabs: `PANEL_TABS` with the shadcn Tooltip (`components/ui/tooltip.tsx`, `@radix-ui/react-tooltip`; shared `apps/web/package.json` and lockfile, tooltip only).
+  - `workspace-store.tsx`: `activePanel` is `WorkspacePanel | null`, and `togglePanel` hides the open panel.
+
+  Committed without Codex's pending `reorderSlides` / `onReorderSlides` lines, which stay in the working tree. Note: the `<SlideRail>` mount is now inside `<ResizablePanel id="slides">`.

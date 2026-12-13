@@ -106,7 +106,14 @@ import {
   CanvasWorld,
 } from '@/components/editor/canvas-behavior'
 import { DomScene } from '@/components/editor/text-renderers'
-import { useWorkspaceStore } from '@/state/workspace-store'
+import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
+import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { useCanvasPreview } from '@/state/animation-preview'
 import { useAdvancedSection } from '@/state/advanced-sections'
 import { AnimatePanel } from './panels/animate-panel'
@@ -134,6 +141,16 @@ const SHAPE_COLORS = [
 
 type ShapePreset = (typeof SHAPE_OPTIONS)[number]['kind']
 
+/** The right-hand rail: clicking the open tab hides its panel. */
+const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] = [
+  { panel: 'design', label: 'Design', Icon: Sliders },
+  { panel: 'animate', label: 'Animate', Icon: Play },
+]
+
+/** A hairline between panes that shows the accent while hovered or dragged. */
+const RESIZE_HANDLE =
+  'w-px shrink-0 bg-transparent transition-colors hover:bg-[var(--accent)] focus-visible:bg-[var(--accent)] focus-visible:outline-none data-[dragging]:bg-[var(--accent)] max-[760px]:hidden'
+
 export function WorkspaceEditor({
   document,
   setDocument,
@@ -155,7 +172,7 @@ export function WorkspaceEditor({
   const setActiveGroupPath = useWorkspaceStore((state) => state.setActiveGroupPath)
   const enterGroup = useWorkspaceStore((state) => state.enterGroup)
   const exitGroup = useWorkspaceStore((state) => state.exitGroup)
-  const setActivePanel = useWorkspaceStore((state) => state.setActivePanel)
+  const togglePanel = useWorkspaceStore((state) => state.togglePanel)
   const setViewport = useWorkspaceStore((state) => state.setViewport)
   const [stageRef, stageSize] = useMeasure<HTMLDivElement>()
   const [history, setHistory] = useState(() => createHistory(document))
@@ -1020,282 +1037,679 @@ export function WorkspaceEditor({
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[208px_minmax(0,1fr)_260px_52px] max-[1120px]:grid-cols-[160px_minmax(0,1fr)_220px_48px] max-[760px]:grid-cols-1 max-[760px]:[&>aside:not(:first-of-type)]:hidden max-[760px]:[&>aside:first-of-type]:hidden max-[760px]:[&>nav]:hidden">
-        <SlideRail
-          slides={document.slides}
-          selectedSlideId={slide.id}
-          onSelectSlide={selectSlide}
-          onAddSlide={addSlide}
-          onDuplicateSlide={duplicateCurrentSlide}
-        />
-
-        <section className="flex min-h-0 min-w-0 flex-col" aria-label="Slide editor">
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
-            <span className="text-xs font-medium">{slide.title}</span>
-            {activeGroupPath.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 text-[10px]"
-                onClick={exitGroup}
-              >
-                Exit group
-                <span className="ml-1 text-[var(--foreground-faint)]">Esc</span>
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 text-[10px]"
-              aria-label="Group selected layers"
-              title="Group selected layers (⌘/Ctrl+G)"
-              disabled={selectedNodeIds.length < 2}
-              onClick={groupSelection}
-            >
-              <Group size={14} weight="Outline" />
-              Group
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 text-[10px]"
-              aria-label="Ungroup selected layer"
-              title="Ungroup selected layer (Shift+⌘/Ctrl+G)"
-              disabled={selectedNodeIds.length !== 1 || selectedNode?.type !== 'group'}
-              onClick={ungroupSelection}
-            >
-              <Layers size={14} weight="Outline" />
-              Ungroup
-            </Button>
-            <span className="text-[10px] text-[var(--foreground-faint)]">
-              {document.format.width} × {document.format.height}
-            </span>
-            <span className="ml-auto font-mono text-[10px] text-[var(--foreground-muted)]">
-              {Math.round(viewport.zoom * 100)}%
-            </span>
-          </div>
-
-          <CanvasRoot
-            className="presentation-canvas flex min-h-0 flex-1 flex-col"
-            boxes={boxes}
-            selectedIds={selectedNodeIds}
-            lockedIds={lockedIds}
-            onSelectedIdsChange={selectNodes}
-            viewport={viewport}
-            onBoxesChange={updateNodeBoxes}
-            onViewportChange={setViewport}
+      <div className="flex min-h-0 flex-1">
+        {/* Sidebars resize by their handles; widths are remembered on this device. */}
+        <Resizable autoSaveId="kofa/workspace-layout" className="min-w-0 flex-1">
+          <ResizablePanel
+            id="slides"
+            defaultSize="208px"
+            minSize="160px"
+            maxSize="360px"
+            className="flex min-h-0 flex-col [&>aside]:flex-1 max-[760px]:hidden"
           >
-            <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]">
-              <div ref={stageRef} className="absolute inset-8 grid place-items-center">
-                <Menu onAction={handleCanvasMenuAction}>
-                  <MenuContextTrigger
-                    tabIndex={0}
-                    render={
-                      <CanvasFrame
-                        className="aspect-video max-w-full border border-black/5 shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
-                        style={{ width: canvasWidth, background: slide.background }}
-                        onContextMenuCapture={handleCanvasContextMenu}
-                        onClick={(event) => {
-                          if (event.target === event.currentTarget) selectNode(null)
-                        }}
-                      >
-                        <CanvasWorld
-                          className="h-[540px] w-[960px] origin-top-left"
-                          onClick={(event) => {
-                            if (event.target === event.currentTarget) selectNode(null)
-                          }}
-                        >
-                          <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
-                            <DomScene nodes={(previewFrame ?? slide).root} />
-                          </div>
-                          {visibleEntries.map((entry) => {
-                            const node = entry.node
-                            const selected = selectedNodeIds.includes(node.id)
-                            const locked = isEffectivelyLocked(entry)
-                            const bounds = boxes[node.id]!
-                            const rotation = [
-                              ...entry.parents.map(
-                                (parent) => parent.transform.rotation,
-                              ),
-                              node.transform.rotation,
-                            ].reduce((total, value) => total + value, 0)
+            <SlideRail
+              slides={document.slides}
+              selectedSlideId={slide.id}
+              onSelectSlide={selectSlide}
+              onAddSlide={addSlide}
+              onDuplicateSlide={duplicateCurrentSlide}
+            />
+          </ResizablePanel>
+          <ResizableHandle aria-label="Resize slides" className={RESIZE_HANDLE} />
+          <ResizablePanel
+            id="canvas"
+            minSize="360px"
+            className="flex min-h-0 min-w-0 flex-col"
+          >
+            <section
+              className="flex min-h-0 min-w-0 flex-1 flex-col"
+              aria-label="Slide editor"
+            >
+              <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
+                <span className="text-xs font-medium">{slide.title}</span>
+                {activeGroupPath.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-[10px]"
+                    onClick={exitGroup}
+                  >
+                    Exit group
+                    <span className="ml-1 text-[var(--foreground-faint)]">Esc</span>
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-[10px]"
+                  aria-label="Group selected layers"
+                  title="Group selected layers (⌘/Ctrl+G)"
+                  disabled={selectedNodeIds.length < 2}
+                  onClick={groupSelection}
+                >
+                  <Group size={14} weight="Outline" />
+                  Group
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-[10px]"
+                  aria-label="Ungroup selected layer"
+                  title="Ungroup selected layer (Shift+⌘/Ctrl+G)"
+                  disabled={
+                    selectedNodeIds.length !== 1 || selectedNode?.type !== 'group'
+                  }
+                  onClick={ungroupSelection}
+                >
+                  <Layers size={14} weight="Outline" />
+                  Ungroup
+                </Button>
+                <span className="text-[10px] text-[var(--foreground-faint)]">
+                  {document.format.width} × {document.format.height}
+                </span>
+                <span className="ml-auto font-mono text-[10px] text-[var(--foreground-muted)]">
+                  {Math.round(viewport.zoom * 100)}%
+                </span>
+              </div>
 
-                            return (
-                              <CanvasBox
-                                key={node.id}
-                                id={node.id}
-                                style={{
-                                  zIndex: node.transform.zIndex,
-                                  background: 'transparent',
-                                }}
-                                className={
-                                  selected
-                                    ? 'cursor-move outline outline-1 outline-[var(--accent)]'
-                                    : 'cursor-default'
-                                }
-                                onDoubleClick={(event) => {
-                                  if (locked) return
-                                  event.stopPropagation()
-                                  if (node.type === 'group') {
-                                    enterSelectedGroup(node.id)
-                                  } else if (node.type === 'text') {
-                                    beginTextEditing(node.id)
-                                  }
-                                }}
-                              >
-                                <div className="h-full w-full bg-transparent" />
-                                {editingTextId === node.id && node.type === 'text' ? (
-                                  <Textarea
-                                    ref={textEditorRef}
-                                    aria-label={`Edit ${node.name}`}
-                                    className="absolute z-10 resize-none rounded-none border border-dashed border-[var(--accent)] p-1 shadow-md focus-visible:ring-0"
-                                    wrap={node.typography.wrap ? 'soft' : 'off'}
-                                    value={node.text}
+              <CanvasRoot
+                className="presentation-canvas flex min-h-0 flex-1 flex-col"
+                boxes={boxes}
+                selectedIds={selectedNodeIds}
+                lockedIds={lockedIds}
+                onSelectedIdsChange={selectNodes}
+                viewport={viewport}
+                onBoxesChange={updateNodeBoxes}
+                onViewportChange={setViewport}
+              >
+                <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]">
+                  <div
+                    ref={stageRef}
+                    className="absolute inset-8 grid place-items-center"
+                  >
+                    <Menu onAction={handleCanvasMenuAction}>
+                      <MenuContextTrigger
+                        tabIndex={0}
+                        render={
+                          <CanvasFrame
+                            className="aspect-video max-w-full border border-black/5 shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
+                            style={{ width: canvasWidth, background: slide.background }}
+                            onContextMenuCapture={handleCanvasContextMenu}
+                            onClick={(event) => {
+                              if (event.target === event.currentTarget) selectNode(null)
+                            }}
+                          >
+                            <CanvasWorld
+                              className="h-[540px] w-[960px] origin-top-left"
+                              onClick={(event) => {
+                                if (event.target === event.currentTarget)
+                                  selectNode(null)
+                              }}
+                            >
+                              <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
+                                <DomScene nodes={(previewFrame ?? slide).root} />
+                              </div>
+                              {visibleEntries.map((entry) => {
+                                const node = entry.node
+                                const selected = selectedNodeIds.includes(node.id)
+                                const locked = isEffectivelyLocked(entry)
+                                const bounds = boxes[node.id]!
+                                const rotation = [
+                                  ...entry.parents.map(
+                                    (parent) => parent.transform.rotation,
+                                  ),
+                                  node.transform.rotation,
+                                ].reduce((total, value) => total + value, 0)
+
+                                return (
+                                  <CanvasBox
+                                    key={node.id}
+                                    id={node.id}
                                     style={{
-                                      left: (bounds.width - node.transform.width) / 2,
-                                      top: (bounds.height - node.transform.height) / 2,
-                                      width: node.transform.width,
-                                      height: node.transform.height,
-                                      transform: `rotate(${rotation}deg)`,
-                                      transformOrigin: 'center center',
-                                      color: node.fill,
-                                      background: 'var(--surface)',
-                                      fontFamily: node.typography.fontFamily,
-                                      fontSize: `${node.typography.fontSize}px`,
-                                      fontWeight: node.typography.fontWeight,
-                                      letterSpacing: `${node.typography.letterSpacing}px`,
-                                      lineHeight: `${node.typography.fontSize * node.typography.lineHeight}px`,
-                                      textAlign: node.typography.textAlign,
+                                      zIndex: node.transform.zIndex,
+                                      background: 'transparent',
                                     }}
-                                    onPointerDown={(event) => event.stopPropagation()}
-                                    onContextMenu={(event) => event.stopPropagation()}
+                                    className={
+                                      selected
+                                        ? 'cursor-move outline outline-1 outline-[var(--accent)]'
+                                        : 'cursor-default'
+                                    }
+                                    onDoubleClick={(event) => {
+                                      if (locked) return
+                                      event.stopPropagation()
+                                      if (node.type === 'group') {
+                                        enterSelectedGroup(node.id)
+                                      } else if (node.type === 'text') {
+                                        beginTextEditing(node.id)
+                                      }
+                                    }}
+                                  >
+                                    <div className="h-full w-full bg-transparent" />
+                                    {editingTextId === node.id &&
+                                    node.type === 'text' ? (
+                                      <Textarea
+                                        ref={textEditorRef}
+                                        aria-label={`Edit ${node.name}`}
+                                        className="absolute z-10 resize-none rounded-none border border-dashed border-[var(--accent)] p-1 shadow-md focus-visible:ring-0"
+                                        wrap={node.typography.wrap ? 'soft' : 'off'}
+                                        value={node.text}
+                                        style={{
+                                          left:
+                                            (bounds.width - node.transform.width) / 2,
+                                          top:
+                                            (bounds.height - node.transform.height) / 2,
+                                          width: node.transform.width,
+                                          height: node.transform.height,
+                                          transform: `rotate(${rotation}deg)`,
+                                          transformOrigin: 'center center',
+                                          color: node.fill,
+                                          background: 'var(--surface)',
+                                          fontFamily: node.typography.fontFamily,
+                                          fontSize: `${node.typography.fontSize}px`,
+                                          fontWeight: node.typography.fontWeight,
+                                          letterSpacing: `${node.typography.letterSpacing}px`,
+                                          lineHeight: `${node.typography.fontSize * node.typography.lineHeight}px`,
+                                          textAlign: node.typography.textAlign,
+                                        }}
+                                        onPointerDown={(event) =>
+                                          event.stopPropagation()
+                                        }
+                                        onContextMenu={(event) =>
+                                          event.stopPropagation()
+                                        }
+                                        onFocus={() => {
+                                          editGroup.current = false
+                                        }}
+                                        onBlur={() => {
+                                          editGroup.current = false
+                                          setEditingTextId(null)
+                                        }}
+                                        onChange={(event) =>
+                                          updateSelectedText(
+                                            event.currentTarget.value,
+                                            event.currentTarget.selectionStart,
+                                            event.currentTarget.selectionEnd,
+                                          )
+                                        }
+                                        onSelect={(event) =>
+                                          recordTextSelection(
+                                            node.id,
+                                            event.currentTarget.selectionStart,
+                                            event.currentTarget.selectionEnd,
+                                          )
+                                        }
+                                        onKeyDown={(event) => {
+                                          if (
+                                            event.key === 'Escape' ||
+                                            ((event.metaKey || event.ctrlKey) &&
+                                              event.key === 'Enter')
+                                          ) {
+                                            event.preventDefault()
+                                            event.stopPropagation()
+                                            setEditingTextId(null)
+                                            editGroup.current = false
+                                          }
+                                        }}
+                                      />
+                                    ) : null}
+                                    {selected && selectedNodeIds.length === 1 && (
+                                      <CanvasHandle
+                                        id={node.id}
+                                        edge="se"
+                                        aria-label={`Resize ${node.name} from the bottom right`}
+                                        tabIndex={locked ? -1 : 0}
+                                        onPointerDown={(event) =>
+                                          event.stopPropagation()
+                                        }
+                                        className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-[var(--accent)] shadow"
+                                      />
+                                    )}
+                                  </CanvasBox>
+                                )
+                              })}
+                            </CanvasWorld>
+                          </CanvasFrame>
+                        }
+                      />
+                      <MenuContent className="z-50 min-w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
+                        {selectedNode?.type === 'text' && (
+                          <MenuItem
+                            value="edit-text"
+                            disabled={
+                              !selectedEntry || isEffectivelyLocked(selectedEntry)
+                            }
+                            className="flex h-8 cursor-default items-center rounded px-2 text-xs outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                          >
+                            Edit text
+                          </MenuItem>
+                        )}
+                        {(selectedNode?.type === 'text' ||
+                          selectedNodeIds.length > 0) && (
+                          <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
+                        )}
+                        <MenuItem
+                          value="delete"
+                          destructive
+                          shortcut="Delete"
+                          disabled={!canDeleteSelection}
+                          className="flex h-8 cursor-default items-center rounded px-2 text-xs text-[var(--accent-strong)] outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                        >
+                          Delete
+                          {selectedNodeIds.length > 1
+                            ? ` ${selectedNodeIds.length} layers`
+                            : ''}
+                        </MenuItem>
+                      </MenuContent>
+                    </Menu>
+                  </div>
+                </div>
+              </CanvasRoot>
+            </section>
+          </ResizablePanel>
+
+          {activePanel ? (
+            <>
+              <ResizableHandle aria-label="Resize panel" className={RESIZE_HANDLE} />
+              <ResizablePanel
+                id="inspector"
+                defaultSize="272px"
+                minSize="240px"
+                maxSize="480px"
+                className="flex min-h-0 flex-col max-[760px]:hidden"
+              >
+                <aside className="flex min-h-0 flex-1 flex-col border-l border-[var(--border)] bg-[var(--surface)]">
+                  <div className="flex h-12 shrink-0 items-center border-b border-[var(--border)] px-4">
+                    <h2 className="text-xs font-semibold">
+                      {activePanel === 'design' ? 'Design' : 'Animate'}
+                    </h2>
+                    {selectedNode ? (
+                      <span className="ml-auto max-w-36 truncate text-[10px] text-[var(--foreground-muted)]">
+                        {selectedNode.name}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {activePanel === 'design' ? (
+                    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+                      {selectedNode ? (
+                        <>
+                          <section aria-labelledby="geometry-heading">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              id="geometry-heading"
+                              aria-expanded={positionAdvanced}
+                              onClick={togglePositionAdvanced}
+                              className="h-auto w-full justify-between px-1 py-1 text-left text-xs font-medium text-[var(--foreground)]"
+                            >
+                              <span>Position and size</span>
+                              <span className="text-[10px] font-normal text-[var(--foreground-faint)]">
+                                {positionAdvanced ? 'Hide' : 'Advanced'}
+                              </span>
+                            </Button>
+                            {positionAdvanced ? (
+                              <div className="mt-3 grid grid-cols-2 gap-3">
+                                {(['x', 'y', 'width', 'height'] as const).map((key) => (
+                                  <label
+                                    key={key}
+                                    className="space-y-1 text-[10px] capitalize text-[var(--foreground-muted)]"
+                                  >
+                                    <span>{key}</span>
+                                    <Input
+                                      type="number"
+                                      min={
+                                        key === 'width' || key === 'height'
+                                          ? 1
+                                          : undefined
+                                      }
+                                      value={Math.round(selectedNode.transform[key])}
+                                      onFocus={() => {
+                                        editGroup.current = false
+                                      }}
+                                      onBlur={() => {
+                                        editGroup.current = false
+                                      }}
+                                      onChange={(event) =>
+                                        updateGeometry(key, Number(event.target.value))
+                                      }
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                            ) : null}
+                          </section>
+
+                          <section
+                            className="border-t border-[var(--border)] pt-4"
+                            aria-labelledby="continuity-heading"
+                          >
+                            <h3
+                              id="continuity-heading"
+                              className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
+                            >
+                              Continuity
+                            </h3>
+                            {selectedNode.continuityId ? (
+                              <div className="space-y-2">
+                                <p className="text-[10px] text-[var(--foreground-muted)]">
+                                  {continuityMatches.length > 0
+                                    ? `Linked to ${continuityMatches.map(({ slide: targetSlide, node }) => `${targetSlide.title} · ${node.name}`).join(', ')}`
+                                    : 'Linked, with no matching layer on another slide'}
+                                </p>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={unlinkSelectedNode}
+                                >
+                                  <Link size={13} weight="Outline" />
+                                  Unlink
+                                </Button>
+                              </div>
+                            ) : continuityTargets.length > 0 ? (
+                              <div className="space-y-2">
+                                <label className="block space-y-1 text-[10px] text-[var(--foreground-muted)]">
+                                  <span>Link to a layer on another slide</span>
+                                  <Select
+                                    value={continuityTargetId || undefined}
+                                    onValueChange={setContinuityTargetId}
+                                  >
+                                    <SelectTrigger
+                                      aria-label="Layer to link on another slide"
+                                      className="h-8 text-[10px]"
+                                    >
+                                      <SelectValue placeholder="Choose a layer" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {continuityTargets.map(
+                                        ({ slide: targetSlide, node }) => (
+                                          <SelectItem key={node.id} value={node.id}>
+                                            {targetSlide.title} · {node.name}
+                                          </SelectItem>
+                                        ),
+                                      )}
+                                    </SelectContent>
+                                  </Select>
+                                </label>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={!continuityTargetId}
+                                  onClick={linkSelectedNode}
+                                >
+                                  <Link size={13} weight="Outline" />
+                                  Link layers
+                                </Button>
+                              </div>
+                            ) : (
+                              <p className="text-[10px] text-[var(--foreground-muted)]">
+                                Add another slide with layers to create a continuity
+                                link.
+                              </p>
+                            )}
+                          </section>
+
+                          {selectedNode.type === 'text' && (
+                            <section
+                              className="border-t border-[var(--border)] pt-4"
+                              aria-labelledby="text-heading"
+                            >
+                              <h3
+                                id="text-heading"
+                                className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
+                              >
+                                Text
+                              </h3>
+                              <label className="space-y-1 text-[10px] text-[var(--foreground-muted)]">
+                                <span>Content</span>
+                                <Textarea
+                                  value={selectedNode.text}
+                                  onFocus={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onBlur={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onSelect={(event) =>
+                                    recordTextSelection(
+                                      selectedNode.id,
+                                      event.currentTarget.selectionStart,
+                                      event.currentTarget.selectionEnd,
+                                    )
+                                  }
+                                  onChange={(event) =>
+                                    updateSelectedText(
+                                      event.currentTarget.value,
+                                      event.currentTarget.selectionStart,
+                                      event.currentTarget.selectionEnd,
+                                    )
+                                  }
+                                />
+                              </label>
+                              <div
+                                className="mt-3 flex items-center gap-1"
+                                role="group"
+                                aria-label="Text formatting"
+                              >
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className={`size-7 ${isBold ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                  aria-label="Bold"
+                                  aria-pressed={
+                                    selectedFontWeight === 'mixed' ? 'mixed' : isBold
+                                  }
+                                  disabled={!hasTextSelection}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() =>
+                                    applyTextStyle({
+                                      fontWeight: isBold
+                                        ? fontWeightNormal
+                                        : fontWeightBold,
+                                    })
+                                  }
+                                >
+                                  <Bold
+                                    size={14}
+                                    weight={isBold ? 'Filled' : 'Outline'}
+                                  />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className={`size-7 ${isItalic ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                  aria-label="Italic"
+                                  aria-pressed={
+                                    selectedFontStyle === 'mixed' ? 'mixed' : isItalic
+                                  }
+                                  disabled={!hasTextSelection}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() =>
+                                    applyTextStyle({
+                                      fontStyle: isItalic ? 'normal' : 'italic',
+                                    })
+                                  }
+                                >
+                                  <Italic
+                                    size={14}
+                                    weight={isItalic ? 'Filled' : 'Outline'}
+                                  />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className={`size-7 ${isUnderlined ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                  aria-label="Underline"
+                                  aria-pressed={
+                                    selectedUnderline === 'mixed'
+                                      ? 'mixed'
+                                      : isUnderlined
+                                  }
+                                  disabled={!hasTextSelection}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() =>
+                                    applyTextStyle({ underline: !isUnderlined })
+                                  }
+                                >
+                                  <Underline
+                                    size={14}
+                                    weight={isUnderlined ? 'Filled' : 'Outline'}
+                                  />
+                                </Button>
+                                <label className="ml-auto flex shrink-0 items-center">
+                                  <span className="sr-only">Text color</span>
+                                  <Input
+                                    aria-label={
+                                      selectedTextFill === 'mixed'
+                                        ? 'Text color, mixed selection'
+                                        : 'Text color'
+                                    }
+                                    type="color"
+                                    className="size-7 cursor-pointer p-1"
+                                    value={colorValue}
+                                    disabled={!hasTextSelection}
                                     onFocus={() => {
                                       editGroup.current = false
                                     }}
-                                    onBlur={() => {
-                                      editGroup.current = false
-                                      setEditingTextId(null)
-                                    }}
                                     onChange={(event) =>
-                                      updateSelectedText(
-                                        event.currentTarget.value,
-                                        event.currentTarget.selectionStart,
-                                        event.currentTarget.selectionEnd,
-                                      )
+                                      applyTextStyle({
+                                        fill: event.currentTarget.value,
+                                      })
                                     }
-                                    onSelect={(event) =>
-                                      recordTextSelection(
-                                        node.id,
-                                        event.currentTarget.selectionStart,
-                                        event.currentTarget.selectionEnd,
-                                      )
+                                  />
+                                </label>
+                                <label>
+                                  <span className="sr-only">Font family</span>
+                                  <Select
+                                    value={fontFamilyValue}
+                                    disabled={!hasTextSelection}
+                                    onOpenChange={setFontPickerOpen}
+                                    onValueChange={(value) =>
+                                      applyTextStyle({ fontFamily: value })
                                     }
-                                    onKeyDown={(event) => {
-                                      if (
-                                        event.key === 'Escape' ||
-                                        ((event.metaKey || event.ctrlKey) &&
-                                          event.key === 'Enter')
-                                      ) {
-                                        event.preventDefault()
-                                        event.stopPropagation()
-                                        setEditingTextId(null)
+                                  >
+                                    <SelectTrigger
+                                      aria-label="Font family"
+                                      className="h-7 max-w-24 text-[10px]"
+                                      onFocus={() => {
                                         editGroup.current = false
-                                      }
-                                    }}
-                                  />
-                                ) : null}
-                                {selected && selectedNodeIds.length === 1 && (
-                                  <CanvasHandle
-                                    id={node.id}
-                                    edge="se"
-                                    aria-label={`Resize ${node.name} from the bottom right`}
-                                    tabIndex={locked ? -1 : 0}
-                                    onPointerDown={(event) => event.stopPropagation()}
-                                    className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-[var(--accent)] shadow"
-                                  />
-                                )}
-                              </CanvasBox>
-                            )
-                          })}
-                        </CanvasWorld>
-                      </CanvasFrame>
-                    }
-                  />
-                  <MenuContent className="z-50 min-w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
-                    {selectedNode?.type === 'text' && (
-                      <MenuItem
-                        value="edit-text"
-                        disabled={!selectedEntry || isEffectivelyLocked(selectedEntry)}
-                        className="flex h-8 cursor-default items-center rounded px-2 text-xs outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
-                      >
-                        Edit text
-                      </MenuItem>
-                    )}
-                    {(selectedNode?.type === 'text' || selectedNodeIds.length > 0) && (
-                      <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
-                    )}
-                    <MenuItem
-                      value="delete"
-                      destructive
-                      shortcut="Delete"
-                      disabled={!canDeleteSelection}
-                      className="flex h-8 cursor-default items-center rounded px-2 text-xs text-[var(--accent-strong)] outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
-                    >
-                      Delete
-                      {selectedNodeIds.length > 1
-                        ? ` ${selectedNodeIds.length} layers`
-                        : ''}
-                    </MenuItem>
-                  </MenuContent>
-                </Menu>
-              </div>
-            </div>
-          </CanvasRoot>
-        </section>
+                                      }}
+                                    >
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {(selectedFontFamily === 'mixed' ||
+                                        customFontFamily) && (
+                                        <>
+                                          <SelectGroup>
+                                            <SelectLabel>Current</SelectLabel>
+                                            {selectedFontFamily === 'mixed' ? (
+                                              <SelectItem value="__mixed__">
+                                                Mixed fonts
+                                              </SelectItem>
+                                            ) : null}
+                                            {customFontFamily ? (
+                                              <SelectItem value={customFontFamily}>
+                                                {primaryFamily(customFontFamily)}
+                                              </SelectItem>
+                                            ) : null}
+                                          </SelectGroup>
+                                          <SelectSeparator />
+                                        </>
+                                      )}
+                                      {(
+                                        [
+                                          ['bundled', 'Core'],
+                                          ['catalogue', 'Catalogue'],
+                                          ['system', 'System'],
+                                        ] as const
+                                      ).map(([source, label]) => {
+                                        const fonts = fontRegistry.filter(
+                                          (font) => font.source === source,
+                                        )
+                                        if (fonts.length === 0) return null
 
-        <aside className="flex min-h-0 flex-col border-l border-[var(--border)] bg-[var(--surface)]">
-          <div className="flex h-12 shrink-0 items-center border-b border-[var(--border)] px-4">
-            <h2 className="text-xs font-semibold">
-              {activePanel === 'design' ? 'Design' : 'Animate'}
-            </h2>
-            {selectedNode ? (
-              <span className="ml-auto max-w-36 truncate text-[10px] text-[var(--foreground-muted)]">
-                {selectedNode.name}
-              </span>
-            ) : null}
-          </div>
-
-          {activePanel === 'design' ? (
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
-              {selectedNode ? (
-                <>
-                  <section aria-labelledby="geometry-heading">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      id="geometry-heading"
-                      aria-expanded={positionAdvanced}
-                      onClick={togglePositionAdvanced}
-                      className="h-auto w-full justify-between px-1 py-1 text-left text-xs font-medium text-[var(--foreground)]"
-                    >
-                      <span>Position and size</span>
-                      <span className="text-[10px] font-normal text-[var(--foreground-faint)]">
-                        {positionAdvanced ? 'Hide' : 'Advanced'}
-                      </span>
-                    </Button>
-                    {positionAdvanced ? (
-                      <div className="mt-3 grid grid-cols-2 gap-3">
-                        {(['x', 'y', 'width', 'height'] as const).map((key) => (
-                          <label
-                            key={key}
-                            className="space-y-1 text-[10px] capitalize text-[var(--foreground-muted)]"
+                                        return (
+                                          <SelectGroup key={source}>
+                                            <SelectLabel>{label}</SelectLabel>
+                                            {fonts.map((font) => (
+                                              <SelectItem
+                                                key={font.id}
+                                                value={font.stack}
+                                                style={{ fontFamily: font.stack }}
+                                                onPointerMove={() => previewFont(font)}
+                                                onFocus={() => previewFont(font)}
+                                              >
+                                                {font.label}
+                                                {font.source === 'catalogue' &&
+                                                catalogueFontCache[font.id] === false
+                                                  ? ' · Not downloaded yet'
+                                                  : ''}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectGroup>
+                                        )
+                                      })}
+                                    </SelectContent>
+                                  </Select>
+                                </label>
+                              </div>
+                              <label className="mt-3 block space-y-1 text-[10px] text-[var(--foreground-muted)]">
+                                <span>Font size</span>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  value={selectedNode.typography.fontSize}
+                                  onFocus={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onBlur={() => {
+                                    editGroup.current = false
+                                  }}
+                                  onChange={(event) =>
+                                    commitEdit((current) =>
+                                      updateTextStyle(current, selectedNode.id, {
+                                        fontSize: Number(event.target.value),
+                                      }),
+                                    )
+                                  }
+                                />
+                              </label>
+                            </section>
+                          )}
+                        </>
+                      ) : selectedNodeIds.length > 1 ? (
+                        <section aria-live="polite" className="space-y-2">
+                          <h3 className="text-xs font-medium">Multiple selection</h3>
+                          <p className="text-[10px] text-[var(--foreground-muted)]">
+                            {selectedNodeIds.length} layers selected. Group them to move
+                            and resize them together.
+                          </p>
+                          <Button size="sm" onClick={groupSelection}>
+                            <Group size={14} weight="Outline" />
+                            Group selection
+                          </Button>
+                        </section>
+                      ) : (
+                        <section aria-labelledby="background-heading">
+                          <h3
+                            id="background-heading"
+                            className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
                           >
-                            <span>{key}</span>
+                            Background
+                          </h3>
+                          <label className="flex items-center justify-between text-xs text-[var(--foreground-muted)]">
+                            <span>Slide color</span>
                             <Input
-                              type="number"
-                              min={key === 'width' || key === 'height' ? 1 : undefined}
-                              value={Math.round(selectedNode.transform[key])}
+                              aria-label="Slide background color"
+                              type="color"
+                              className="h-9 w-12 cursor-pointer p-1"
+                              value={slide.background}
                               onFocus={() => {
                                 editGroup.current = false
                               }}
@@ -1303,454 +1717,128 @@ export function WorkspaceEditor({
                                 editGroup.current = false
                               }}
                               onChange={(event) =>
-                                updateGeometry(key, Number(event.target.value))
+                                commitEdit((current) => ({
+                                  ...current,
+                                  slides: current.slides.map((item) =>
+                                    item.id === slide.id
+                                      ? { ...item, background: event.target.value }
+                                      : item,
+                                  ),
+                                }))
                               }
                             />
                           </label>
-                        ))}
-                      </div>
-                    ) : null}
-                  </section>
+                        </section>
+                      )}
 
-                  <section
-                    className="border-t border-[var(--border)] pt-4"
-                    aria-labelledby="continuity-heading"
-                  >
-                    <h3
-                      id="continuity-heading"
-                      className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
-                    >
-                      Continuity
-                    </h3>
-                    {selectedNode.continuityId ? (
-                      <div className="space-y-2">
-                        <p className="text-[10px] text-[var(--foreground-muted)]">
-                          {continuityMatches.length > 0
-                            ? `Linked to ${continuityMatches.map(({ slide: targetSlide, node }) => `${targetSlide.title} · ${node.name}`).join(', ')}`
-                            : 'Linked, with no matching layer on another slide'}
-                        </p>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={unlinkSelectedNode}
-                        >
-                          <Link size={13} weight="Outline" />
-                          Unlink
-                        </Button>
-                      </div>
-                    ) : continuityTargets.length > 0 ? (
-                      <div className="space-y-2">
-                        <label className="block space-y-1 text-[10px] text-[var(--foreground-muted)]">
-                          <span>Link to a layer on another slide</span>
-                          <Select
-                            value={continuityTargetId || undefined}
-                            onValueChange={setContinuityTargetId}
-                          >
-                            <SelectTrigger
-                              aria-label="Layer to link on another slide"
-                              className="h-8 text-[10px]"
-                            >
-                              <SelectValue placeholder="Choose a layer" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {continuityTargets.map(({ slide: targetSlide, node }) => (
-                                <SelectItem key={node.id} value={node.id}>
-                                  {targetSlide.title} · {node.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </label>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={!continuityTargetId}
-                          onClick={linkSelectedNode}
-                        >
-                          <Link size={13} weight="Outline" />
-                          Link layers
-                        </Button>
-                      </div>
-                    ) : (
-                      <p className="text-[10px] text-[var(--foreground-muted)]">
-                        Add another slide with layers to create a continuity link.
-                      </p>
-                    )}
-                  </section>
-
-                  {selectedNode.type === 'text' && (
-                    <section
-                      className="border-t border-[var(--border)] pt-4"
-                      aria-labelledby="text-heading"
-                    >
-                      <h3
-                        id="text-heading"
-                        className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
-                      >
-                        Text
-                      </h3>
-                      <label className="space-y-1 text-[10px] text-[var(--foreground-muted)]">
-                        <span>Content</span>
-                        <Textarea
-                          value={selectedNode.text}
-                          onFocus={() => {
-                            editGroup.current = false
-                          }}
-                          onBlur={() => {
-                            editGroup.current = false
-                          }}
-                          onSelect={(event) =>
-                            recordTextSelection(
-                              selectedNode.id,
-                              event.currentTarget.selectionStart,
-                              event.currentTarget.selectionEnd,
-                            )
-                          }
-                          onChange={(event) =>
-                            updateSelectedText(
-                              event.currentTarget.value,
-                              event.currentTarget.selectionStart,
-                              event.currentTarget.selectionEnd,
-                            )
-                          }
-                        />
-                      </label>
-                      <div
-                        className="mt-3 flex items-center gap-1"
-                        role="group"
-                        aria-label="Text formatting"
+                      <section
+                        className="border-t border-[var(--border)] pt-4"
+                        aria-labelledby="layers-heading"
                       >
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
-                          className={`size-7 ${isBold ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                          aria-label="Bold"
-                          aria-pressed={
-                            selectedFontWeight === 'mixed' ? 'mixed' : isBold
-                          }
-                          disabled={!hasTextSelection}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() =>
-                            applyTextStyle({
-                              fontWeight: isBold ? fontWeightNormal : fontWeightBold,
-                            })
-                          }
+                          size="sm"
+                          id="layers-heading"
+                          aria-expanded={layersAdvanced}
+                          onClick={toggleLayersAdvanced}
+                          className="h-auto w-full justify-between px-1 py-1 text-left text-xs font-medium text-[var(--foreground)]"
                         >
-                          <Bold size={14} weight={isBold ? 'Filled' : 'Outline'} />
+                          <span className="flex items-center gap-1.5">
+                            <Layers size={13} weight="Outline" />
+                            Layers
+                            <span className="font-mono text-[10px] text-[var(--foreground-faint)]">
+                              {[...walkNodes(slide.root)].length}
+                            </span>
+                          </span>
+                          <span className="text-[10px] font-normal text-[var(--foreground-faint)]">
+                            {layersAdvanced ? 'Hide' : 'Advanced'}
+                          </span>
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className={`size-7 ${isItalic ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                          aria-label="Italic"
-                          aria-pressed={
-                            selectedFontStyle === 'mixed' ? 'mixed' : isItalic
-                          }
-                          disabled={!hasTextSelection}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() =>
-                            applyTextStyle({
-                              fontStyle: isItalic ? 'normal' : 'italic',
-                            })
-                          }
-                        >
-                          <Italic size={14} weight={isItalic ? 'Filled' : 'Outline'} />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className={`size-7 ${isUnderlined ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                          aria-label="Underline"
-                          aria-pressed={
-                            selectedUnderline === 'mixed' ? 'mixed' : isUnderlined
-                          }
-                          disabled={!hasTextSelection}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => applyTextStyle({ underline: !isUnderlined })}
-                        >
-                          <Underline
-                            size={14}
-                            weight={isUnderlined ? 'Filled' : 'Outline'}
-                          />
-                        </Button>
-                        <label className="ml-auto flex shrink-0 items-center">
-                          <span className="sr-only">Text color</span>
-                          <Input
-                            aria-label={
-                              selectedTextFill === 'mixed'
-                                ? 'Text color, mixed selection'
-                                : 'Text color'
-                            }
-                            type="color"
-                            className="size-7 cursor-pointer p-1"
-                            value={colorValue}
-                            disabled={!hasTextSelection}
-                            onFocus={() => {
-                              editGroup.current = false
-                            }}
-                            onChange={(event) =>
-                              applyTextStyle({ fill: event.currentTarget.value })
-                            }
-                          />
-                        </label>
-                        <label>
-                          <span className="sr-only">Font family</span>
-                          <Select
-                            value={fontFamilyValue}
-                            disabled={!hasTextSelection}
-                            onOpenChange={setFontPickerOpen}
-                            onValueChange={(value) =>
-                              applyTextStyle({ fontFamily: value })
-                            }
-                          >
-                            <SelectTrigger
-                              aria-label="Font family"
-                              className="h-7 max-w-24 text-[10px]"
-                              onFocus={() => {
-                                editGroup.current = false
-                              }}
+                        {layersAdvanced ? (
+                          slide.root.length > 0 ? (
+                            <Tree
+                              aria-label="Slide layers"
+                              className="mt-2 space-y-0.5"
+                              items={layerItems}
+                              mode="multiple"
+                              value={selectedNodeIds}
+                              onValueChange={selectFromLayers}
+                              expanded={expandedGroups}
+                              onExpandedChange={setExpandedGroups}
+                              expandOnPress={false}
                             >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {(selectedFontFamily === 'mixed' || customFontFamily) && (
-                                <>
-                                  <SelectGroup>
-                                    <SelectLabel>Current</SelectLabel>
-                                    {selectedFontFamily === 'mixed' ? (
-                                      <SelectItem value="__mixed__">
-                                        Mixed fonts
-                                      </SelectItem>
-                                    ) : null}
-                                    {customFontFamily ? (
-                                      <SelectItem value={customFontFamily}>
-                                        {primaryFamily(customFontFamily)}
-                                      </SelectItem>
-                                    ) : null}
-                                  </SelectGroup>
-                                  <SelectSeparator />
-                                </>
-                              )}
-                              {(
-                                [
-                                  ['bundled', 'Core'],
-                                  ['catalogue', 'Catalogue'],
-                                  ['system', 'System'],
-                                ] as const
-                              ).map(([source, label]) => {
-                                const fonts = fontRegistry.filter(
-                                  (font) => font.source === source,
-                                )
-                                if (fonts.length === 0) return null
-
-                                return (
-                                  <SelectGroup key={source}>
-                                    <SelectLabel>{label}</SelectLabel>
-                                    {fonts.map((font) => (
-                                      <SelectItem
-                                        key={font.id}
-                                        value={font.stack}
-                                        style={{ fontFamily: font.stack }}
-                                        onPointerMove={() => previewFont(font)}
-                                        onFocus={() => previewFont(font)}
-                                      >
-                                        {font.label}
-                                        {font.source === 'catalogue' &&
-                                        catalogueFontCache[font.id] === false
-                                          ? ' · Not downloaded yet'
-                                          : ''}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectGroup>
-                                )
-                              })}
-                            </SelectContent>
-                          </Select>
-                        </label>
-                      </div>
-                      <label className="mt-3 block space-y-1 text-[10px] text-[var(--foreground-muted)]">
-                        <span>Font size</span>
-                        <Input
-                          type="number"
-                          min={1}
-                          value={selectedNode.typography.fontSize}
-                          onFocus={() => {
-                            editGroup.current = false
-                          }}
-                          onBlur={() => {
-                            editGroup.current = false
-                          }}
-                          onChange={(event) =>
-                            commitEdit((current) =>
-                              updateTextStyle(current, selectedNode.id, {
-                                fontSize: Number(event.target.value),
-                              }),
-                            )
-                          }
-                        />
-                      </label>
-                    </section>
-                  )}
-                </>
-              ) : selectedNodeIds.length > 1 ? (
-                <section aria-live="polite" className="space-y-2">
-                  <h3 className="text-xs font-medium">Multiple selection</h3>
-                  <p className="text-[10px] text-[var(--foreground-muted)]">
-                    {selectedNodeIds.length} layers selected. Group them to move and
-                    resize them together.
-                  </p>
-                  <Button size="sm" onClick={groupSelection}>
-                    <Group size={14} weight="Outline" />
-                    Group selection
-                  </Button>
-                </section>
-              ) : (
-                <section aria-labelledby="background-heading">
-                  <h3
-                    id="background-heading"
-                    className="mb-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--foreground-faint)]"
-                  >
-                    Background
-                  </h3>
-                  <label className="flex items-center justify-between text-xs text-[var(--foreground-muted)]">
-                    <span>Slide color</span>
-                    <Input
-                      aria-label="Slide background color"
-                      type="color"
-                      className="h-9 w-12 cursor-pointer p-1"
-                      value={slide.background}
-                      onFocus={() => {
-                        editGroup.current = false
-                      }}
-                      onBlur={() => {
-                        editGroup.current = false
-                      }}
-                      onChange={(event) =>
-                        commitEdit((current) => ({
-                          ...current,
-                          slides: current.slides.map((item) =>
-                            item.id === slide.id
-                              ? { ...item, background: event.target.value }
-                              : item,
-                          ),
-                        }))
-                      }
-                    />
-                  </label>
-                </section>
-              )}
-
-              <section
-                className="border-t border-[var(--border)] pt-4"
-                aria-labelledby="layers-heading"
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  id="layers-heading"
-                  aria-expanded={layersAdvanced}
-                  onClick={toggleLayersAdvanced}
-                  className="h-auto w-full justify-between px-1 py-1 text-left text-xs font-medium text-[var(--foreground)]"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <Layers size={13} weight="Outline" />
-                    Layers
-                    <span className="font-mono text-[10px] text-[var(--foreground-faint)]">
-                      {[...walkNodes(slide.root)].length}
-                    </span>
-                  </span>
-                  <span className="text-[10px] font-normal text-[var(--foreground-faint)]">
-                    {layersAdvanced ? 'Hide' : 'Advanced'}
-                  </span>
-                </Button>
-                {layersAdvanced ? (
-                  slide.root.length > 0 ? (
-                    <Tree
-                      aria-label="Slide layers"
-                      className="mt-2 space-y-0.5"
-                      items={layerItems}
-                      mode="multiple"
-                      value={selectedNodeIds}
-                      onValueChange={selectFromLayers}
-                      expanded={expandedGroups}
-                      onExpandedChange={setExpandedGroups}
-                      expandOnPress={false}
-                    >
-                      <LayerTreeItems
-                        nodes={slide.root}
-                        onEnterGroup={enterSelectedGroup}
-                      />
-                    </Tree>
+                              <LayerTreeItems
+                                nodes={slide.root}
+                                onEnterGroup={enterSelectedGroup}
+                              />
+                            </Tree>
+                          ) : (
+                            <p className="py-2 text-[10px] text-[var(--foreground-faint)]">
+                              Add text or a shape to start this slide.
+                            </p>
+                          )
+                        ) : null}
+                      </section>
+                    </div>
                   ) : (
-                    <p className="py-2 text-[10px] text-[var(--foreground-faint)]">
-                      Add text or a shape to start this slide.
-                    </p>
-                  )
-                ) : null}
-              </section>
-            </div>
-          ) : (
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
-              {selectedNode ? (
-                <AnimatePanel
-                  slide={slide}
-                  selectedNode={selectedNode}
-                  onUpdateSlide={(update) =>
-                    commitDocument((current) => ({
-                      ...current,
-                      slides: current.slides.map((item) =>
-                        item.id === slide.id ? update(item) : item,
-                      ),
-                    }))
-                  }
-                  onSelectNode={(nodeId) => selectNode(nodeId)}
-                />
-              ) : (
-                <p className="text-xs text-[var(--foreground-muted)]">
-                  Select an element to add or adjust its motion.
-                </p>
-              )}
-            </div>
-          )}
-        </aside>
+                    <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                      {selectedNode ? (
+                        <AnimatePanel
+                          slide={slide}
+                          selectedNode={selectedNode}
+                          onUpdateSlide={(update) =>
+                            commitDocument((current) => ({
+                              ...current,
+                              slides: current.slides.map((item) =>
+                                item.id === slide.id ? update(item) : item,
+                              ),
+                            }))
+                          }
+                          onSelectNode={(nodeId) => selectNode(nodeId)}
+                        />
+                      ) : (
+                        <p className="text-xs text-[var(--foreground-muted)]">
+                          Select an element to add or adjust its motion.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </aside>
+              </ResizablePanel>
+            </>
+          ) : null}
+        </Resizable>
 
         <nav
           aria-label="Editor tools"
-          className="flex min-h-0 flex-col items-center gap-1 border-l border-[var(--border)] bg-[var(--surface)] py-3 max-[760px]:hidden"
+          className="flex min-h-0 w-[52px] shrink-0 flex-col items-center gap-1 border-l border-[var(--border)] bg-[var(--surface)] py-3 max-[760px]:hidden"
         >
-          <Button
-            type="button"
-            variant={activePanel === 'design' ? 'default' : 'ghost'}
-            size="icon"
-            aria-label="Design"
-            aria-pressed={activePanel === 'design'}
-            title="Design"
-            className="size-10"
-            onClick={() => setActivePanel('design')}
-          >
-            <Sliders
-              size={17}
-              weight={activePanel === 'design' ? 'Filled' : 'Outline'}
-            />
-          </Button>
-          <Button
-            type="button"
-            variant={activePanel === 'animate' ? 'default' : 'ghost'}
-            size="icon"
-            aria-label="Animate"
-            aria-pressed={activePanel === 'animate'}
-            title="Animate"
-            className="size-10"
-            onClick={() => setActivePanel('animate')}
-          >
-            <Play size={17} weight={activePanel === 'animate' ? 'Filled' : 'Outline'} />
-          </Button>
+          <TooltipProvider delayDuration={300}>
+            {PANEL_TABS.map(({ panel, label, Icon }) => {
+              const open = activePanel === panel
+              return (
+                <Tooltip key={panel}>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant={open ? 'default' : 'ghost'}
+                      size="icon"
+                      aria-label={label}
+                      aria-pressed={open}
+                      className="size-10"
+                      onClick={() => togglePanel(panel)}
+                    >
+                      <Icon size={17} weight={open ? 'Filled' : 'Outline'} />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="left">
+                    {open ? `Hide ${label}` : label}
+                  </TooltipContent>
+                </Tooltip>
+              )
+            })}
+          </TooltipProvider>
         </nav>
       </div>
 

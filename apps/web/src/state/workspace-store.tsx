@@ -3,12 +3,15 @@ import { createStore, useStore, type StoreApi } from 'zustand'
 
 type Viewport = { x: number; y: number; zoom: number }
 
+export type WorkspacePanel = 'design' | 'animate'
+
 type WorkspaceState = {
   selectedSlideId: string
   selectedNodeId: string | null
   selectedNodeIds: string[]
   activeGroupPath: string[]
-  activePanel: 'design' | 'animate'
+  /** The right-hand panel, or null when it is hidden. */
+  activePanel: WorkspacePanel | null
   viewport: Viewport
   selectSlide: (slideId: string) => void
   selectNode: (nodeId: string | null) => void
@@ -16,7 +19,9 @@ type WorkspaceState = {
   setActiveGroupPath: (groupPath: string[]) => void
   enterGroup: (groupId: string) => void
   exitGroup: () => void
-  setActivePanel: (activePanel: 'design' | 'animate') => void
+  setActivePanel: (activePanel: WorkspacePanel | null) => void
+  /** Opens a panel, or hides it when it is already open. */
+  togglePanel: (panel: WorkspacePanel) => void
   setViewport: (viewport: Viewport) => void
 }
 
@@ -68,6 +73,8 @@ export function WorkspaceStoreProvider({
           selectedNodeIds: [],
         })),
       setActivePanel: (activePanel) => set({ activePanel }),
+      togglePanel: (panel) =>
+        set((state) => ({ activePanel: state.activePanel === panel ? null : panel })),
       setViewport: (viewport) => set({ viewport }),
     })),
   )
