@@ -22,14 +22,14 @@ import {
   ShadowField,
 } from './panel-parts'
 import {
-  AlignBottom,
-  AlignTop,
   ArrowDown,
   ArrowUp,
+  DownloadSquare,
   Group,
   TextalignCenter,
   TextalignLeft,
   TextalignRight,
+  UploadSquare,
 } from 'reicon-react'
 import {
   Tooltip,
@@ -427,10 +427,20 @@ export type ArrangePosition = 'front' | 'forward' | 'backward' | 'back'
 
 /** The arrange actions, their shortcuts and icons, shared by the panel and the context menu. */
 export const ARRANGE_ACTIONS = [
-  { position: 'front', label: 'Bring to front', hotkey: 'Mod+Alt+]', Icon: AlignTop },
+  {
+    position: 'front',
+    label: 'Bring to front',
+    hotkey: 'Mod+Alt+]',
+    Icon: UploadSquare,
+  },
   { position: 'forward', label: 'Bring forward', hotkey: 'Mod+]', Icon: ArrowUp },
   { position: 'backward', label: 'Send backward', hotkey: 'Mod+[', Icon: ArrowDown },
-  { position: 'back', label: 'Send to back', hotkey: 'Mod+Alt+[', Icon: AlignBottom },
+  {
+    position: 'back',
+    label: 'Send to back',
+    hotkey: 'Mod+Alt+[',
+    Icon: DownloadSquare,
+  },
 ] as const satisfies readonly {
   position: ArrangePosition
   label: string
