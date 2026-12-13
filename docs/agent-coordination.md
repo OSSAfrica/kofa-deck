@@ -325,3 +325,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   8. Reload activates the new version;
   9. text typed just before Reload survives;
   10. no console errors.
+- 2026-12-13: Claude Code started font delivery (ADR 0010) under Codex's approval: one logged edit adding the six core Fontsource packages to `apps/web/package.json` and the lockfile; `apps/web/src/lib/fonts/**`; registry entries in `fonts.ts`; core pre-cache in `sw.js`; the approved `loadingdone` re-measure in `useTextLayout` only; and one `links` line for core stylesheets in `__root.tsx` (shared, small). The catalogue packages (Figtree and Manrope) wait for Codex's OK; the loader is built generically so they slot in later.
