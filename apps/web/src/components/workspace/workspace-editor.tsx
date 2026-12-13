@@ -119,6 +119,7 @@ import {
   CanvasWorld,
 } from '@/components/editor/canvas-behavior'
 import { DomScene } from '@/components/editor/text-renderers'
+import { detectPlatform } from '@tanstack/react-hotkeys'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
 import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable'
 import {
@@ -815,7 +816,7 @@ export function WorkspaceEditor({
       selectFromLayers(ids)
       return
     }
-    const toggle = IS_MAC ? event.metaKey : event.ctrlKey
+    const toggle = detectPlatform() === 'mac' ? event.metaKey : event.ctrlKey
     if (event.shiftKey) {
       // The range runs between siblings, in the order the panel lists them.
       const entry = findNode(slide.root, pressed)
@@ -1670,7 +1671,8 @@ export function WorkspaceEditor({
                                         ({ edge, label, position }) => (
                                           <CanvasHandle
                                             key={edge}
-                                            id={node.id}
+                                          id={`${node.id}-${edge}`}
+                                          targetId={node.id}
                                             edge={edge}
                                             aria-label={`Resize ${node.name} from the ${label}`}
                                             title="Hold Shift to keep proportions. Hold Option, Control or Command to resize from the center."
@@ -2486,10 +2488,6 @@ function hideNode(nodes: SceneNode[], nodeId: string | null): SceneNode[] {
         : node,
   )
 }
-
-const IS_MAC =
-  typeof navigator !== 'undefined' &&
-  /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
 type LayerTreeItemsProps = {
   nodes: readonly SceneNode[]
