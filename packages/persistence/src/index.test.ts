@@ -603,13 +603,13 @@ test('the save guard refuses an invalid document and leaves earlier saves untouc
 // ---------------------------------------------------------------------------
 // Schema 4 (ADR 0011): lists, per-slide transitions, Exit animations, scale
 
-test('a schema 3 deck opens at schema 4 with its content unchanged', async () => {
+test('a schema 3 deck opens at the current schema with its content unchanged', async () => {
   const adapter = createMemoryAdapter()
   const v3 = { ...rendererFixture, schemaVersion: 3 } as unknown as VersionedDocument
   await createDocumentStore({ adapter, migrate: createMigrator(3, [], 3) }).save(v3)
   const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
   assert.equal(loaded?.migrated, true)
-  assert.equal(PRESENTATION_SCHEMA_VERSION, 4)
+  assert.equal(loaded?.document.schemaVersion, PRESENTATION_SCHEMA_VERSION)
   assert.deepEqual(loaded?.document, rendererFixture)
 })
 
@@ -814,4 +814,87 @@ test('every animation preset, start and speed passes the save guard', () => {
           `${preset} ${start} ${speed}`,
         )
       }
+})
+
+// ---------------------------------------------------------------------------
+// Schema 5 (ADR 0014): images
+
+const image = (overrides: Record<string, unknown> = {}) => ({
+  id: 'photo',
+  type: 'image',
+  name: 'Photo',
+  visible: true,
+  locked: false,
+  assetId: 'c'.repeat(64),
+  fit: 'cover',
+  alt: 'A sunrise over Accra',
+  natural: { width: 2560, height: 1440 },
+  transform: {
+    x: 40,
+    y: 40,
+    width: 320,
+    height: 180,
+    rotation: 0,
+    opacity: 1,
+    zIndex: 9,
+  },
+  ...overrides,
+})
+const withImage = (node: Record<string, unknown>) =>
+  ({
+    ...rendererFixture,
+    slides: [
+      {
+        ...rendererFixture.slides[0]!,
+        root: [...rendererFixture.slides[0]!.root, node],
+      },
+    ],
+  }) as unknown as PresentationDocument
+
+test('a schema 4 deck opens at schema 5 with its content unchanged', async () => {
+  const adapter = createMemoryAdapter()
+  const v4 = { ...rendererFixture, schemaVersion: 4 } as unknown as VersionedDocument
+  await createDocumentStore({ adapter, migrate: createMigrator(4, [], 4) }).save(v4)
+  const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
+  assert.equal(PRESENTATION_SCHEMA_VERSION, 5)
+  assert.equal(loaded?.migrated, true)
+  assert.deepEqual(loaded?.document, rendererFixture)
+})
+
+test('a deck with an image round-trips, including decorative ones and images in groups', async () => {
+  const deck = withImage({
+    id: 'group',
+    type: 'group',
+    name: 'Group',
+    visible: true,
+    locked: false,
+    transform: {
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 300,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 9,
+    },
+    children: [image(), image({ id: 'decor', alt: '', fit: 'contain' })],
+  })
+  assert.equal(isPresentationDocument(deck), true)
+  const store = createPresentationStore(createMemoryAdapter())
+  await store.save(deck)
+  assert.deepEqual((await store.load(rendererFixture.id))?.document, deck)
+})
+
+test('the validator enforces the ADR 0014 image rules', () => {
+  const cases: [string, Record<string, unknown>][] = [
+    ['a malformed asset id', image({ assetId: 'photo.png' })],
+    ['an upper-case asset id', image({ assetId: 'C'.repeat(64) })],
+    ['an unknown fit', image({ fit: 'stretch' })],
+    ['missing alt text', image({ alt: undefined })],
+    ['a zero natural width', image({ natural: { width: 0, height: 10 } })],
+    ['no natural size', image({ natural: undefined })],
+  ]
+  for (const [name, node] of cases) {
+    assert.equal(isPresentationDocument(withImage(node)), false, name)
+  }
 })

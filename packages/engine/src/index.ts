@@ -39,7 +39,14 @@ export type ShapeNode = BaseSceneNode & {
 }
 /** Children use group-local coordinates (ADR 0008). */
 export type GroupNode = BaseSceneNode & { type: 'group'; children: SceneNode[] }
-export type SceneNode = TextNode | ShapeNode | GroupNode
+export type ImageNode = BaseSceneNode & {
+  type: 'image'
+  assetId: string
+  fit: 'cover' | 'contain'
+  alt: string
+  natural: Size
+}
+export type SceneNode = TextNode | ShapeNode | GroupNode | ImageNode
 export type Slide = {
   id: string
   title: string
@@ -49,7 +56,7 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 4
+  schemaVersion: 5
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -58,7 +65,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },

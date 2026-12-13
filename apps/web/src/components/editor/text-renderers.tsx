@@ -10,8 +10,10 @@ import {
   type TextNode,
   type TextLayout,
   type RichTextLayout,
+  type ImageNode,
   type SceneNode,
 } from '@kofa/engine'
+import { useAssetUrl } from '@/lib/assets/asset-context'
 
 type TextLayoutResult =
   | { kind: 'plain'; layout: TextLayout }
@@ -273,6 +275,10 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
           )
         }
 
+        if (node.type === 'image') {
+          return <DomImage key={node.id} node={node} />
+        }
+
         return (
           <div key={node.id} aria-hidden="true" style={style}>
             <div
@@ -286,6 +292,68 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
         )
       })}
     </>
+  )
+}
+
+function DomImage({ node }: { node: ImageNode }) {
+  const asset = useAssetUrl(node.assetId)
+  const { x, y, width, height, rotation, opacity, zIndex } = node.transform
+  const scale = node.transform.scale ?? 1
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: x,
+        top: y,
+        width,
+        height,
+        transform: `rotate(${rotation}deg)`,
+        transformOrigin: 'center center',
+        opacity,
+        zIndex,
+        pointerEvents: 'none',
+        userSelect: 'none',
+      }}
+    >
+      {asset.state === 'ready' ? (
+        <img
+          src={asset.url}
+          alt={node.alt}
+          draggable={false}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: node.fit,
+            transform: scale === 1 ? undefined : `scale(${scale})`,
+            transformOrigin: 'center center',
+          }}
+        />
+      ) : (
+        <div
+          role={node.alt ? 'img' : undefined}
+          aria-label={node.alt || 'Image unavailable'}
+          aria-hidden={node.alt ? undefined : true}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            placeItems: 'center',
+            overflow: 'hidden',
+            border: '1px dashed var(--border)',
+            background: 'var(--muted)',
+            color: 'var(--muted-foreground)',
+            fontSize: 12,
+            transform: scale === 1 ? undefined : `scale(${scale})`,
+            transformOrigin: 'center center',
+          }}
+        >
+          {asset.state === 'missing' ? 'Image unavailable' : 'Loading image…'}
+        </div>
+      )}
+    </div>
   )
 }
 

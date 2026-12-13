@@ -6,6 +6,7 @@ import {
   type ContinuityFrame,
   type TextNode,
 } from '@kofa/engine'
+import { SvgImage } from '@/components/editor/svg-scene'
 import { SvgText } from '@/components/editor/text-renderers'
 
 /**
@@ -25,6 +26,8 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
           <g key={key} opacity={opacity} transform={transform}>
             {item.type === 'text' ? (
               <SvgText node={item} />
+            ) : item.type === 'image' ? (
+              <SvgImage node={item} />
             ) : (
               <rect
                 x={x}

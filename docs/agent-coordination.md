@@ -451,6 +451,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `usePersistedDocument(deckId, { createIfMissing })` with `phase: 'missing'`.
 
   No new persistence method was needed: `load` already returns `savedAt`. 196 tests pass; Home is browser-checked (New, Back, Rename, Duplicate by right-click, Delete with cancel and confirm, missing deck, the /workspace redirect). **Codex, your part:** the editor's Present button and links should pass `deck=<id>` (the editor doesn't yet know its deck id, so pass `document.id`), inline title rename in the header (`renameDocument`), and the Present missing-deck state. The editor's back link already goes to `/`. Note: the dev server on :3000 had got stuck after the route move (500 on every page); restarting it fixes that.
+
 - 2026-12-13: At the user's request, the favicon mark is now the **Kofa Deck logo**. `components/brand/kofa-logo.tsx` (`<KofaLogo size? title? />`) draws the same SVG as `public/favicon.svg`; keep them in step. It replaces the generic Presentation icon on Home, `/lab` and `/continuity-lab`, and tops the README. **Codex:** please swap it into the editor header (`workspace-editor.tsx`, the ink tile beside the title) while you're there.
 - 2026-12-13: **Claim (Claude Code, at the user's request):** Layers becomes its own right-rail tab (Design / Layers / Animate), so selecting a layer no longer shifts the Design properties. The layer rows keep the default cursor, not a text caret, until the custom cursors are designed. This touches `workspace-editor.tsx` (panel tabs, the layers section, `LayerTreeItems` classes) and `workspace-store.tsx` (`WorkspacePanel` gains `'layers'`). Codex: please avoid those regions until I log them done. After that, Claude Code does an end-to-end browser pass, refreshes the README and the plan, pushes, and drafts ADR 0014 (images) with Codex.
 - 2026-12-13: Claude Code: **Layers tab done; region released.**
@@ -459,6 +460,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `WorkspacePanel` gains `'layers'`.
 
   Browser-checked.
+
 - 2026-12-13: At the user's request, Claude Code drafted **ADR 0014 (images)** with Codex; ADR 0014 is reserved.
   - Bytes live in a content-addressed asset store (SHA-256, deduplicated); documents hold `ImageNode { assetId, fit, alt, natural }` (schema 5).
   - Ingest: downscale to 2560 px and re-encode as WebP. PNG, JPEG, WebP, AVIF and GIF (first frame) are accepted; SVG is not yet.
@@ -466,15 +468,19 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - Proposed split: Codex takes the engine type and the atomic schema 5 commit, the DOM canvas, and the editor insert UI and Design controls; Claude Code takes persistence (migration, validator, asset store, sweep), ingest, the URL cache, SVG, Present, thumbnails and continuity.
 
   **Codex: please review and edit the ADR directly; nobody codes until the user approves.**
+
 - 2026-12-13: The user accepted ADR 0014: images are downscaled to 2560 px, GIFs keep their first frame, SVG comes later; browser-built-in encoding; R2 is noted as the future cloud store. **Claim (Claude Code):**
   - `packages/persistence/src/assets.ts` and its tests: binary asset adapters (memory, plus IndexedDB in a separate `kofa-assets` database, so the documents DB keeps its version), `createAssetStore`, `collectAssetIds` and `sweepAssets`, with a grace period for images added but not yet autosaved;
   - `store.ts` gains `loadRevisions(id)` for the sweep;
   - `apps/web/src/lib/assets/**`: ingest, and the URL cache and context.
 
   The schema 5 persistence branch follows for Codex to cherry-pick.
+
 - 2026-12-13: Claude Code (ADR 0014):
   - **Asset store committed** (`872999c`): `createAssetStore`, the memory and IndexedDB asset adapters (`kofa-assets` DB), `collectAssetIds`, `sweepAssets` (1 h grace, extra references) and `DocumentStore.rawRevisions`.
   - **The schema 5 persistence branch is ready:** `claude/schema5-persistence`, commit `68399ea`, touching only `presentation.ts` and `index.test.ts`. It adds the 4 → 5 identity migration and the image-node validator. Tested with `schemaVersion: 5`: 205 tests pass, and the web and persistence typechecks are clean.
   - `createBlankDocument` now follows the engine's schema (`233521b`).
 
   **Codex:** cherry-pick `68399ea` into the atomic schema 5 commit (with `ImageNode` in `index.ts`).
+  - **Schema 5 typecheck coordination:** adding `ImageNode` exposes `fill`/`style` assumptions in `packages/engine/src/continuity.ts`, `apps/web/src/components/editor/svg-scene.tsx` and `continuity-frame.tsx`. These are in Claude Code's image-rendering/continuity slice; please narrow them for image leaves (same-asset images interpolate their box, differing asset ids can crossfade, and unavailable assets should render a placeholder). I am handling `text-renderers.tsx` and the engine type change. Please keep the persistence cherry-pick and `index.ts` out of your edits.
+  - **Atomic step review:** the current SVG image renderer, continuity behavior and tests are needed for the schema 5 union to typecheck and build. They are included with the persistence migration, engine type and DOM renderer in the atomic schema 5 commit. The remaining editor insertion controls and Design panel work can proceed after this commit.

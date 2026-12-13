@@ -1,11 +1,12 @@
 import type { PresentationDocument } from '@kofa/engine'
 import type { StorageAdapter } from './adapter.ts'
+import { isAssetId } from './assets.ts'
 import type { VersionedDocument } from './envelope.ts'
 import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 4
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 5
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -47,6 +48,12 @@ export const presentationMigrations: readonly Migration[] = [
     from: 3,
     migrate: (document) => ({ ...document, schemaVersion: 4 }),
   },
+  {
+    // 4 → 5: image nodes (ADR 0014). Nothing to convert; the bump makes older
+    // builds refuse decks with images instead of dropping them.
+    from: 4,
+    migrate: (document) => ({ ...document, schemaVersion: 5 }),
+  },
 ]
 
 /** Deep enough for any real deck; stops hostile or corrupt input from exhausting the stack. */
@@ -73,6 +80,25 @@ function isTransform(value: unknown): boolean {
     isObject(value) &&
     TRANSFORM_KEYS.every((key) => Number.isFinite(value[key])) &&
     (value.scale === undefined || isPositive(value.scale))
+  )
+}
+
+const FITS = new Set(['cover', 'contain'])
+
+/**
+ * An image node (ADR 0014): a well-formed asset id, a known fit, alt text and
+ * a positive natural size. Whether the asset is actually stored is not
+ * checked: a missing image draws a placeholder and the deck still opens.
+ */
+function isValidImage(value: Record<string, unknown>): boolean {
+  const natural = value.natural
+  return (
+    isAssetId(value.assetId) &&
+    FITS.has(value.fit as string) &&
+    typeof value.alt === 'string' &&
+    isObject(natural) &&
+    isPositive(natural.width) &&
+    isPositive(natural.height)
   )
 }
 
@@ -134,6 +160,8 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
       )
     case 'shape':
       return typeof value.fill === 'string'
+    case 'image':
+      return isValidImage(value)
     case 'group':
       return (
         depth < MAX_GROUP_DEPTH &&

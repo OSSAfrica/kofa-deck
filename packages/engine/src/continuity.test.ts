@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { SceneNode, ShapeNode, Slide, TextNode } from './index.ts'
+import type { ImageNode, SceneNode, ShapeNode, Slide, TextNode } from './index.ts'
 import { rendererFixture } from './index.ts'
 import {
   continuityFrame,
@@ -606,4 +606,62 @@ test('duplicateSlide copies the timeline, aimed at the copied nodes', async () =
     'headline',
     'the source is unchanged',
   )
+})
+
+// ---------------------------------------------------------------------------
+// Images (ADR 0014)
+
+const photo = (overrides: Partial<ImageNode> = {}): ImageNode => ({
+  id: 'photo',
+  type: 'image',
+  name: 'Photo',
+  visible: true,
+  locked: false,
+  continuityId: 'photo',
+  assetId: 'a'.repeat(64),
+  fit: 'cover',
+  alt: '',
+  natural: { width: 1600, height: 900 },
+  transform: {
+    x: 100,
+    y: 100,
+    width: 160,
+    height: 90,
+    rotation: 0,
+    opacity: 1,
+    zIndex: 5,
+  },
+  ...overrides,
+})
+
+test('Smart move moves and resizes the same picture without crossfading', () => {
+  const big = photo({
+    transform: {
+      x: 0,
+      y: 0,
+      width: 960,
+      height: 540,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 5,
+    },
+  })
+  const plan = planContinuity(slide('a', [photo()]), slide('b', [big]))
+  assert.deepEqual(
+    plan.matched.map((pair) => [pair.continuityId, pair.crossfade]),
+    [['photo', []]],
+  )
+  const middle = evaluateContinuityAt(plan, plan.durationMs / 2).layers
+  assert.equal(middle.length, 1)
+  const box = middle[0]!.node.transform
+  assert.ok(box.width > 160 && box.width < 960, String(box.width))
+  assert.equal(middle[0]!.node.type, 'image')
+})
+
+test('a different picture or fit crossfades instead of morphing', () => {
+  const plan = planContinuity(
+    slide('a', [photo()]),
+    slide('b', [photo({ assetId: 'b'.repeat(64), fit: 'contain' })]),
+  )
+  assert.deepEqual(plan.matched[0]!.crossfade, ['assetId', 'fit'])
 })

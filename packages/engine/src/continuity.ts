@@ -375,6 +375,10 @@ function mixNode(
   t: number,
 ): LeafNode {
   const base = t < 0.5 ? from : to
+  // Images (ADR 0014) only move and resize; a node that changes kind swaps at the midpoint.
+  if (from.type === 'image' || to.type === 'image' || base.type === 'image') {
+    return { ...base, transform }
+  }
   const fill = mixColor(from.fill, to.fill, t) ?? base.fill
   if (from.type === 'text' && to.type === 'text') {
     const text = t < 0.5 ? from : to
@@ -418,6 +422,13 @@ function nonInterpolable(
 ): string[] {
   if (from.type !== to.type) return ['type']
   const differs: string[] = []
+  if (from.type === 'image' && to.type === 'image') {
+    // The same picture can move and resize; a different one can only swap.
+    if (from.assetId !== to.assetId) differs.push('assetId')
+    if (from.fit !== to.fit) differs.push('fit')
+    return differs
+  }
+  if (from.type === 'image' || to.type === 'image') return differs
   if (mixColor(from.fill, to.fill, 0) === undefined && from.fill !== to.fill)
     differs.push('fill')
   if (from.type === 'text' && to.type === 'text') {

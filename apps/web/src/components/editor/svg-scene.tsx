@@ -1,6 +1,7 @@
 import { memo } from 'react'
-import type { SceneNode } from '@kofa/engine'
+import type { ImageNode, SceneNode } from '@kofa/engine'
 import { SvgText } from '@/components/editor/text-renderers'
+import { useAssetUrl } from '@/lib/assets/asset-context'
 
 /**
  * Recursive SVG rendering of scene nodes (ADR 0008). Groups become nested
@@ -88,6 +89,26 @@ export const SvgSceneNode = memo(function SvgSceneNode({
     )
   }
 
+  if (node.type === 'image') {
+    return (
+      <g
+        transform={rotate}
+        opacity={opacity === 1 ? undefined : opacity}
+        onClick={
+          onSelectNode
+            ? (event) => {
+                event.stopPropagation()
+                onSelectNode(node.id)
+              }
+            : undefined
+        }
+        className={onSelectNode ? 'cursor-pointer' : undefined}
+      >
+        <SvgImage node={node} />
+      </g>
+    )
+  }
+
   return (
     <rect
       x={x}
@@ -110,6 +131,51 @@ export const SvgSceneNode = memo(function SvgSceneNode({
     />
   )
 })
+
+/**
+ * An image node in its box (ADR 0014): `cover` fills the box and crops,
+ * `contain` shows the whole picture. While the picture loads the box is a
+ * quiet tile; a picture that isn't stored on this device draws a labelled
+ * placeholder, and the deck still opens.
+ */
+export function SvgImage({ node }: { node: ImageNode }) {
+  const { x, y, width, height } = node.transform
+  const asset = useAssetUrl(node.assetId)
+  const label = node.alt
+    ? { role: 'img', 'aria-label': node.alt }
+    : { 'aria-hidden': true }
+  if (asset.state === 'ready') {
+    return (
+      <image
+        href={asset.url}
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        preserveAspectRatio={node.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
+        {...label}
+      />
+    )
+  }
+  return (
+    <g {...label}>
+      <rect x={x} y={y} width={width} height={height} fill="#ece9e2" />
+      {asset.state === 'missing' ? (
+        <text
+          x={x + width / 2}
+          y={y + height / 2}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontSize={Math.max(10, Math.min(18, width / 14))}
+          fill="#777970"
+          fontFamily="system-ui, sans-serif"
+        >
+          Image unavailable
+        </text>
+      ) : null}
+    </g>
+  )
+}
 
 function paintOrder(nodes: readonly SceneNode[]): SceneNode[] {
   return nodes
