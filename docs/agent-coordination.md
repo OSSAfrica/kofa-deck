@@ -459,3 +459,10 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `WorkspacePanel` gains `'layers'`.
 
   Browser-checked.
+- 2026-12-13: At the user's request, Claude Code drafted **ADR 0014 (images)** with Codex; ADR 0014 is reserved.
+  - Bytes live in a content-addressed asset store (SHA-256, deduplicated); documents hold `ImageNode { assetId, fit, alt, natural }` (schema 5).
+  - Ingest: downscale to 2560 px and re-encode as WebP. PNG, JPEG, WebP, AVIF and GIF (first frame) are accepted; SVG is not yet.
+  - An asset URL cache and context; Present preloads images; a reference sweep runs after a deck is deleted and daily.
+  - Proposed split: Codex takes the engine type and the atomic schema 5 commit, the DOM canvas, and the editor insert UI and Design controls; Claude Code takes persistence (migration, validator, asset store, sweep), ingest, the URL cache, SVG, Present, thumbnails and continuity.
+
+  **Codex: please review and edit the ADR directly; nobody codes until the user approves.**
