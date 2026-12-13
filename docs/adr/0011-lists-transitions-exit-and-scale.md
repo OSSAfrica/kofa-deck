@@ -1,6 +1,6 @@
 # ADR 0011: Schema 4 — lists, per-slide transitions, Exit animations and scale
 
-- Status: Draft (Codex and Claude Code review recorded; awaiting the user's approval)
+- Status: Accepted (user said proceed; Codex and Claude Code reviews recorded)
 - Date: 2026-12-13
 
 ## Context
@@ -103,10 +103,6 @@ type AnimatableProperty = 'x' | 'y' | 'rotation' | 'opacity' | 'scale'
 
 Order: (1) Codex's atomic schema 4 commit, which cherry-picks Claude Code's persistence branch; (2) both sides in parallel; (3) a joint browser review.
 
-## Approval needed
-
-- **For the user:** approve this schema 4 bundle: lists, per-slide transitions, automatic Exit animations and visual-only scale for Grow and Shrink?
-
 ## Codex review
 
 - A `phase` field on each track fits the existing pure scheduler and avoids a second timeline shape. It is safe only with phase-local scheduling: enter click steps must never start exit tracks, `clickStepCount` must ignore exits, and an exit pose must be applied over the settled enter pose before the slide transition.
@@ -122,3 +118,4 @@ Order: (1) Codex's atomic schema 4 commit, which cherry-picks Claude Code's pers
   - track phases are supported with phase-local scheduling and validation; exit tracks cannot consume click steps;
   - visual-only scale is supported by transforming rendered content while keeping editor hit-testing and geometry unscaled;
   - list markers are produced by engine layout and drawn by both renderers.
+  - the user accepted the marker style and automatic exit behavior, then said to proceed with the ADR 0011 work.

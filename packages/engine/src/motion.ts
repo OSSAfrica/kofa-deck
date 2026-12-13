@@ -1,4 +1,5 @@
-export type AnimatableProperty = 'x' | 'y' | 'rotation' | 'opacity'
+export type AnimatableProperty = 'x' | 'y' | 'rotation' | 'opacity' | 'scale'
+export type AnimationPhase = 'enter' | 'exit'
 export type Easing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out'
 export type AnimationTrigger =
   | { type: 'on-enter' }
@@ -10,6 +11,7 @@ export type AnimationTrack = {
   id: string
   targetNodeId: string
   property: AnimatableProperty
+  phase?: AnimationPhase
   durationMs: number
   delayMs: number
   easing: Easing

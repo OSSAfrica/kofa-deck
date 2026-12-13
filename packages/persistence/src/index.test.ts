@@ -326,7 +326,7 @@ test('a schema 1 deck saved by an older build opens at the current schema with i
   await createDocumentStore({ adapter, migrate: createMigrator(1, []) }).save(v1Deck)
   const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
   assert.equal(loaded?.migrated, true)
-  assert.equal(loaded?.document.schemaVersion, 3)
+  assert.equal(loaded?.document.schemaVersion, PRESENTATION_SCHEMA_VERSION)
   const withoutTimelines = {
     ...loaded!.document,
     schemaVersion: 1,
@@ -455,7 +455,7 @@ test('a schema 2 deck gains empty timelines when opened', async () => {
   const v2 = createDocumentStore({ adapter, migrate: createMigrator(2, [], 2) })
   await v2.save(withoutTimelines(2))
   const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
-  assert.equal(loaded?.document.schemaVersion, 3)
+  assert.equal(loaded?.document.schemaVersion, PRESENTATION_SCHEMA_VERSION)
   assert.deepEqual(
     loaded?.document.slides.map((slide) => slide.timeline),
     [{ tracks: [] }],
@@ -591,4 +591,199 @@ test('the save guard refuses an invalid document and leaves earlier saves untouc
   const loaded = await store.load(rendererFixture.id)
   assert.equal(loaded?.revision, 1)
   assert.equal(loaded?.recovered, false)
+})
+
+// ---------------------------------------------------------------------------
+// Schema 4 (ADR 0011): lists, per-slide transitions, Exit animations, scale
+
+test('a schema 3 deck opens at schema 4 with its content unchanged', async () => {
+  const adapter = createMemoryAdapter()
+  const v3 = { ...rendererFixture, schemaVersion: 3 } as unknown as VersionedDocument
+  await createDocumentStore({ adapter, migrate: createMigrator(3, [], 3) }).save(v3)
+  const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
+  assert.equal(loaded?.migrated, true)
+  assert.equal(PRESENTATION_SCHEMA_VERSION, 4)
+  assert.deepEqual(loaded?.document, rendererFixture)
+})
+
+const withSchema4 = (
+  slide: Record<string, unknown> = {},
+  deck: Record<string, unknown> = {},
+  headline: Record<string, unknown> = {},
+) => {
+  const [first] = rendererFixture.slides
+  return {
+    ...rendererFixture,
+    ...deck,
+    slides: [
+      {
+        ...first!,
+        ...slide,
+        root: first!.root.map((node) =>
+          node.id === 'headline' ? { ...node, ...headline } : node,
+        ),
+      },
+    ],
+  } as unknown as PresentationDocument
+}
+const headlineText = (
+  rendererFixture.slides[0]!.root.find((node) => node.id === 'headline') as {
+    text: string
+  }
+).text
+
+test('a deck using every schema 4 field round-trips', async () => {
+  const deck = withSchema4(
+    {
+      transition: {
+        type: 'cover',
+        direction: 'up',
+        durationMs: 500,
+        easing: 'ease-out',
+      },
+      timeline: {
+        tracks: [
+          track({
+            id: 'grow',
+            property: 'scale',
+            keyframes: [
+              { offset: 0, value: 0.85 },
+              { offset: 1, value: 1 },
+            ],
+          }),
+          track({ id: 'out', phase: 'exit', trigger: { type: 'after-previous' } }),
+        ],
+      },
+    },
+    { defaultTransition: { type: 'fade' } },
+    {
+      paragraphs: [
+        { start: 0, end: headlineText.length, style: { list: 'number', level: 1 } },
+      ],
+      transform: {
+        x: 110,
+        y: 210,
+        width: 470,
+        height: 230,
+        rotation: 0,
+        opacity: 1,
+        zIndex: 3,
+        scale: 1.1,
+      },
+    },
+  )
+  assert.equal(isPresentationDocument(deck), true)
+  const store = createPresentationStore(createMemoryAdapter())
+  await store.save(deck)
+  assert.deepEqual((await store.load(rendererFixture.id))?.document, deck)
+})
+
+test('the validator enforces the ADR 0011 rules', () => {
+  const cases: [string, PresentationDocument][] = [
+    ['an unknown transition', withSchema4({ transition: { type: 'spin' } })],
+    [
+      'an unknown direction',
+      withSchema4({ transition: { type: 'push', direction: 'sideways' } }),
+    ],
+    [
+      'a zero transition duration',
+      withSchema4({ transition: { type: 'fade', durationMs: 0 } }),
+    ],
+    [
+      'an unknown deck default',
+      withSchema4({}, { defaultTransition: { type: 'wipe' } }),
+    ],
+    [
+      'a zero scale',
+      withSchema4(
+        {},
+        {},
+        {
+          transform: {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            rotation: 0,
+            opacity: 1,
+            zIndex: 0,
+            scale: 0,
+          },
+        },
+      ),
+    ],
+    [
+      'a scale keyframe at 0',
+      withSchema4({
+        timeline: {
+          tracks: [
+            track({
+              property: 'scale',
+              keyframes: [
+                { offset: 0, value: 0 },
+                { offset: 1, value: 1 },
+              ],
+            }),
+          ],
+        },
+      }),
+    ],
+    [
+      'an unknown phase',
+      withSchema4({ timeline: { tracks: [track({ phase: 'middle' })] } }),
+    ],
+    [
+      'an exit on click',
+      withSchema4({
+        timeline: {
+          tracks: [
+            track({ phase: 'exit', trigger: { type: 'on-click', sequence: 1 } }),
+          ],
+        },
+      }),
+    ],
+    [
+      'an exit on entry',
+      withSchema4({ timeline: { tracks: [track({ phase: 'exit' })] } }),
+    ],
+    [
+      'an unknown list kind',
+      withSchema4(
+        {},
+        {},
+        { paragraphs: [{ start: 0, end: 1, style: { list: 'star' } }] },
+      ),
+    ],
+    [
+      'a list level above 4',
+      withSchema4(
+        {},
+        {},
+        { paragraphs: [{ start: 0, end: 1, style: { list: 'bullet', level: 5 } }] },
+      ),
+    ],
+    [
+      'a paragraph run past the text',
+      withSchema4(
+        {},
+        {},
+        {
+          paragraphs: [
+            { start: 0, end: headlineText.length + 1, style: { list: 'bullet' } },
+          ],
+        },
+      ),
+    ],
+    [
+      'a backwards paragraph run',
+      withSchema4(
+        {},
+        {},
+        { paragraphs: [{ start: 3, end: 1, style: { list: 'bullet' } }] },
+      ),
+    ],
+  ]
+  for (const [name, deck] of cases) {
+    assert.equal(isPresentationDocument(deck), false, name)
+  }
 })

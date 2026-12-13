@@ -1,11 +1,12 @@
-import type { TextRun } from './rich-text.ts'
+import type { ParagraphRun, TextRun } from './rich-text.ts'
 import type { AnimationTimeline } from './motion.ts'
+import type { SlideTransition } from './slide-transitions.ts'
 import { updateNodeDeep } from './scene-graph.ts'
 
 export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
 export type Transform = Point &
-  Size & { rotation: number; opacity: number; zIndex: number }
+  Size & { rotation: number; opacity: number; zIndex: number; scale?: number }
 export type TextStyle = {
   fontFamily: string
   fontSize: number
@@ -29,6 +30,7 @@ export type TextNode = BaseSceneNode & {
   fill: string
   typography: TextStyle
   runs?: TextRun[]
+  paragraphs?: ParagraphRun[]
 }
 export type ShapeNode = BaseSceneNode & {
   type: 'shape'
@@ -44,17 +46,19 @@ export type Slide = {
   root: SceneNode[]
   background: string
   timeline: AnimationTimeline
+  transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 3
+  schemaVersion: 4
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
+  defaultTransition?: SlideTransition
   slides: Slide[]
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
@@ -225,6 +229,7 @@ export type { FontMetrics, MeasureText, TextLayout } from './text-layout.ts'
 export { evaluateAnimationTrack, evaluateTimelineAt } from './motion.ts'
 export type {
   AnimatableProperty,
+  AnimationPhase,
   AnimationSample,
   AnimationTimeline,
   AnimationTrack,

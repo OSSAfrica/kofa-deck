@@ -5,7 +5,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 3
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 4
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -40,6 +40,13 @@ export const presentationMigrations: readonly Migration[] = [
       } as VersionedDocument
     },
   },
+  {
+    // 3 → 4: lists, per-slide transitions, Exit animations and scale
+    // (ADR 0011). Every new field is optional, so the content is unchanged;
+    // the bump makes older builds refuse decks that use them.
+    from: 3,
+    migrate: (document) => ({ ...document, schemaVersion: 4 }),
+  },
 ]
 
 /** Deep enough for any real deck; stops hostile or corrupt input from exhausting the stack. */
@@ -58,8 +65,53 @@ const TRANSFORM_KEYS = [
   'zIndex',
 ] as const
 
+const isPositive = (value: unknown) => Number.isFinite(value) && (value as number) > 0
+
+/** Every transform field is finite; the optional visual `scale` (ADR 0011) is above 0. */
 function isTransform(value: unknown): boolean {
-  return isObject(value) && TRANSFORM_KEYS.every((key) => Number.isFinite(value[key]))
+  return (
+    isObject(value) &&
+    TRANSFORM_KEYS.every((key) => Number.isFinite(value[key])) &&
+    (value.scale === undefined || isPositive(value.scale))
+  )
+}
+
+const LIST_KINDS = new Set(['bullet', 'number'])
+const MAX_LIST_LEVEL = 4
+
+/** List paragraph runs (ADR 0011): in-range indices and a known list kind and level. */
+function isValidParagraphs(value: unknown, text: string): boolean {
+  if (value === undefined) return true
+  if (!Array.isArray(value)) return false
+  return value.every((run) => {
+    if (!isObject(run) || !isObject(run.style)) return false
+    const { start, end, style } = run
+    if (!Number.isInteger(start) || !Number.isInteger(end)) return false
+    if ((start as number) < 0 || (start as number) > (end as number)) return false
+    if ((end as number) > text.length) return false
+    if (style.list !== undefined && !LIST_KINDS.has(style.list as string)) return false
+    return (
+      style.level === undefined ||
+      (Number.isInteger(style.level) &&
+        (style.level as number) >= 0 &&
+        (style.level as number) <= MAX_LIST_LEVEL)
+    )
+  })
+}
+
+const TRANSITION_TYPES = new Set(['none', 'fade', 'push', 'cover', 'smart-move'])
+const DIRECTIONS = new Set(['left', 'right', 'up', 'down'])
+
+/** A slide or deck transition (ADR 0011); absent means automatic. */
+function isValidTransition(value: unknown): boolean {
+  if (value === undefined) return true
+  return (
+    isObject(value) &&
+    TRANSITION_TYPES.has(value.type as string) &&
+    (value.direction === undefined || DIRECTIONS.has(value.direction as string)) &&
+    (value.durationMs === undefined || isPositive(value.durationMs)) &&
+    (value.easing === undefined || EASINGS.has(value.easing as string))
+  )
 }
 
 /**
@@ -75,7 +127,11 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
   if (!isTransform(value.transform)) return false
   switch (value.type) {
     case 'text':
-      return typeof value.text === 'string' && isObject(value.typography)
+      return (
+        typeof value.text === 'string' &&
+        isObject(value.typography) &&
+        isValidParagraphs(value.paragraphs, value.text)
+      )
     case 'shape':
       return typeof value.fill === 'string'
     case 'group':
@@ -91,7 +147,8 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
 }
 
 const EASINGS = new Set(['linear', 'ease-in', 'ease-out', 'ease-in-out'])
-const ANIMATABLE = new Set<string>(TRANSFORM_KEYS)
+const ANIMATABLE = new Set<string>([...TRANSFORM_KEYS, 'scale'])
+const PHASES = new Set(['enter', 'exit'])
 
 /** Same rules as the engine's `isValidAnimationTrack` (motion.ts), so saved and evaluated tracks agree. */
 function isValidTrack(value: unknown): boolean {
@@ -105,6 +162,7 @@ function isValidTrack(value: unknown): boolean {
     easing,
     trigger,
     keyframes,
+    phase,
   } = value
   if (typeof id !== 'string' || id.length === 0) return false
   // A missing target is inert, not an error (ADR 0009): playback skips it.
@@ -114,6 +172,14 @@ function isValidTrack(value: unknown): boolean {
   if (!Number.isFinite(delayMs) || (delayMs as number) < 0) return false
   if (typeof easing !== 'string' || !EASINGS.has(easing)) return false
   if (!isObject(trigger)) return false
+  if (phase !== undefined && !PHASES.has(phase as string)) return false
+  // Exits run on their own after the last click (ADR 0011): only chained triggers.
+  if (
+    phase === 'exit' &&
+    trigger.type !== 'with-previous' &&
+    trigger.type !== 'after-previous'
+  )
+    return false
   if (trigger.type === 'on-click') {
     if (!Number.isInteger(trigger.sequence) || (trigger.sequence as number) < 1)
       return false
@@ -134,6 +200,8 @@ function isValidTrack(value: unknown): boolean {
         (keyframe.offset as number) >= 0 &&
         (keyframe.offset as number) <= 1 &&
         Number.isFinite(keyframe.value) &&
+        // Scale multiplies the authored size; nothing appears from nothing.
+        (property !== 'scale' || (keyframe.value as number) > 0) &&
         (index === 0 ||
           (keyframe.offset as number) >
             (keyframes[index - 1] as { offset: number }).offset),
@@ -175,6 +243,7 @@ export function isPresentationDocument(
     document.schemaVersion === PRESENTATION_SCHEMA_VERSION &&
     typeof document.title === 'string' &&
     isObject(document.format) &&
+    isValidTransition(document.defaultTransition) &&
     Array.isArray(document.slides) &&
     document.slides.every((slide) => {
       if (
@@ -186,7 +255,8 @@ export function isPresentationDocument(
       const ids = new Set<string>()
       return (
         slide.root.every((node) => isValidNode(node, ids, 0)) &&
-        isValidTimeline(slide.timeline)
+        isValidTimeline(slide.timeline) &&
+        isValidTransition(slide.transition)
       )
     })
   )

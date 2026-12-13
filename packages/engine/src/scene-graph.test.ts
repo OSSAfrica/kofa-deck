@@ -696,7 +696,7 @@ test('pruneTimeline leaves valid slides untouched', async () => {
 const anim = (
   id: string,
   targetNodeId: string,
-  property: 'x' | 'y' | 'rotation' | 'opacity',
+  property: 'x' | 'y' | 'rotation' | 'opacity' | 'scale',
   from: number,
   to: number,
   trigger: object = { type: 'on-enter' },
@@ -740,6 +740,20 @@ test('poseSlide adds x/y/rotation offsets and sets opacity absolutely', async ()
   const end = nodeIn(poseSlide(slide, 1000), 'a').transform
   assert.deepEqual([end.x, end.y, end.rotation, end.opacity], [100, 50, 10, 1])
   assert.equal(slide.root[0]!.transform.x, 100, 'the saved slide is untouched')
+})
+
+test('poseSlide multiplies authored visual scale by scale keyframes', async () => {
+  const { poseSlide } = await import('./scene-graph.ts')
+  const slide = slideWith(
+    [box('a', { scale: 2 })],
+    [anim('grow', 'a', 'scale', 0.5, 1)],
+  )
+
+  assert.equal(nodeIn(poseSlide(slide, 0), 'a').transform.scale, 1)
+  assert.equal(nodeIn(poseSlide(slide, 1000), 'a').transform.scale, 2)
+
+  const defaultScale = slideWith([box('b')], [anim('grow-b', 'b', 'scale', 0.8, 1)])
+  assert.equal(nodeIn(poseSlide(defaultScale, 0), 'b').transform.scale, 0.8)
 })
 
 test('a track waiting for a click shows its first keyframe until the click', async () => {

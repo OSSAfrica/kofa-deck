@@ -912,7 +912,8 @@ const firstKeyframe = (track: AnimationTrack) => track.keyframes[0]?.value
  * property) is absolute. A track that hasn't started yet, such as one waiting
  * for a click, shows its first keyframe. Tracks apply in order, so the last
  * one wins for a shared property. Missing targets are skipped. Locked nodes
- * still animate, and groups are not refitted, so animating one child never
+ * Scale keyframes multiply authored scale (which defaults to 1). Opacity is
+ * absolute. Locked nodes still animate, and groups are not refitted, so animating one child never
  * moves its siblings. Untouched slides and subtrees keep their identity.
  */
 export function poseSlide(
@@ -949,9 +950,13 @@ export function poseSlide(
           AnimatableProperty,
           number,
         ][]) {
-          transform[property] = OFFSET_PROPERTIES.has(property)
-            ? node.transform[property] + value
-            : value
+          if (property === 'scale') {
+            transform.scale = (node.transform.scale ?? 1) * value
+          } else {
+            transform[property] = OFFSET_PROPERTIES.has(property)
+              ? node.transform[property] + value
+              : value
+          }
         }
         posed = { ...node, transform }
       }
