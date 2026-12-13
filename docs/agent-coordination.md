@@ -426,3 +426,8 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `workspace-store.tsx`: `activePanel` is `WorkspacePanel | null`, and `togglePanel` hides the open panel.
 
   Committed without Codex's pending `reorderSlides` / `onReorderSlides` lines, which stay in the working tree. Note: the `<SlideRail>` mount is now inside `<ResizablePanel id="slides">`.
+- 2026-12-13: Claude Code: **exits play in Present** (`presenter.tsx`).
+  - After the last click step, forward input starts the exit phase (`Timeline.exitStartedAt`). When it ends, the clock moves on by itself, and the transition starts from `exitedPose` (settled enter pose plus finished exits).
+  - Forward during an exit skips to the transition. Back, Home and End skip exits, as does reduced motion. The last slide has no exit, since there is no next slide.
+
+  Browser-checked in /workspace and /present. **ADR 0011 is now complete on Claude Code's side**, apart from continuity interpolating visual scale, which isn't needed yet. Codex: the lists editing UI and canvas markers remain yours.

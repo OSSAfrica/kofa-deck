@@ -40,16 +40,28 @@ type Transition =
       fromPose: Slide
       toPose: Slide
     }
-/** The current slide's timeline clock: when it started and when each click step fired. */
-type Timeline = { startedAt: number; clickTimes: number[] }
+/**
+ * The current slide's timeline clock: when it started, when each click step
+ * fired, and when its exit animations started, once they have (ADR 0011).
+ */
+type Timeline = { startedAt: number; clickTimes: number[]; exitStartedAt?: number }
+
+/** How long a slide's exit animations take; 0 when it has none. */
+const exitDuration = (slide: Slide) => timelineEnd(slide, { clickTimes: [] }, 'exit')
+
+/** The slide after its entrances have settled and its exits have finished. */
+function exitedPose(slide: Slide): Slide {
+  return poseSlide(settledPose(slide), exitDuration(slide), { clickTimes: [] }, 'exit')
+}
 
 /**
  * Full-viewport presentation of a deck (IDEA.MD's Stage mode).
  *
  * Playback follows ADR 0009. Each slide's timeline starts when the slide
- * settles; forward input (→, Space, click) fires the next click step, and
- * only moves on once every step has fired. Backward, Home and End jump
- * directly. Between slides a continuity transition (ADR 0005) runs from the
+ * settles; forward input (→, Space, click) fires the next click step. Once
+ * every step has fired, forward input plays the slide's exit animations
+ * (ADR 0011) and then moves on; forward input during an exit skips to the
+ * move. Backward, Home and End jump directly, without exits. Between slides a continuity transition (ADR 0005) runs from the
  * outgoing slide's settled pose to the incoming slide's time-zero pose, so
  * nothing pops when the transition ends and the timeline begins. Forward
  * input during a transition finishes it, then applies to the new slide.
@@ -99,6 +111,8 @@ export function Presenter({
   }
   const frameRequest = useRef<number | null>(null)
   const hudTimer = useRef<number | null>(null)
+  /** Moves on once an exit finishes; set below, once `go` exists. */
+  const afterExit = useRef<() => void>(() => {})
 
   /** True while a transition or the current slide's timeline still has frames to draw. */
   const isMoving = useCallback(
@@ -111,6 +125,7 @@ export function Presenter({
       } = live.current
       if (current) return true
       if (reduced) return false
+      if (clock.exitStartedAt !== undefined) return true
       return (
         time - clock.startedAt <
         timelineEnd(slides[position]!, { clickTimes: clock.clickTimes })
@@ -128,11 +143,19 @@ export function Presenter({
         setIndex(current.to)
         setTimeline({ startedAt: time, clickTimes: [] })
       }
+      const clock = live.current.timeline
+      if (
+        !live.current.transition &&
+        clock.exitStartedAt !== undefined &&
+        time - clock.exitStartedAt >= exitDuration(slides[live.current.index]!)
+      ) {
+        afterExit.current()
+      }
       setNow(time)
       frameRequest.current = isMoving(time) ? requestAnimationFrame(tick) : null
     }
     frameRequest.current = requestAnimationFrame(tick)
-  }, [isMoving])
+  }, [isMoving, slides])
 
   /** Ends any running transition at once; returns the slide now showing. */
   const finishTransition = useCallback(() => {
@@ -147,7 +170,7 @@ export function Presenter({
   }, [])
 
   const go = useCallback(
-    (target: number) => {
+    (target: number, { exited = false }: { exited?: boolean } = {}) => {
       const from = finishTransition()
       const to = clamp(target)
       if (to === from) return
@@ -173,7 +196,8 @@ export function Presenter({
         setTimeline({ startedAt: time, clickTimes: [] })
         return
       }
-      const fromPose = settledPose(slides[from]!)
+      // Leaving after its exits, the slide starts from where they left it.
+      const fromPose = exited ? exitedPose(slides[from]!) : settledPose(slides[from]!)
       const toPose = poseSlide(slides[to]!, 0)
       if (chosen.type === 'smart-move') {
         const plan = planContinuity(fromPose, toPose, {
@@ -198,9 +222,16 @@ export function Presenter({
     [clamp, deck, finishTransition, onSlideChange, runClock, slides, textLines],
   )
 
+  afterExit.current = () => go(live.current.index + 1, { exited: true })
+
   const forward = useCallback(() => {
     const position = finishTransition()
     const clock = live.current.timeline
+    // Forward during an exit finishes it at once and moves on.
+    if (clock.exitStartedAt !== undefined) {
+      go(position + 1, { exited: true })
+      return
+    }
     if (clock.clickTimes.length < clickStepCount(slides[position]!)) {
       const time = performance.now()
       setTimeline({
@@ -211,7 +242,15 @@ export function Presenter({
       runClock()
       return
     }
-    go(position + 1)
+    const hasNext = position < slides.length - 1
+    if (hasNext && exitDuration(slides[position]!) > 0 && !live.current.reduceMotion) {
+      const time = performance.now()
+      setTimeline({ ...clock, exitStartedAt: time })
+      setNow(time)
+      runClock()
+      return
+    }
+    go(position + 1, { exited: true })
   }, [finishTransition, go, runClock, slides])
 
   const showHud = useCallback(() => {
@@ -311,9 +350,25 @@ export function Presenter({
   )
   const posed = useMemo(() => {
     if (transition) return null
+    if (timeline.exitStartedAt !== undefined) {
+      return poseSlide(
+        settledPose(slide),
+        now - timeline.exitStartedAt,
+        { clickTimes: [] },
+        'exit',
+      )
+    }
     const time = reduceMotion ? timelineEnd(slide, schedule) : now - timeline.startedAt
     return poseSlide(slide, time, schedule)
-  }, [now, reduceMotion, schedule, slide, timeline.startedAt, transition])
+  }, [
+    now,
+    reduceMotion,
+    schedule,
+    slide,
+    timeline.exitStartedAt,
+    timeline.startedAt,
+    transition,
+  ])
 
   const { width, height } = deck.format
   const position = transition?.to ?? index
