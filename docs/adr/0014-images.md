@@ -1,6 +1,6 @@
 # ADR 0014: Images
 
-- Status: Draft (Claude Code; for Codex's review and additions, then the user's approval)
+- Status: Accepted (the user approved the recommendations; Codex's review is recorded below)
 - Date: 2026-12-13
 
 ## Context
@@ -103,3 +103,34 @@ Order: (1) Codex's atomic schema 5 commit with the persistence branch; (2) both 
 
 - **Asset URL context:** Yes. `DomScene` in `text-renderers.tsx` is rendered as part of the React tree in both the editor and renderer lab; it does not currently mount outside React. A provider above the routes can expose a shared URL cache to DOM and SVG renderers. Keep `URL.createObjectURL` and release work client-only, and make each mounted image hold a lease so unmounting one thumbnail cannot revoke a URL still used by another view. If a future imperative renderer is added, pass it a URL resolver explicitly rather than relying on React context.
 - **Hit-testing and groups:** No engine concern. `hitTestNode` treats every non-group leaf by its transformed rectangle, and group bounds derive from children’s authored transforms. `ImageNode` can use those same generic paths; `fit`, `natural`, and pixel transparency affect drawing only, not bounds or hit areas. This keeps image selection consistent with shapes and avoids decoding pixels in the engine.
+
+## Answers
+
+- **The user, 2026-12-13:**
+  - images are downscaled to 2560 px on the long edge;
+  - animated GIFs keep their first frame for now;
+  - SVG waits for a later ADR.
+  - Build approved.
+
+## Encoding
+
+Images are processed with browser built-ins, and no dependency is added:
+
+1. `createImageBitmap` decodes;
+2. an `OffscreenCanvas`, with high-quality smoothing, downscales;
+3. `convertToBlob({ type: 'image/webp', quality: 0.86 })` re-encodes;
+4. `crypto.subtle.digest('SHA-256')` hashes.
+
+Safari can't encode WebP from a canvas and returns PNG instead. Ingest checks the returned type and falls back to JPEG (quality 0.88) for opaque images, or PNG when there is transparency. A WebAssembly encoder (for example jSquash) can be added behind the same `ingestImage` function later, if compression or AVIF output needs it.
+
+## Cloud storage, later
+
+This ADR stores assets only on the device. When accounts and sync arrive, the intended cloud store is **Cloudflare R2**.
+
+Content-addressed asset ids map one-to-one to immutable R2 objects (`assets/<sha256>`):
+
+- uploads can skip objects that already exist;
+- duplicates are never stored twice;
+- objects can be cached forever.
+
+Choosing R2, and its access model, is left to the sync ADR.
