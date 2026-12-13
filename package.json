@@ -2,6 +2,7 @@
   "name": "kofa-deck",
   "private": true,
   "license": "Apache-2.0",
+  "author": "OSSAfrica",
   "scripts": {
     "dev": "pnpm --filter @kofa/web dev",
     "build": "pnpm --filter @kofa/web build",

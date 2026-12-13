@@ -87,4 +87,4 @@ The project is in an early, fast-moving phase. Read [`AGENTS.md`](AGENTS.md) for
 
 ## Licence
 
-[Apache License 2.0](LICENSE). See [`NOTICE`](NOTICE) for third-party material that keeps its own licence: the agent skills from Emil Kowalski (MIT) and Vercel (Apache-2.0), and the open-licence fonts (SIL OFL 1.1).
+[Apache License 2.0](LICENSE), copyright 2026 OSSAfrica. See [`NOTICE`](NOTICE) for third-party material that keeps its own licence: the agent skills from Emil Kowalski (MIT) and Vercel (Apache-2.0), and the open-licence fonts (SIL OFL 1.1).
