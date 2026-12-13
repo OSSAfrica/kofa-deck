@@ -71,27 +71,49 @@ export function ColorPicker({
             side="bottom"
             align="start"
             sideOffset={8}
-            className="z-[100] w-64 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--foreground)] shadow-xl"
+            className="z-[100] w-60 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--foreground)] shadow-xl"
           >
-            <ColorPickerArea className="relative h-36 touch-none rounded-md bg-[var(--color-area-background)]">
-              <ColorPickerAreaThumb className="absolute left-[calc(var(--area-x)*100%)] top-[calc((1-var(--area-y))*100%)] size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--color-picker-color)] shadow-[0_1px_5px_rgba(0,0,0,.5)] outline-none" />
+            {/* The gradients are background images, so they go on `background`,
+                not `background-color`. */}
+            <ColorPickerArea className="relative h-36 touch-none overflow-hidden rounded-lg [background:var(--color-area-background)]">
+              <ColorPickerAreaThumb className="size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--color-picker-color)] shadow-[0_0_0_1px_rgba(0,0,0,.25),0_1px_4px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" />
             </ColorPickerArea>
 
-            <div className="space-y-3">
-              <ColorSlider channel="hue" />
-              <ColorSlider channel="alpha" />
+            <div className="flex items-center gap-3">
+              <ColorPickerEyeDropper
+                aria-label="Pick a color from the screen"
+                className="grid size-8 shrink-0 place-items-center rounded-md border border-[var(--border)] text-[var(--foreground-muted)] outline-none hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-unsupported:hidden"
+              >
+                <Dropper size={15} weight="Outline" aria-hidden="true" />
+              </ColorPickerEyeDropper>
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <ColorSlider channel="hue" />
+                <ColorSlider channel="alpha" />
+              </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-2">
-              <ChannelInput channel="hue" label="Hue" />
-              <ChannelInput channel="saturation" label="Saturation" />
-              <ChannelInput channel="lightness" label="Lightness" />
-              <ChannelInput channel="alpha" label="Opacity" />
+            <div className="flex items-center gap-2">
+              <ColorPickerInput
+                aria-label={`${label}, hex`}
+                onFocus={onFocus}
+                className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              />
+              <label className="relative w-16 shrink-0">
+                <span className="sr-only">Opacity</span>
+                <ColorPickerChannelInput
+                  channel="alpha"
+                  aria-label="Opacity"
+                  className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-2 pr-5 text-right text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                />
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--foreground-muted)]">
+                  %
+                </span>
+              </label>
             </div>
 
             <ColorPickerSwatches
               aria-label="Color presets"
-              className="flex flex-wrap gap-2"
+              className="grid grid-cols-5 gap-2 border-t border-[var(--border)] pt-3"
             >
               {PRESET_COLORS.map((color) => (
                 <ColorPickerSwatchItem
@@ -99,24 +121,10 @@ export function ColorPicker({
                   value={color}
                   aria-label={color}
                   title={color}
-                  className="size-6 rounded-full border border-black/10 bg-[var(--color-picker-color)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-selected:ring-2 data-selected:ring-[var(--ring)] data-selected:ring-offset-2"
+                  className="aspect-square w-full rounded-md border border-black/10 bg-[var(--color-picker-color)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-selected:ring-2 data-selected:ring-[var(--accent)] data-selected:ring-offset-2 data-selected:ring-offset-[var(--surface)]"
                 />
               ))}
             </ColorPickerSwatches>
-
-            <div className="flex items-center gap-2">
-              <ColorPickerInput
-                aria-label={label}
-                onFocus={onFocus}
-                className="h-9 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-              />
-              <ColorPickerEyeDropper
-                aria-label="Pick color from screen"
-                className="grid size-9 shrink-0 place-items-center rounded-md border border-[var(--border)] outline-none hover:bg-[var(--surface-muted)] focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-unsupported:hidden"
-              >
-                <Dropper size={16} weight="Outline" aria-hidden="true" />
-              </ColorPickerEyeDropper>
-            </div>
           </PopoverContent>
         </Popover>
 
@@ -137,28 +145,15 @@ function ColorSlider({ channel }: { channel: 'hue' | 'alpha' }) {
     <ColorPickerSlider
       channel={channel}
       aria-label={channel === 'hue' ? 'Hue' : 'Opacity'}
-      className="relative h-3 rounded-full bg-[var(--color-slider-background)]"
+      className={cn(
+        'relative h-3 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)]',
+        // Opacity shows over a checkerboard, so transparency is visible.
+        channel === 'alpha'
+          ? '[background:var(--color-slider-background),repeating-conic-gradient(#e7e5e0_0%_25%,#fff_0%_50%)_0_0/8px_8px]'
+          : '[background:var(--color-slider-background)]',
+      )}
     >
-      <ColorPickerSliderThumb className="absolute left-[var(--color-slider-thumb-position)] top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" />
+      <ColorPickerSliderThumb className="top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--color-picker-color)] shadow-[0_0_0_1px_rgba(0,0,0,.25),0_1px_3px_rgba(0,0,0,.3)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" />
     </ColorPickerSlider>
-  )
-}
-
-function ChannelInput({
-  channel,
-  label,
-}: {
-  channel: 'hue' | 'saturation' | 'lightness' | 'alpha'
-  label: string
-}) {
-  return (
-    <label className="min-w-0 space-y-1 text-[10px] text-[var(--foreground-muted)]">
-      <span className="block truncate">{label}</span>
-      <ColorPickerChannelInput
-        channel={channel}
-        aria-label={label}
-        className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-1.5 text-xs text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-      />
-    </label>
   )
 }
