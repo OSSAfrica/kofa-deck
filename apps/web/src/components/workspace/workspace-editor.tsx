@@ -105,7 +105,14 @@ import {
 import { DomScene } from '@/components/editor/text-renderers'
 import { useWorkspaceStore } from '@/state/workspace-store'
 import { AnimatePanel } from './panels/animate-panel'
+import { TransitionControl } from './panels/transition-control'
 import { SlideRail } from './slide-rail'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@ui-sdk/react/popover'
 
 export function WorkspaceEditor({
   document,
@@ -1563,6 +1570,28 @@ export function WorkspaceEditor({
           </div>
         </aside>
       </div>
+
+      <footer className="flex h-12 shrink-0 items-center justify-end border-t border-[var(--border)] bg-[var(--surface)] px-4">
+        <Popover>
+          <PopoverTrigger className="inline-flex h-8 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+            Slide transition
+            <ChevronRight size={13} weight="Outline" className="rotate-90" />
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="end"
+            sideOffset={8}
+            className="z-50 w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--foreground)] shadow-xl"
+          >
+            <PopoverTitle className="mb-3 text-sm font-semibold">
+              Slide transition
+            </PopoverTitle>
+            <div className="max-h-[min(70vh,34rem)] overflow-y-auto">
+              <TransitionControl deckId={document.id} />
+            </div>
+          </PopoverContent>
+        </Popover>
+      </footer>
     </main>
   )
 }

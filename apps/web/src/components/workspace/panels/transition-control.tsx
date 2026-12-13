@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'reicon-react'
-// TODO: import from '@kofa/engine' once index.ts re-exports slide-transitions.ts.
 import {
   DEFAULT_TRANSITION_MS,
   slideTransitionTypes,
@@ -8,7 +7,7 @@ import {
   type SlideTransition,
   type SlideTransitionType,
   type TransitionDirection,
-} from '../../../../../../packages/engine/src/slide-transitions.ts'
+} from '@kofa/engine'
 import { Input } from '@/components/ui/input'
 import {
   advancedLabels,
