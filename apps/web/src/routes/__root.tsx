@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-r
 import { UpdatePrompt } from '../components/app/update-prompt'
 import { coreFontStylesheets } from '../lib/fonts/core-fonts'
 import { ServiceWorkerRegistration } from '../lib/offline/service-worker'
+import { AssetProvider } from '../lib/assets/asset-context'
 import { LabStoreProvider } from '../state/lab-store'
 import appCss from '../styles.css?url'
 
@@ -32,9 +33,11 @@ function RootDocument() {
         <HeadContent />
       </head>
       <body>
-        <LabStoreProvider>
-          <Outlet />
-        </LabStoreProvider>
+        <AssetProvider>
+          <LabStoreProvider>
+            <Outlet />
+          </LabStoreProvider>
+        </AssetProvider>
         <ServiceWorkerRegistration />
         <UpdatePrompt />
         <Scripts />

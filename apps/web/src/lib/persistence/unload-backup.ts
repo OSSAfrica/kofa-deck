@@ -90,3 +90,32 @@ export function peekUnloadBackup<TDocument extends VersionedDocument>(
     return undefined
   }
 }
+
+/**
+ * Every document held in a page-close backup, whatever deck it belongs to.
+ * The image sweep counts these as in use, since they haven't reached
+ * storage yet (ADR 0014).
+ */
+export function unloadBackupDocuments(): VersionedDocument[] {
+  const store = storage()
+  if (!store) return []
+  const documents: VersionedDocument[] = []
+  try {
+    for (let index = 0; index < store.length; index += 1) {
+      const key = store.key(index)
+      if (!key?.startsWith('kofa/unsaved/')) continue
+      try {
+        const backup = JSON.parse(store.getItem(key) ?? 'null') as {
+          document?: unknown
+        }
+        if (backup?.document && typeof backup.document === 'object')
+          documents.push(backup.document as VersionedDocument)
+      } catch {
+        // A damaged backup refers to nothing.
+      }
+    }
+  } catch {
+    return documents
+  }
+  return documents
+}

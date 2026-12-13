@@ -19,7 +19,9 @@ import {
   ContinuityLayers,
   useCanvasTextLines,
 } from '@/components/editor/continuity-frame'
+import { collectAssetIds } from '@kofa/persistence'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { useAssetUrls } from '@/lib/assets/asset-context'
 
 const HUD_IDLE_MS = 2200
 
@@ -94,6 +96,18 @@ export function Presenter({
   const [reduceMotion, setReduceMotion] = useState(false)
   const [hudVisible, setHudVisible] = useState(true)
   const textLines = useCanvasTextLines()
+  const assetUrls = useAssetUrls()
+
+  // Decode the pictures on this slide and its neighbours ahead of time, so
+  // none pops in during a transition (ADR 0014).
+  useEffect(() => {
+    if (!assetUrls) return
+    const nearby = [index - 1, index, index + 1].flatMap((at) =>
+      slides[at] ? [slides[at]!] : [],
+    )
+    const neighbourhood = { ...deck, slides: nearby }
+    void assetUrls.preload(collectAssetIds(neighbourhood))
+  }, [assetUrls, deck.id, index, slides])
 
   // Refs mirror state so input handlers and the clock always see the latest values.
   const live = useRef({ index, transition, timeline, reduceMotion })

@@ -28,6 +28,7 @@ import {
   renameDeck,
   type DeckSummary,
 } from '@/lib/decks/library'
+import { sweepUnusedImages } from '@/lib/assets/sweep'
 import { getPresentationStore } from '@/lib/persistence/presentation-storage'
 import { formatEdited } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
@@ -68,6 +69,8 @@ export function DeckLibrary() {
 
   useEffect(() => {
     void refresh()
+    // Tidy away images no deck uses any more, at most once a day.
+    void sweepUnusedImages()
     // Another tab may add, rename or delete decks.
     const onFocus = () => void refresh()
     window.addEventListener('focus', onFocus)
@@ -202,10 +205,10 @@ export function DeckLibrary() {
           if (open) return
           setDeleting(null)
           if (deck && details.returnValue === 'confirm') {
-            void run(
-              async () => deleteDeck(await getPresentationStore(), deck.id),
-              `“${deck.title}” could not be deleted.`,
-            )
+            void run(async () => {
+              await deleteDeck(await getPresentationStore(), deck.id)
+              void sweepUnusedImages({ force: true })
+            }, `“${deck.title}” could not be deleted.`)
           }
         }}
       >
