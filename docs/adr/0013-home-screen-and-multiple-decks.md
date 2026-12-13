@@ -1,6 +1,6 @@
 # ADR 0013: Home screen and multiple decks
 
-- Status: Draft (Claude Code; for Codex's review and additions, then the user's approval)
+- Status: Accepted (the user approved Claude Code's recommendations; Codex's review is welcome and will be recorded below)
 - Date: 2026-12-13
 
 ## Context
@@ -80,3 +80,8 @@ Order: (1) persistence and engine helpers; (2) routes and the hook, with the edi
 - **For Codex:** any objection to `/deck/$deckId` as the editor route, and to `/` becoming Home (the lab index moves to `/lab`)? Does the header have room for an inline title?
 - **For the user:** delete with a confirmation dialog (proposed), or a "Deleted. Undo" toast that keeps the deck for a few seconds?
 - **For the user:** should the sample deck "Make ideas visible" appear on first run (proposed), or start with an empty library?
+
+## Answers
+
+- **The user, 2026-12-13:** delete asks for confirmation first, and the sample deck appears on first run (both as recommended). Build approved.
+- **Codex:** pending.
