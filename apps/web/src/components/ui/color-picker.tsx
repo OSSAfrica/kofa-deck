@@ -1,20 +1,33 @@
-import { ColorPicker as ArkColorPicker, parseColor } from '@ark-ui/react/color-picker'
-import { Portal } from '@ark-ui/react/portal'
+import {
+  ColorPicker as ColorPickerRoot,
+  ColorPickerArea,
+  ColorPickerAreaThumb,
+  ColorPickerChannelInput,
+  ColorPickerEyeDropper,
+  ColorPickerInput,
+  ColorPickerSlider,
+  ColorPickerSliderThumb,
+  ColorPickerSwatch,
+  ColorPickerSwatches,
+  ColorPickerSwatchItem,
+} from '@ui-sdk/react/color-picker'
+import { Popover, PopoverContent, PopoverTrigger } from '@ui-sdk/react/popover'
+import { Dropper } from 'reicon-react'
 import { cn } from '@/lib/utils'
 
 const PRESET_COLORS = [
-  ['Ink', '#282925'],
-  ['Paper', '#f8f7f4'],
-  ['Terracotta', '#c66a4e'],
-  ['Sand', '#d5a17f'],
-  ['Sunshine', '#fff099'],
-  ['Blush', '#ffc4b2'],
-  ['Lilac', '#e7baff'],
-  ['Sky', '#b6d8ff'],
-  ['Mint', '#a9e9c2'],
-] as const
+  '#282925',
+  '#f8f7f4',
+  '#c66a4e',
+  '#d5a17f',
+  '#fff099',
+  '#ffc4b2',
+  '#e7baff',
+  '#cfc5ff',
+  '#b6d8ff',
+  '#a9e9c2',
+]
 
-/** A shadcn-styled Ark color picker with an editable hex value and visual controls. */
 export function ColorPicker({
   label,
   value,
@@ -31,83 +44,116 @@ export function ColorPicker({
   onFocus?: () => void
 }) {
   return (
-    <ArkColorPicker.Root
-      value={parseColor(value)}
+    <ColorPickerRoot
+      aria-label={label}
+      value={value}
+      onValueChange={onChange}
+      space="hsl"
+      format="hex"
       disabled={disabled}
-      format="hsla"
-      onValueChange={({ valueAsString }) =>
-        onChange(parseColor(valueAsString).toString('hexa'))
-      }
-      positioning={{ placement: 'bottom-start', gutter: 8 }}
       className={cn('relative', className)}
     >
-      <ArkColorPicker.Control className="flex items-center gap-2">
-        <ArkColorPicker.Trigger
-          aria-label={`${label} picker`}
-          onFocus={onFocus}
-          className="grid size-9 shrink-0 place-items-center rounded-md border border-[var(--border)] bg-[var(--surface)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-        >
-          <ArkColorPicker.ValueSwatch className="size-6 rounded-sm border border-black/10" />
-        </ArkColorPicker.Trigger>
-        <ArkColorPicker.ChannelInput
-          channel="hex"
-          aria-label={label}
-          onFocus={onFocus}
-          className="h-9 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-        />
-      </ArkColorPicker.Control>
+      <div className="flex min-w-0 items-center gap-2">
+        <Popover>
+          <PopoverTrigger
+            type="button"
+            aria-label={`${label} picker`}
+            disabled={disabled}
+            onFocus={onFocus}
+            className="grid size-9 shrink-0 place-items-center rounded-md border border-[var(--border)] bg-[var(--surface)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-50"
+          >
+            <ColorPickerSwatch className="size-6 rounded-sm border border-black/10 bg-[var(--color-picker-color)]" />
+          </PopoverTrigger>
+          <PopoverContent
+            side="bottom"
+            align="start"
+            sideOffset={8}
+            className="z-[100] w-64 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--foreground)] shadow-xl"
+          >
+            <ColorPickerArea className="relative h-36 touch-none rounded-md bg-[var(--color-area-background)]">
+              <ColorPickerAreaThumb className="absolute left-[calc(var(--area-x)*100%)] top-[calc((1-var(--area-y))*100%)] size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--color-picker-color)] shadow-[0_1px_5px_rgba(0,0,0,.5)] outline-none" />
+            </ColorPickerArea>
 
-      <Portal>
-        <ArkColorPicker.Positioner className="z-[100]">
-          <ArkColorPicker.Content className="w-64 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--foreground)] shadow-xl">
-            <ArkColorPicker.Area className="relative h-36 overflow-hidden rounded-md">
-              <ArkColorPicker.AreaBackground className="absolute inset-0" />
-              <ArkColorPicker.AreaThumb className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_1px_5px_rgba(0,0,0,.5)] outline-none" />
-            </ArkColorPicker.Area>
-
-            <ArkColorPicker.View format="hsla" className="space-y-3">
-              <ArkColorPicker.ChannelSlider channel="hue" className="relative h-3">
-                <ArkColorPicker.ChannelSliderTrack className="absolute inset-0 rounded-full bg-[linear-gradient(to_right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)]" />
-                <ArkColorPicker.ChannelSliderThumb className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow outline-none" />
-              </ArkColorPicker.ChannelSlider>
-              <ArkColorPicker.ChannelSlider channel="alpha" className="relative h-3">
-                <ArkColorPicker.ChannelSliderTrack className="absolute inset-0 rounded-full bg-[linear-gradient(to_right,transparent,currentColor)]">
-                  <ArkColorPicker.TransparencyGrid
-                    className="absolute inset-0 -z-10 rounded-full"
-                    size="6px"
-                  />
-                </ArkColorPicker.ChannelSliderTrack>
-                <ArkColorPicker.ChannelSliderThumb className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow outline-none" />
-              </ArkColorPicker.ChannelSlider>
-            </ArkColorPicker.View>
-
-            <div
-              className="flex flex-wrap gap-2"
-              role="group"
-              aria-label="Color presets"
-            >
-              {PRESET_COLORS.map(([name, color]) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={name}
-                  title={name}
-                  onClick={() => onChange(color)}
-                  className="size-6 rounded-full border border-black/10 outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
+            <div className="space-y-3">
+              <ColorSlider channel="hue" />
+              <ColorSlider channel="alpha" />
             </div>
 
-            <ArkColorPicker.ChannelInput
-              channel="hex"
-              aria-label={`${label} hex`}
-              onFocus={onFocus}
-              className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            />
-          </ArkColorPicker.Content>
-        </ArkColorPicker.Positioner>
-      </Portal>
-    </ArkColorPicker.Root>
+            <div className="grid grid-cols-4 gap-2">
+              <ChannelInput channel="hue" label="Hue" />
+              <ChannelInput channel="saturation" label="Saturation" />
+              <ChannelInput channel="lightness" label="Lightness" />
+              <ChannelInput channel="alpha" label="Opacity" />
+            </div>
+
+            <ColorPickerSwatches
+              aria-label="Color presets"
+              className="flex flex-wrap gap-2"
+            >
+              {PRESET_COLORS.map((color) => (
+                <ColorPickerSwatchItem
+                  key={color}
+                  value={color}
+                  aria-label={color}
+                  title={color}
+                  className="size-6 rounded-full border border-black/10 bg-[var(--color-picker-color)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-selected:ring-2 data-selected:ring-[var(--ring)] data-selected:ring-offset-2"
+                />
+              ))}
+            </ColorPickerSwatches>
+
+            <div className="flex items-center gap-2">
+              <ColorPickerInput
+                aria-label={label}
+                onFocus={onFocus}
+                className="h-9 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              />
+              <ColorPickerEyeDropper
+                aria-label="Pick color from screen"
+                className="grid size-9 shrink-0 place-items-center rounded-md border border-[var(--border)] outline-none hover:bg-[var(--surface-muted)] focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-unsupported:hidden"
+              >
+                <Dropper size={16} weight="Outline" aria-hidden="true" />
+              </ColorPickerEyeDropper>
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        <ColorPickerInput
+          aria-label={label}
+          onFocus={onFocus}
+          className="h-9 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-50"
+        />
+      </div>
+    </ColorPickerRoot>
+  )
+}
+
+function ColorSlider({ channel }: { channel: 'hue' | 'alpha' }) {
+  return (
+    <ColorPickerSlider
+      channel={channel}
+      aria-label={channel === 'hue' ? 'Hue' : 'Opacity'}
+      className="relative h-3 rounded-full bg-[var(--color-slider-background)]"
+    >
+      <ColorPickerSliderThumb className="absolute left-[var(--color-slider-thumb-position)] top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]" />
+    </ColorPickerSlider>
+  )
+}
+
+function ChannelInput({
+  channel,
+  label,
+}: {
+  channel: 'hue' | 'saturation' | 'lightness' | 'alpha'
+  label: string
+}) {
+  return (
+    <label className="min-w-0 space-y-1 text-[10px] text-[var(--foreground-muted)]">
+      <span className="block truncate">{label}</span>
+      <ColorPickerChannelInput
+        channel={channel}
+        aria-label={label}
+        className="h-8 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-1.5 text-xs text-[var(--foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+      />
+    </label>
   )
 }
