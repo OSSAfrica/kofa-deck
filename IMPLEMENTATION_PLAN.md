@@ -19,8 +19,7 @@ Turborepo.
    implemented. Bundled fonts and export parity remain open.
 4. **Motion — complete for the first authoring slice.** Schema 3 stores
    per-slide tracks; the workspace can author them; Present plays entry and
-   click-triggered tracks with continuity and reduced-motion support. See ADR
-   0009. A dedicated timeline scrubber and canvas preview remain follow-up work.
+   click-triggered tracks with continuity and reduced-motion support. See ADR 0009. A dedicated timeline scrubber and canvas preview remain follow-up work.
 5. **Local persistence and offline use — complete for the web slice.**
    IndexedDB snapshots, schema migration, recovery, autosave, conflict
    handling and production offline loading are implemented.
@@ -50,6 +49,25 @@ professional editor described in `IDEA.MD`.
 Implementation details and agent ownership are in
 [`docs/adr/0009-slide-animation-authoring.md`](docs/adr/0009-slide-animation-authoring.md)
 and [`docs/agent-coordination.md`](docs/agent-coordination.md).
+
+## Completed slice — motion, lists and a deck library
+
+1. Schema 4 (ADR 0011):
+   - bulleted and numbered lists, with engine-placed markers;
+   - per-slide and deck-wide transitions (Push, Cover, Fade, None, Smart move);
+   - exit animations, played after the last click and before the transition;
+   - visual scale for Grow and Shrink.
+2. The simple-by-default editor (ADR 0012):
+   - Design, Layers and Animate tabs on resizable sidebars;
+   - Enter and Exit animation cards with an on-canvas preview;
+   - a draggable animation order and a draggable slide rail.
+3. The deck library (ADR 0013): a home screen with create, open, rename, duplicate, present and delete. Each deck has its own URL (`/deck/<id>`), and the sample deck appears on first run.
+4. Browser-checked end to end: Home, then a new deck, a list, an entrance and an exit, a transition, Present, and back.
+
+## Next
+
+- Images: upload, paste and drag-and-drop, stored on the device for offline use (ADR 0014, to be drafted).
+- Custom cursors, as part of the visual identity.
 
 ## Deferred
 

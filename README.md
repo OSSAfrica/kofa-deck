@@ -10,15 +10,23 @@ Kofa Deck aims for the creative polish of Pitch, the precision of Figma and the 
 
 ## What works today
 
-- **Editor** (`/workspace`): slides, text and shapes, nested groups, mixed text styles, undo and redo, and a right-click menu. Animations and slide transitions are chosen from picture cards, with exact controls behind an Advanced switch in each section.
-- **Element animations:** Fade in and Slide up, down, left or right, at Slow, Normal or Fast. Each can play on click, with or after the previous one, or when the slide appears; there's an order list and an in-panel preview.
-- **Slide transitions:**
+- **Your decks** (`/`): every deck on this device, with a first-slide thumbnail and when it was last edited. You can create, open, rename, duplicate, present and delete them; delete asks first, because decks live only on your device.
+- **Editor** (`/deck/<id>`):
+  - slides you can drag to reorder;
+  - text with mixed styles, bulleted and numbered lists, and shapes;
+  - nested groups, undo and redo, and a right-click menu;
+  - Design, Layers and Animate panels on resizable sidebars. Each is simple by default, with exact controls behind an Advanced switch.
+- **Element animations:** each element can have an entrance and an exit, at Slow, Normal or Fast. Choosing one plays it on the canvas, and the Order list can be dragged to change when each plays.
+  - **Enter:** Instant, Fade in, Slide up, down, left or right, Grow and Shrink.
+  - **Exit:** the same set, leaving instead of arriving.
+  - **When they play:** entrances on click, with or after the previous one, or when the slide appears. Exits play after the slide's last click, before the next slide.
+- **Slide transitions,** per slide or for all slides:
   - **Push:** the next slide pushes the current one away.
   - **Cover:** the next slide slides over the current one.
   - **Fade.**
   - **None.**
   - **Smart move:** elements linked across slides morph into their new place, for example after Duplicate slide.
-- **Presenting** (`/present`): full screen, keyboard and click navigation, animation steps, deep links to a slide, and fullscreen.
+- **Presenting** (`/present?deck=<id>`): full screen, keyboard and click navigation, click steps, exits before each transition, deep links to a slide, and fullscreen.
 - **Local-first:** decks autosave to the browser with crash recovery, warn when another tab has changed the same deck, and keep working offline after one visit. An in-app prompt offers new versions instead of swapping code under you.
 - **Fonts:** a bundled open-licence core set (Fraunces, Source Serif 4, Instrument Sans, Bricolage Grotesque, Plus Jakarta Sans, IBM Plex Mono), more families downloaded on first use, and system fallbacks. Everything is served from Kofa's own origin.
 
@@ -37,21 +45,22 @@ pnpm --filter @kofa/web start    # serve the production build
 
 Offline support registers only in production builds, so try it with `build` and `start`.
 
-| Route             | What it is                                           |
-| ----------------- | ---------------------------------------------------- |
-| `/workspace`      | The editor                                           |
-| `/present`        | Full-screen presenting (`?slide=3` opens slide 3)    |
-| `/animate-lab`    | The Animate panel and transition picker on their own |
-| `/continuity-lab` | Play, scrub and inspect one Smart move transition    |
-| `/renderer-lab`   | The same scene in DOM and SVG, side by side          |
-| `/`               | Lab home                                             |
+| Route                        | What it is                                                   |
+| ---------------------------- | ------------------------------------------------------------ |
+| `/`                          | Your decks                                                   |
+| `/deck/<id>`                 | The editor for one deck (`/workspace` opens the sample deck) |
+| `/present?deck=<id>&slide=3` | Full-screen presenting, from slide 3                         |
+| `/lab`                       | The engine lab: the pages below                              |
+| `/animate-lab`               | The Animate panel and transition picker on their own         |
+| `/continuity-lab`            | Play, scrub and inspect one Smart move transition            |
+| `/renderer-lab`              | The same scene in DOM and SVG, side by side                  |
 
 ## How it's built
 
 A pnpm workspace (no Turborepo):
 
 - **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage. It covers:
-  - the versioned document model (schema 3: nested groups, styled text runs, per-slide animation timelines);
+  - the versioned document model (schema 4: nested groups, styled text and lists, per-slide animation timelines with entrances and exits, per-slide transitions);
   - editing commands and undo history;
   - text layout;
   - the scene graph (world and local space, group and ungroup, hit-testing);
@@ -63,25 +72,25 @@ A pnpm workspace (no Turborepo):
 
 Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 
-| ADR                                                       | Decision                              | Status   |
-| --------------------------------------------------------- | ------------------------------------- | -------- |
-| [0001](docs/adr/0001-browser-first-engine-lab.md)         | Browser-first engine lab              | Accepted |
-| [0002](docs/adr/0002-shared-text-layout-for-renderers.md) | Shared text layout for renderers      | Accepted |
-| [0003](docs/adr/0003-deterministic-motion-timeline.md)    | Deterministic motion timeline         | Accepted |
-| [0004](docs/adr/0004-local-persistence-and-recovery.md)   | Local persistence and recovery        | Accepted |
-| [0005](docs/adr/0005-cross-slide-continuity.md)           | Cross-slide continuity (Smart move)   | Accepted |
-| [0006](docs/adr/0006-offline-app-loading.md)              | Offline app loading and update prompt | Accepted |
-| [0007](docs/adr/0007-rich-text-runs-and-fonts.md)         | Rich text runs and fonts              | Accepted |
-| [0008](docs/adr/0008-nested-groups.md)                    | Nested groups                         | Accepted |
-| [0009](docs/adr/0009-slide-animation-authoring.md)        | Slide animation authoring             | Accepted |
-| [0010](docs/adr/0010-font-delivery.md)                    | Font delivery                         | Accepted |
-| [0012](docs/adr/0012-simple-by-default-editor.md)         | Simple-by-default editor              | Accepted |
-
-ADR 0011 (lists, per-slide transitions, Exit animations, Grow and Shrink, as one schema bump) is being planned.
+| ADR                                                       | Decision                                      | Status   |
+| --------------------------------------------------------- | --------------------------------------------- | -------- |
+| [0001](docs/adr/0001-browser-first-engine-lab.md)         | Browser-first engine lab                      | Accepted |
+| [0002](docs/adr/0002-shared-text-layout-for-renderers.md) | Shared text layout for renderers              | Accepted |
+| [0003](docs/adr/0003-deterministic-motion-timeline.md)    | Deterministic motion timeline                 | Accepted |
+| [0004](docs/adr/0004-local-persistence-and-recovery.md)   | Local persistence and recovery                | Accepted |
+| [0005](docs/adr/0005-cross-slide-continuity.md)           | Cross-slide continuity (Smart move)           | Accepted |
+| [0006](docs/adr/0006-offline-app-loading.md)              | Offline app loading and update prompt         | Accepted |
+| [0007](docs/adr/0007-rich-text-runs-and-fonts.md)         | Rich text runs and fonts                      | Accepted |
+| [0008](docs/adr/0008-nested-groups.md)                    | Nested groups                                 | Accepted |
+| [0009](docs/adr/0009-slide-animation-authoring.md)        | Slide animation authoring                     | Accepted |
+| [0010](docs/adr/0010-font-delivery.md)                    | Font delivery                                 | Accepted |
+| [0011](docs/adr/0011-lists-transitions-exit-and-scale.md) | Lists, per-slide transitions, exits and scale | Accepted |
+| [0012](docs/adr/0012-simple-by-default-editor.md)         | Simple-by-default editor                      | Accepted |
+| [0013](docs/adr/0013-home-screen-and-multiple-decks.md)   | Home screen and multiple decks                | Accepted |
 
 ## Roadmap
 
-Next up: bullet and numbered lists, per-slide transitions, Exit animations, and a home screen of recent decks. Later: images and media, export to PDF and PowerPoint, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
+Next up: images (upload, paste or drag-and-drop, stored on your device and available offline), then custom cursors and more editor polish. Later: video and other media, export to PDF and PowerPoint, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
 
 ## Contributing
 
