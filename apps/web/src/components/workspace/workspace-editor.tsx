@@ -120,6 +120,8 @@ import {
 } from '@/components/editor/canvas-behavior'
 import { DomScene } from '@/components/editor/text-renderers'
 import { detectPlatform, useHotkeys } from '@tanstack/react-hotkeys'
+import { fitViewport } from '@/lib/canvas/zoom'
+import { CanvasZoomControl } from './canvas-zoom'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
 import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable'
 import {
@@ -452,12 +454,11 @@ export function WorkspaceEditor({
     typeof selectedTextFill === 'string' && /^#[\da-f]{6}$/i.test(selectedTextFill)
       ? selectedTextFill
       : '#282925'
-  const stageWidth = stageSize.width ?? 640
-  const stageHeight = stageSize.height ?? 360
-  const widthForHeight = stageHeight * (document.format.width / document.format.height)
-  const canvasWidth = Math.floor(
-    Math.max(0, Math.min(document.format.width, stageWidth, widthForHeight)),
-  )
+  // The slide is a page on the stage; zoom scales the page (Pitch-style).
+  const stage = { width: stageSize.width ?? 640, height: stageSize.height ?? 360 }
+  const page = { width: document.format.width, height: document.format.height }
+  /** True until the user zooms or pans: the slide stays fitted as the stage resizes. */
+  const [fitMode, setFitMode] = useState(true)
   const commitDocument = useCallback(
     (
       update: (current: PresentationDocument) => PresentationDocument,
@@ -1029,8 +1030,21 @@ export function WorkspaceEditor({
   )
 
   useEffect(() => {
-    setViewport({ x: 0, y: 0, zoom: canvasWidth / document.format.width })
-  }, [canvasWidth, document.format.width, setViewport])
+    if (!fitMode || !stageSize.width || !stageSize.height) return
+    setViewport(
+      fitViewport(
+        { width: stageSize.width, height: stageSize.height },
+        { width: document.format.width, height: document.format.height },
+      ),
+    )
+  }, [
+    fitMode,
+    stageSize.width,
+    stageSize.height,
+    document.format.width,
+    document.format.height,
+    setViewport,
+  ])
 
   const addSlide = useCallback(() => {
     const current = documentRef.current
@@ -1512,8 +1526,16 @@ export function WorkspaceEditor({
                 <span className="text-[10px] text-[var(--foreground-faint)]">
                   {document.format.width} × {document.format.height}
                 </span>
-                <span className="ml-auto font-mono text-[10px] text-[var(--foreground-muted)]">
-                  {Math.round(viewport.zoom * 100)}%
+                <span className="ml-auto">
+                  <CanvasZoomControl
+                    viewport={viewport}
+                    stage={stage}
+                    page={page}
+                    onChange={(next, { fit }) => {
+                      setFitMode(fit)
+                      setViewport(next)
+                    }}
+                  />
                 </span>
               </div>
 
@@ -1525,20 +1547,22 @@ export function WorkspaceEditor({
                 onSelectedIdsChange={selectNodes}
                 viewport={viewport}
                 onBoxesChange={updateNodeBoxes}
-                onViewportChange={setViewport}
+                onViewportChange={(next) => {
+                  setFitMode(false)
+                  setViewport(next)
+                }}
               >
-                <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]">
-                  <div
-                    ref={stageRef}
-                    className="absolute inset-8 grid place-items-center"
-                  >
+                <div
+                  ref={stageRef}
+                  className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]"
+                >
+                  <div className="absolute inset-0">
                     <Menu onAction={handleCanvasMenuAction}>
                       <MenuContextTrigger
                         tabIndex={0}
                         render={
                           <CanvasFrame
-                            className="aspect-video max-w-full border border-black/5 shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
-                            style={{ width: canvasWidth, background: slide.background }}
+                            className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:-outline-offset-4"
                             onContextMenuCapture={handleCanvasContextMenu}
                             onClick={(event) => {
                               if (event.target === event.currentTarget) selectNode(null)
@@ -1573,7 +1597,13 @@ export function WorkspaceEditor({
                                   selectNode(null)
                               }}
                             >
-                              <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
+                              {/* The slide itself: a page on the stage that scales with zoom. */}
+                              <div
+                                aria-hidden
+                                className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/5"
+                                style={{ background: slide.background }}
+                              />
+                              <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] overflow-hidden">
                                 <DomScene
                                   nodes={hideNode(
                                     (previewFrame ?? slide).root,

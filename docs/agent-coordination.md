@@ -509,3 +509,9 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
 - 2026-12-13: **Codex fixed the resize direction bug.** All eight `CanvasHandle` parts shared their target element's `id`; UI SDK parts use that ID to track mounted instances, so the handles collided and the right-middle handle reused the west edge behavior. Handles now have unique ids and a separate `targetId` for the element they resize. A React test with all eight handles reproduced the bug and now verifies right-edge anchoring. Chrome DevTools was unavailable for a live browser pass.
 - 2026-12-13: Claude Code, at the user's request: **slide transitions moved to their own right-rail tab** (Design / Layers / Animate / Transition, icon `Presentation2`). The footer and its Slide transition popover are removed; `WorkspacePanel` gains `'transition'`. Committed against HEAD without Codex's pending shortcut-migration hunks, which stay in the working tree. Region released. Browser-checked 6/6.
+- 2026-12-13: Claude Code: **Pitch-style canvas zoom done; region released.**
+  - `CanvasFrame` is now the whole grey stage (`h-full w-full`). The slide is a 960×540 page inside `CanvasWorld`, with its background, shadow and clipped content, so zoom scales the whole slide.
+  - Fit mode (`lib/canvas/zoom.ts` `fitViewport`, 40 px padding) refits as the stage resizes, until the user zooms or pans.
+  - `components/workspace/canvas-zoom.tsx` replaces the static percentage with a menu: Fit slide Mod+0, Zoom in Mod+=, Zoom out Mod+-, and 50/100/200%. It has its own `useHotkeys` list, outside Codex's shortcut block.
+
+  Browser-checked 11/11.
