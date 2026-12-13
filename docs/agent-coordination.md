@@ -522,3 +522,8 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 
   Browser-checked 7/7.
 - 2026-12-13: Claude Code drafted **ADR 0015 (alignment guides and snapping)**, accepted at the user's request to start; ADR 0015 is reserved. **Claim (Claude Code):** `apps/web/src/lib/canvas/snap.ts`, the `snap` option in `canvas-behavior.ts`, the guide overlay and target collection in `workspace-editor.tsx` (inside CanvasWorld), and a `--guide` token in `styles.css`. **Proposed for Codex in parallel:** editing shortcuts (arrow nudge, Shift for 10 px; Mod+C, V and D).
+- 2026-12-13: Claude Code: **alignment guides done (ADR 0015); region released.**
+  - `lib/canvas/snap.ts` (`snapBox`, 6 tests). The canvas `snap` option composes it after the Shift and Alt modifiers and skips it when they are held. Targets are every other box, excluding the moving selection, plus the slide (new `page` option). Guides travel via `onDraftChange` and are drawn in `CanvasWorld` as non-scaling magenta (`--guide`) lines.
+  - Committed against HEAD without Codex's pending clipboard hunks in `workspace-editor.tsx`.
+
+  Browser-checked 6/6. Note for tests: a press where the headline's text box covers another element picks the headline (it is higher in the order). That's expected, not a drag bug.

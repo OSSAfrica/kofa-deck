@@ -8,8 +8,10 @@ import {
   css,
   definePrimitive,
   live,
+  type SnapGuide,
 } from '@ui-sdk/core'
 import { createParts } from '@ui-sdk/react/primitive'
+import { snapBox } from '../../lib/canvas/snap.ts'
 
 type Box = { x: number; y: number; width: number; height: number }
 type Viewport = { x: number; y: number; zoom: number }
@@ -65,7 +67,11 @@ type CanvasOptions = {
    * gesture ends. For drawing the change live; the edit itself still
    * arrives once, through `onBoxesChange`, so a drag is one undo step.
    */
-  onDraftChange?: (draft: { key: string; box: Box } | null) => void
+  onDraftChange?: (
+    draft: { key: string; box: Box; guides: readonly SnapGuide[] } | null,
+  ) => void
+  /** The slide's size, for snapping to its edges and centre (ADR 0015). */
+  page?: { width: number; height: number }
 }
 type CanvasState = CanvasOptions & { draft: import('@ui-sdk/core').ResizeDraft | null }
 
@@ -80,6 +86,7 @@ export const canvasPrimitive = definePrimitive({
     onSelectedIdsChange: 'callback',
     onViewportChange: 'callback',
     onDraftChange: 'callback',
+    page: 'value',
   },
   state: (options: CanvasOptions): CanvasState => ({ ...options, draft: null }),
   controlled: ['boxes', 'selectedIds', 'lockedIds', 'viewport'],
@@ -110,6 +117,7 @@ export const canvasPrimitive = definePrimitive({
                   width: Math.round(draft.box.width),
                   height: Math.round(draft.box.height),
                 },
+                guides: draft.guides ?? [],
               }
             : null,
         )
@@ -130,12 +138,31 @@ export const canvasPrimitive = definePrimitive({
         scale: () => context.store.get().viewport.zoom,
         disabled: (id) => context.store.get().lockedIds.includes(id),
         snap: (box, { key, handle, event }) => {
-          const origin = context.store.get().boxes[key]
+          const state = context.store.get()
+          const origin = state.boxes[key]
           if (!origin) return box
-          return applyResizeModifiers(box, origin, handle, {
-            lockAspect: event.shiftKey,
-            fromCenter: event.altKey || event.metaKey || event.ctrlKey,
+          const lockAspect = event.shiftKey
+          const fromCenter = event.altKey || event.metaKey || event.ctrlKey
+          const adjusted = applyResizeModifiers(box, origin, handle, {
+            lockAspect,
+            fromCenter,
           })
+          // Snapping would break a locked aspect ratio or a centred resize.
+          if (lockAspect || fromCenter) return adjusted
+          // A move drags the whole selection, so none of it is a target.
+          const moving =
+            handle === 'move' ? new Set([key, ...state.selectedIds]) : new Set([key])
+          const others = Object.entries(state.boxes)
+            .filter(([id]) => !moving.has(id))
+            .map(([, other]) => other)
+          const page = state.page ?? { width: 960, height: 540 }
+          const snapped = snapBox(adjusted, {
+            handle,
+            page: { x: 0, y: 0, ...page },
+            others,
+            zoom: state.viewport.zoom,
+          })
+          return { ...snapped.box, guides: snapped.guides }
         },
         set: (boxes, details) => change('boxes', boxes, details),
       }),

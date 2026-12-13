@@ -463,6 +463,8 @@ export function WorkspaceEditor({
   const [dragDraft, setDragDraft] = useState<{
     key: string
     box: { x: number; y: number; width: number; height: number }
+    /** Alignment guides to draw while dragging (ADR 0015). */
+    guides: readonly { x1: number; y1: number; x2: number; y2: number }[]
   } | null>(null)
   const commitDocument = useCallback(
     (
@@ -1575,6 +1577,7 @@ export function WorkspaceEditor({
                 viewport={viewport}
                 onBoxesChange={updateNodeBoxes}
                 onDraftChange={(draft) => setDragDraft(draft)}
+                page={page}
                 onViewportChange={(next) => {
                   setFitMode(false)
                   setViewport(next)
@@ -1770,6 +1773,24 @@ export function WorkspaceEditor({
                                   </CanvasBox>
                                 )
                               })}
+                              {dragDraft && dragDraft.guides.length > 0 ? (
+                                <svg
+                                  aria-hidden
+                                  className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] overflow-visible"
+                                  viewBox={`0 0 ${document.format.width} ${document.format.height}`}
+                                >
+                                  {dragDraft.guides.map((guide) => (
+                                    <line
+                                      key={`${guide.x1}:${guide.y1}:${guide.x2}:${guide.y2}`}
+                                      {...guide}
+                                      stroke="var(--guide)"
+                                      strokeWidth={1}
+                                      vectorEffect="non-scaling-stroke"
+                                      shapeRendering="crispEdges"
+                                    />
+                                  ))}
+                                </svg>
+                              ) : null}
                             </CanvasWorld>
                           </CanvasFrame>
                         }

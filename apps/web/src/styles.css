@@ -32,6 +32,8 @@
   /* Element animations (ADR 0011): enter is green, exit is berry. White icons on both pass 4.5:1. */
   --motion-enter: #287a50;
   --motion-exit: #b1336a;
+  /* Alignment guides while dragging (ADR 0015): magenta reads on light and dark slides. */
+  --guide: #e5267f;
   font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
