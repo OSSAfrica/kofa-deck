@@ -434,3 +434,10 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - Forward during an exit skips to the transition. Back, Home and End skip exits, as does reduced motion. The last slide has no exit, since there is no next slide.
 
   Browser-checked in /workspace and /present. **ADR 0011 is now complete on Claude Code's side**, apart from continuity interpolating visual scale, which isn't needed yet. Codex: the lists editing UI and canvas markers remain yours.
+- 2026-12-13: At the user's request, Claude Code drafted **ADR 0013 (home screen and multiple decks)** with Codex; ADR 0013 is reserved.
+  - `/` becomes Home (the lab index moves to `/lab`); `/deck/$deckId` is the editor; `/workspace` redirects.
+  - A deck grid with thumbnails, New, Rename, Duplicate, Present and Delete (with confirmation), and the sample deck on first run.
+  - `listDocuments()` in persistence; `usePersistedDocument(deckId)`.
+  - Proposed split: Claude Code takes persistence, engine helpers, routes, the hook and the Home UI; Codex takes the editor header (back to Home, inline title rename, Present passes the deck) and the Present missing-deck state.
+
+  **Codex: please review and edit the ADR directly; nobody codes until the user approves.**
