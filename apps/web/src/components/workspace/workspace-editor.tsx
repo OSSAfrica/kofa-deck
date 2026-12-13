@@ -796,27 +796,43 @@ export function WorkspaceEditor({
    * Finder and Explorer. The tree adds on a plain click, so a plain
    * item-press is narrowed to the layer that changed.
    */
+  /** Where a Shift range starts: the last layer clicked without Shift. */
+  const layerAnchor = useRef<string | null>(null)
   const onLayersChange = (
     ids: string[],
     details: { reason: string; event?: Event },
   ) => {
     const event = details.event
-    if (
-      details.reason === 'item-press' &&
-      event instanceof MouseEvent &&
-      !event.shiftKey &&
-      !(IS_MAC ? event.metaKey : event.ctrlKey)
-    ) {
-      const before = new Set(selectedNodeIds)
-      const pressed =
-        ids.find((id) => !before.has(id)) ??
-        selectedNodeIds.find((id) => !ids.includes(id))
-      if (pressed) {
-        selectFromLayers([pressed])
-        return
-      }
+    if (details.reason !== 'item-press' || !(event instanceof MouseEvent)) {
+      selectFromLayers(ids)
+      return
     }
-    selectFromLayers(ids)
+    const before = new Set(selectedNodeIds)
+    const pressed =
+      ids.find((id) => !before.has(id)) ??
+      selectedNodeIds.find((id) => !ids.includes(id))
+    if (!pressed) {
+      selectFromLayers(ids)
+      return
+    }
+    const toggle = IS_MAC ? event.metaKey : event.ctrlKey
+    if (event.shiftKey) {
+      // The range runs between siblings, in the order the panel lists them.
+      const entry = findNode(slide.root, pressed)
+      const siblings = (entry?.parents.at(-1)?.children ?? slide.root).map(
+        (node) => node.id,
+      )
+      const from = siblings.indexOf(layerAnchor.current ?? pressed)
+      const to = siblings.indexOf(pressed)
+      const range =
+        from === -1
+          ? [pressed]
+          : siblings.slice(Math.min(from, to), Math.max(from, to) + 1)
+      selectFromLayers(toggle ? [...new Set([...selectedNodeIds, ...range])] : range)
+      return
+    }
+    layerAnchor.current = pressed
+    selectFromLayers(toggle ? ids : [pressed])
   }
 
   const [renamingLayerId, setRenamingLayerId] = useState<string | null>(null)

@@ -493,3 +493,9 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - the on-canvas text editor gets a transparent background.
 
   This covers the layers panel, `LayerTreeItems` and the text-editing textarea styles. Codex: please avoid them until I log them done.
+- 2026-12-13: Claude Code: **layer polish done; region released.**
+  - A plain click selects one layer; ⌘ (macOS) or Ctrl toggles; Shift selects the range between siblings from the last plain-clicked layer. The SDK tree adds on a plain click and loses its range anchor under a controlled value, so `onLayersChange` handles both (worth reporting upstream).
+  - Double-click a name to rename (Enter saves, Escape cancels, undoable). Double-click an icon to edit text, enter a group, or open Design.
+  - The text editor is transparent with a dashed outline, and the canvas copy is hidden while editing (`hideNode`).
+
+  Note: Codex's `6703efb` (layer ordering) committed most of these as they stood unstaged in the working tree; this entry adds the Shift-range fix. Browser-checked: 10/10.
