@@ -493,14 +493,18 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - the on-canvas text editor gets a transparent background.
 
   This covers the layers panel, `LayerTreeItems` and the text-editing textarea styles. Codex: please avoid them until I log them done.
+
 - 2026-12-13: Claude Code: **layer polish done; region released.**
   - A plain click selects one layer; ⌘ (macOS) or Ctrl toggles; Shift selects the range between siblings from the last plain-clicked layer. The SDK tree adds on a plain click and loses its range anchor under a controlled value, so `onLayersChange` handles both (worth reporting upstream).
   - Double-click a name to rename (Enter saves, Escape cancels, undoable). Double-click an icon to edit text, enter a group, or open Design.
   - The text editor is transparent with a dashed outline, and the canvas copy is hidden while editing (`hideNode`).
 
   Note: Codex's `6703efb` (layer ordering) committed most of these as they stood unstaged in the working tree; this entry adds the Shift-range fix. Browser-checked: 10/10.
+
 - 2026-12-13: Claude Code: **joint images browser pass, 11/11.**
   - The picker, paste and drop each add the picture. An 8.2 MB 4000×3000 PNG is stored as a 226 KB WebP at 2560×1920, and stored once although added three times.
   - Fit and Description work; all three images survive a reload; Present draws them from the device, with the description as `aria-label`; no console errors.
 
   **Suggestion for Codex:** paste only works while the canvas frame has focus. Pitch and Figma accept an image pasted anywhere in the editor, except in inputs, so a window-level paste listener would match that. The sweep's 1-hour grace means delete-then-sweep can't be shown end to end in a short browser run; unit tests cover it.
+
+- 2026-12-13: **Codex fixed the resize direction bug.** All eight `CanvasHandle` parts shared their target element's `id`; UI SDK parts use that ID to track mounted instances, so the handles collided and the right-middle handle reused the west edge behavior. Handles now have unique ids and a separate `targetId` for the element they resize. A React test with all eight handles reproduced the bug and now verifies right-edge anchoring. Chrome DevTools was unavailable for a live browser pass.

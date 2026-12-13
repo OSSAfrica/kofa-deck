@@ -172,14 +172,18 @@ export const canvasPrimitive = definePrimitive({
         },
       },
     }),
-    handle: slot<{ id: string; edge: import('@ui-sdk/core').ResizeHandle }>({
-      props: { id: 'string', edge: 'string' },
+    handle: slot<{
+      id: string
+      targetId: string
+      edge: import('@ui-sdk/core').ResizeHandle
+    }>({
+      props: { id: 'string', targetId: 'string', edge: 'string' },
       attrs: (_state, { props, api }) => api.resize.handleAttrs(props.edge),
       on: {
         pointerdown: (event, { el, api, props }) =>
-          api.resize.pointerdown(event, props.id, props.edge, el!),
+          api.resize.pointerdown(event, props.targetId, props.edge, el!),
         keydown: (event, { api, props }) =>
-          api.resize.keydown(event, props.id, props.edge),
+          api.resize.keydown(event, props.targetId, props.edge),
       },
     }),
   }),

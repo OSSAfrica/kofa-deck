@@ -1,11 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { Window } from 'happy-dom'
 import { mount } from '@ui-sdk/core/testing'
-import { applyResizeModifiers, canvasPrimitive } from './canvas-behavior.ts'
+import {
+  applyResizeModifiers,
+  CanvasBox,
+  CanvasFrame,
+  CanvasHandle,
+  CanvasRoot,
+  CanvasWorld,
+  canvasPrimitive,
+} from './canvas-behavior.ts'
 
 const markup =
-  '<root><frame><world><box id="title">Title<handle id="title" edge="se">Resize title</handle></box></world></frame></root>'
+  '<root><frame><world><box id="title">Title<handle id="title-se" targetId="title" edge="se">Resize title</handle></box></world></frame></root>'
+const resizeEdges = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
 
 test('center resize preserves the original center point', () => {
   assert.deepEqual(
@@ -34,6 +45,7 @@ test('Shift keeps the original ratio when dragging a side handle', () => {
 function installDom() {
   const window = new Window()
   Object.assign(globalThis, {
+    IS_REACT_ACT_ENVIRONMENT: true,
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
@@ -193,6 +205,118 @@ test('dragging the resize handle commits a new size', async () => {
     assert.ok(resized.height > 100)
   } finally {
     view.unmount()
+    cleanup()
+  }
+})
+
+test('the right-edge handle keeps the left edge fixed while it grows', async () => {
+  const cleanup = installDom()
+  const changes: Record<
+    string,
+    { x: number; y: number; width: number; height: number }
+  >[] = []
+  const view = mount(
+    canvasPrimitive,
+    {
+      boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+      onBoxesChange: (boxes) => changes.push(boxes),
+      onSelectedIdsChange: () => {},
+      onViewportChange: () => {},
+    },
+    '<root><frame><world><box id="title"><handle id="title-e" targetId="title" edge="e">Right edge</handle></box></world></frame></root>',
+  )
+
+  try {
+    await view.drag(view.part('handle')!, { by: { x: 20, y: 0 } })
+    await view.settle()
+
+    assert.deepEqual(changes.at(-1)?.title, { x: 100, y: 80, width: 220, height: 100 })
+  } finally {
+    view.unmount()
+    cleanup()
+  }
+})
+
+test('the rendered right handle commits a right-anchored resize', async () => {
+  const cleanup = installDom()
+  const changes: Record<
+    string,
+    { x: number; y: number; width: number; height: number }
+  >[] = []
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+
+  try {
+    await act(async () => {
+      root.render(
+        createElement(
+          CanvasRoot,
+          {
+            boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+            selectedIds: ['title'],
+            lockedIds: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+            onBoxesChange: (boxes) => changes.push(boxes),
+            onSelectedIdsChange: () => {},
+            onViewportChange: () => {},
+          },
+          createElement(
+            CanvasFrame,
+            null,
+            createElement(
+              CanvasWorld,
+              null,
+              createElement(
+                CanvasBox,
+                { id: 'title' },
+                ...resizeEdges.map((edge) =>
+                  createElement(CanvasHandle, {
+                    key: edge,
+                    id: `title-${edge}`,
+                    targetId: 'title',
+                    edge,
+                    onPointerDown: (event) => event.stopPropagation(),
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ),
+      )
+    })
+
+    const handle = host.querySelector<HTMLButtonElement>('[data-resize-handle="e"]')
+    assert.ok(handle)
+    const point = { clientX: 200, clientY: 130, pointerId: 1, button: 0, buttons: 1 }
+    handle.dispatchEvent(
+      new window.PointerEvent('pointerdown', { ...point, bubbles: true }),
+    )
+    document.dispatchEvent(
+      new window.PointerEvent('pointermove', {
+        ...point,
+        clientX: point.clientX + 20,
+        bubbles: true,
+      }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    document.dispatchEvent(
+      new window.PointerEvent('pointerup', {
+        ...point,
+        clientX: point.clientX + 20,
+        buttons: 0,
+        bubbles: true,
+      }),
+    )
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 30)))
+
+    assert.deepEqual(changes.at(-1)?.title, { x: 100, y: 80, width: 220, height: 100 })
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
     cleanup()
   }
 })

@@ -149,7 +149,8 @@ function RendererLab() {
                         <div className="h-full w-full bg-transparent" />
                         {selected === item.id && (
                           <CanvasHandle
-                            id={item.id}
+                            id={`${item.id}-se`}
+                            targetId={item.id}
                             edge="se"
                             aria-label={`Resize ${item.name} from the bottom right`}
                             onPointerDown={(event) => event.stopPropagation()}
