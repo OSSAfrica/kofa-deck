@@ -1,4 +1,4 @@
-import type { Slide } from './index.ts'
+import type { PresentationDocument, Slide } from './index.ts'
 import { evaluateAnimationTrack, type Easing } from './motion.ts'
 
 /**
@@ -217,4 +217,73 @@ export function resolveSlideTransition(
   return slidesShareLinks(from, to)
     ? { type: 'smart-move', durationMs: DEFAULT_TRANSITION_MS, easing: DEFAULT_EASING }
     : DEFAULT_SLIDE_TRANSITION
+}
+
+// ---------------------------------------------------------------------------
+// Per-slide transitions (ADR 0011)
+
+/**
+ * The transition a slide enters with: its own choice, else the deck's
+ * default, else undefined (automatic).
+ */
+export function enteringTransition(
+  document: Pick<PresentationDocument, 'defaultTransition'>,
+  slide: Slide,
+): SlideTransition | undefined {
+  return slide.transition ?? document.defaultTransition
+}
+
+/**
+ * The transition to play from one slide to another. Going forward plays how
+ * the next slide enters; going back plays how the current slide entered,
+ * reversed, so stepping back retraces the step forward.
+ */
+export function transitionBetween(
+  document: Pick<PresentationDocument, 'defaultTransition'>,
+  from: Slide,
+  to: Slide,
+  direction: 'forward' | 'back',
+): SlideTransition {
+  if (direction === 'forward') {
+    return resolveSlideTransition(from, to, enteringTransition(document, to))
+  }
+  return reverseTransition(
+    resolveSlideTransition(to, from, enteringTransition(document, from)),
+  )
+}
+
+/** Sets how one slide enters; null follows the deck default again. */
+export function setSlideTransition<T extends PresentationDocument>(
+  document: T,
+  slideId: string,
+  transition: SlideTransition | null,
+): T {
+  return {
+    ...document,
+    slides: document.slides.map((slide) => {
+      if (slide.id !== slideId) return slide
+      if (transition) return { ...slide, transition }
+      const { transition: _removed, ...rest } = slide
+      return rest
+    }),
+  }
+}
+
+/**
+ * "All slides": sets the deck default (null means automatic) and clears every
+ * slide's own choice, so the whole deck matches.
+ */
+export function setDeckTransition<T extends PresentationDocument>(
+  document: T,
+  transition: SlideTransition | null,
+): T {
+  const { defaultTransition: _removed, ...rest } = document
+  return {
+    ...(transition ? { ...rest, defaultTransition: transition } : rest),
+    slides: document.slides.map((slide) => {
+      if (!slide.transition) return slide
+      const { transition: _own, ...plain } = slide
+      return plain
+    }),
+  } as T
 }

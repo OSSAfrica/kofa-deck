@@ -23,6 +23,10 @@ import {
   takeUnloadBackup,
   writeUnloadBackup,
 } from '@/lib/persistence/unload-backup'
+import {
+  adoptDeviceTransition,
+  clearDeviceTransition,
+} from '@/lib/presentation/transition-setting'
 
 export type PersistenceNotice =
   | { kind: 'recovered'; skipped: SkippedSnapshot[] }
@@ -70,6 +74,8 @@ export function usePersistedDocument(
   const controllerRef = useRef<AutosaveController<PresentationDocument> | null>(null)
   /** Set when `document` was replaced from storage, so that change is not saved back. */
   const skipNextChange = useRef(true)
+  /** A pre-schema-4 transition choice still on this device, cleared once the deck is saved with it (ADR 0011). */
+  const deviceTransitionPending = useRef(false)
   const delayMs = options.delayMs
   const documentRef = useRef(document)
   useEffect(() => {
@@ -95,6 +101,10 @@ export function usePersistedDocument(
         onChange: setSaveState,
         onSaved: () => {
           clearUnloadBackup(initial.id)
+          if (deviceTransitionPending.current) {
+            deviceTransitionPending.current = false
+            clearDeviceTransition(initial.id)
+          }
           void requestPersistentStorage()
         },
       })
@@ -122,13 +132,24 @@ export function usePersistedDocument(
         // Load the deck's fonts before first measuring its text (ADR 0010).
         await ensureDocumentFonts(backup ?? loaded?.document ?? initial)
         if (cancelled) return
+        const opened = adoptDeviceTransition(backup ?? loaded?.document ?? initial)
+        if (opened.pending && !backup && loaded?.document.defaultTransition) {
+          // The saved deck already has its own default, which wins; the device copy is stale.
+          clearDeviceTransition(initial.id)
+        } else {
+          deviceTransitionPending.current = opened.pending
+        }
         if (backup) {
           // Edits made just before the last close: adopt them and let autosave write them.
           skipNextChange.current = false
-          setDocumentState(backup)
+          setDocumentState(opened.document)
         } else if (loaded) {
-          skipNextChange.current = true
-          setDocumentState(loaded.document)
+          // Unchanged from storage: nothing to save back. A moved device transition is a change.
+          skipNextChange.current = opened.document === loaded.document
+          setDocumentState(opened.document)
+        } else if (opened.document !== initial) {
+          skipNextChange.current = false
+          setDocumentState(opened.document)
         }
         if (loaded?.recovered) setNotice({ kind: 'recovered', skipped: loaded.skipped })
         start(store, loaded?.revision ?? 0, false)

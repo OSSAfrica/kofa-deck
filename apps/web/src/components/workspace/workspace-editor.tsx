@@ -72,6 +72,8 @@ import {
   type SceneNode,
   type TextNode,
   type TextRunStylePatch,
+  setDeckTransition,
+  setSlideTransition,
 } from '@kofa/engine'
 import { useMeasure } from '@uidotdev/usehooks'
 import {
@@ -1772,7 +1774,17 @@ export function WorkspaceEditor({
               Slide transition
             </PopoverTitle>
             <div className="max-h-[min(70vh,34rem)] overflow-y-auto">
-              <TransitionControl deckId={document.id} />
+              <TransitionControl
+                slide={slide}
+                deckTransition={document.defaultTransition}
+                onChange={(scope, transition) =>
+                  commitDocument((current) =>
+                    scope === 'slide'
+                      ? setSlideTransition(current, slide.id, transition)
+                      : setDeckTransition(current, transition),
+                  )
+                }
+              />
             </div>
           </PopoverContent>
         </Popover>

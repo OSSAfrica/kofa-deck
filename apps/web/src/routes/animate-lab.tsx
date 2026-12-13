@@ -1,7 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ArrowLeft } from 'reicon-react'
-import { findNode, rendererFixture, type Slide } from '@kofa/engine'
+import {
+  findNode,
+  rendererFixture,
+  type Slide,
+  type SlideTransition,
+} from '@kofa/engine'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { useCanvasPreview } from '@/state/animation-preview'
 import { AnimatePanel } from '@/components/workspace/panels/animate-panel'
@@ -29,6 +34,7 @@ function AnimateLab() {
     : null
   const { width, height } = rendererFixture.format
   const previewFrame = useCanvasPreview(slide)
+  const [deckTransition, setDeckTransition] = useState<SlideTransition>()
 
   return (
     <main className="flex min-h-dvh flex-col bg-[var(--background)] text-[var(--foreground)]">
@@ -79,7 +85,18 @@ function AnimateLab() {
             <h3 id="transition-heading" className="text-xs font-semibold">
               Slide transition
             </h3>
-            <TransitionControl deckId={rendererFixture.id} />
+            <TransitionControl
+              slide={slide}
+              deckTransition={deckTransition}
+              onChange={(scope, transition) => {
+                if (scope === 'slide')
+                  setSlide((current) => ({
+                    ...current,
+                    transition: transition ?? undefined,
+                  }))
+                else setDeckTransition(transition ?? undefined)
+              }}
+            />
           </section>
         </aside>
       </div>

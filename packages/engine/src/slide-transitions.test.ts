@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { Slide } from './index.ts'
+import type { PresentationDocument, Slide } from './index.ts'
 import { rendererFixture } from './index.ts'
+import { duplicateSlide } from './continuity.ts'
 import {
+  DEFAULT_SLIDE_TRANSITION,
   evaluateSlideTransition,
+  setDeckTransition,
+  setSlideTransition,
+  transitionBetween,
   resolveSlideTransition,
   reverseTransition,
   slidesShareLinks,
@@ -86,4 +91,67 @@ test('without a choice, linked slides use Smart move and the rest Push', () => {
     'fade',
     'an explicit choice wins',
   )
+})
+
+// ---------------------------------------------------------------------------
+// Per-slide transitions (ADR 0011)
+
+const deckOf = (count: number): PresentationDocument => ({
+  ...rendererFixture,
+  slides: Array.from({ length: count }, (_, index) => ({
+    ...rendererFixture.slides[0]!,
+    id: `s${index + 1}`,
+    root: [],
+    timeline: { tracks: [] },
+  })),
+})
+
+test('a slide enters with its own transition, else the deck default, else automatic', () => {
+  const cover: SlideTransition = { type: 'cover', direction: 'up' }
+  const fade: SlideTransition = { type: 'fade' }
+  let deck = setSlideTransition(deckOf(3), 's2', cover)
+  const [s1, s2, s3] = deck.slides
+  assert.deepEqual(transitionBetween(deck, s1!, s2!, 'forward'), cover)
+  assert.deepEqual(
+    transitionBetween(deck, s2!, s3!, 'forward'),
+    DEFAULT_SLIDE_TRANSITION,
+  )
+  deck = { ...deck, defaultTransition: fade }
+  assert.deepEqual(
+    transitionBetween(deck, deck.slides[1]!, deck.slides[2]!, 'forward'),
+    fade,
+  )
+  assert.deepEqual(
+    transitionBetween(deck, deck.slides[0]!, deck.slides[1]!, 'forward'),
+    cover,
+  )
+})
+
+test('going back retraces how the current slide entered, reversed', () => {
+  const deck = setSlideTransition(deckOf(2), 's2', { type: 'push', direction: 'up' })
+  const [s1, s2] = deck.slides
+  assert.deepEqual(transitionBetween(deck, s2!, s1!, 'back'), {
+    type: 'push',
+    direction: 'down',
+  })
+})
+
+test('null clears a slide choice; All slides sets the default and clears every choice', () => {
+  const cover: SlideTransition = { type: 'cover' }
+  let deck = setSlideTransition(setSlideTransition(deckOf(2), 's1', cover), 's2', cover)
+  deck = setSlideTransition(deck, 's1', null)
+  assert.equal('transition' in deck.slides[0]!, false)
+  assert.deepEqual(deck.slides[1]!.transition, cover)
+  const all = setDeckTransition(deck, { type: 'fade' })
+  assert.deepEqual(all.defaultTransition, { type: 'fade' })
+  assert.ok(all.slides.every((slide) => !('transition' in slide)))
+  assert.equal('defaultTransition' in setDeckTransition(all, null), false)
+})
+
+test('a duplicated slide keeps its transition', () => {
+  const deck = setSlideTransition(deckOf(1), 's1', { type: 'fade' })
+  const { document, slideId } = duplicateSlide(deck, 's1', () => 'copy')
+  assert.deepEqual(document.slides.find((slide) => slide.id === slideId)?.transition, {
+    type: 'fade',
+  })
 })

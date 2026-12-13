@@ -6,25 +6,20 @@ import {
   poseSlide,
   settledPose,
   timelineEnd,
+  evaluateSlideTransition,
+  transitionBetween,
+  transitionDuration,
   type ContinuityPlan,
   type PresentationDocument,
   type Slide,
+  type SlidePlacement,
+  type SlideTransition,
 } from '@kofa/engine'
 import {
   ContinuityLayers,
   useCanvasTextLines,
 } from '@/components/editor/continuity-frame'
 import { SvgScene } from '@/components/editor/svg-scene'
-import { readDeckTransition } from '@/lib/presentation/transition-setting'
-// TODO: import from '@kofa/engine' once index.ts re-exports slide-transitions.ts.
-import {
-  evaluateSlideTransition,
-  resolveSlideTransition,
-  reverseTransition,
-  transitionDuration,
-  type SlidePlacement,
-  type SlideTransition,
-} from '../../../../../packages/engine/src/slide-transitions.ts'
 
 const HUD_IDLE_MS = 2200
 
@@ -164,14 +159,14 @@ export function Presenter({
         setTimeline({ startedAt: time, clickTimes: [] })
         return
       }
-      // The deck's chosen transition, or automatic (Smart move between linked
-      // slides, otherwise Push); played in reverse when going back.
-      let chosen = resolveSlideTransition(
+      // How the next slide enters (its own choice, the deck default, or
+      // automatic); going back retraces the current slide's entrance (ADR 0011).
+      const chosen = transitionBetween(
+        deck,
         slides[from]!,
         slides[to]!,
-        readDeckTransition(deck.id),
+        to > from ? 'forward' : 'back',
       )
-      if (to < from) chosen = reverseTransition(chosen)
       const durationMs = transitionDuration(chosen)
       if (chosen.type === 'none' || durationMs === 0) {
         setIndex(to)
@@ -200,7 +195,7 @@ export function Presenter({
       }
       runClock()
     },
-    [clamp, deck.id, finishTransition, onSlideChange, runClock, slides, textLines],
+    [clamp, deck, finishTransition, onSlideChange, runClock, slides, textLines],
   )
 
   const forward = useCallback(() => {

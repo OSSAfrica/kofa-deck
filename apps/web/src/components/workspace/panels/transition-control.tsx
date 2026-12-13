@@ -4,6 +4,7 @@ import {
   DEFAULT_TRANSITION_MS,
   slideTransitionTypes,
   transitionDirections,
+  type Slide,
   type SlideTransition,
   type SlideTransitionType,
   type TransitionDirection,
@@ -16,7 +17,6 @@ import {
   formatDuration,
   slideTransitionLabels,
 } from '@/lib/ui-copy'
-import { useDeckTransition } from '@/lib/presentation/transition-setting'
 import { cn } from '@/lib/utils'
 import { useAdvancedSection } from '@/state/advanced-sections'
 
@@ -30,18 +30,42 @@ const DIRECTION_ICONS: Record<TransitionDirection, typeof ArrowLeft> = {
   down: ArrowDown,
 }
 
+export type TransitionScope = 'slide' | 'deck'
+
+export type TransitionControlProps = {
+  /** The slide whose entrance "This slide" changes. */
+  slide: Slide
+  /** The deck default ("All slides"); undefined is automatic. */
+  deckTransition: SlideTransition | undefined
+  /** null clears: the slide follows All slides again, or the deck goes back to automatic. */
+  onChange: (scope: TransitionScope, transition: SlideTransition | null) => void
+}
+
 /**
- * The slide transition picker for the bottom bar (ADR 0012): how one slide
- * changes to the next, separate from element animations. Deck-wide for now
- * (stored on this device per deck); per slide after the ADR 0011 schema bump.
+ * The slide transition picker (ADR 0011, ADR 0012): how a slide enters,
+ * separate from element animations. "This slide" sets one slide's entrance;
+ * "All slides" sets the deck default and clears each slide's own choice.
  * "Automatic" uses Smart move between linked slides and Push otherwise.
  */
-export function TransitionControl({ deckId }: { deckId: string }) {
-  const [chosen, setChosen] = useDeckTransition(deckId)
+export function TransitionControl({
+  slide,
+  deckTransition,
+  onChange,
+}: TransitionControlProps) {
+  const [scope, setScope] = useState<TransitionScope>('slide')
+  const chosen = scope === 'slide' ? slide.transition : deckTransition
+  // A slide with no choice of its own follows All slides.
+  const shown = chosen ?? (scope === 'slide' ? deckTransition : undefined)
+  const setChosen = (transition: SlideTransition | null) => onChange(scope, transition)
   const [advanced, , toggleAdvanced] = useAdvancedSection('transition.timing')
   const type: SlideTransitionType | 'auto' = chosen?.type ?? 'auto'
-  const direction = chosen?.direction ?? 'left'
-  const durationMs = chosen?.durationMs ?? DEFAULT_TRANSITION_MS
+  const autoLabel = scope === 'slide' && deckTransition ? 'Same as all' : 'Automatic'
+  const autoHint =
+    scope === 'slide' && deckTransition
+      ? `Use the All slides choice: ${slideTransitionLabels[deckTransition.type].label}`
+      : 'Smart move between linked slides, Push otherwise'
+  const direction = chosen?.direction ?? shown?.direction ?? 'left'
+  const durationMs = chosen?.durationMs ?? shown?.durationMs ?? DEFAULT_TRANSITION_MS
   const speed = (Object.keys(SPEED_MS) as Speed[]).find(
     (key) => SPEED_MS[key] === durationMs,
   )
@@ -60,13 +84,41 @@ export function TransitionControl({ deckId }: { deckId: string }) {
     <div className="flex flex-col gap-3 text-[var(--foreground)]">
       <div
         role="radiogroup"
+        aria-label="Apply the transition to"
+        className="flex rounded-md border border-[var(--border)] p-0.5"
+      >
+        {(
+          [
+            ['slide', 'This slide'],
+            ['deck', 'All slides'],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={scope === value}
+            onClick={() => setScope(value)}
+            className={cn(
+              'flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+              scope === value
+                ? 'bg-[var(--foreground)] text-[var(--background)]'
+                : 'text-[var(--foreground-muted)] hover:text-[var(--foreground)]',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div
+        role="radiogroup"
         aria-label="Slide transition"
         className="grid grid-cols-3 gap-2"
       >
         <TransitionCard
           id="auto"
-          label="Automatic"
-          hint="Smart move between linked slides, Push otherwise"
+          label={autoLabel}
+          hint={autoHint}
           selected={type === 'auto'}
           onSelect={() => setChosen(null)}
         />
