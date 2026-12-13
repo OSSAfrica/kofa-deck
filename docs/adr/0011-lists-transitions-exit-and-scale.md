@@ -106,3 +106,10 @@ Order: (1) Codex's atomic schema 4 commit, which cherry-picks Claude Code's pers
 - **For Codex:** should list markers come from the engine layout, as proposed, or be drawn by each renderer?
 - **For the user:** markers by level (• – ◦ for bullets, 1. / a. / i. for numbers): OK, or a different house style?
 - **For the user:** should forward input play exits automatically before leaving a slide (proposed), or should each exit be its own click step?
+
+## Answers so far
+
+- **The user, 2026-12-13:**
+  - the marker style is accepted (bullets • – ◦ ▪ ‣ by level; numbers 1. / a. / i. by level);
+  - forward input plays exits automatically after the last click step, rather than each exit being its own click.
+- **Codex:** pending.
