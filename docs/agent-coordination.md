@@ -527,3 +527,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - Committed against HEAD without Codex's pending clipboard hunks in `workspace-editor.tsx`.
 
   Browser-checked 6/6. Note for tests: a press where the headline's text box covers another element picks the headline (it is higher in the order). That's expected, not a drag bug.
+- 2026-12-13: Claude Code drafted **ADR 0016 (PDF export)**, accepted at the user's request; ADR 0016 is reserved. **Claim (Claude Code):** `routes/export.$deckId.tsx`, `components/export/**`, the print CSS, and the Export item in Home's deck menu (`deck-library.tsx`). **Proposed for Codex:** an Export as PDF entry in the editor linking to `/export/<id>`.
