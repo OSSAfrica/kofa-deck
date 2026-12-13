@@ -121,6 +121,7 @@ import {
 import { DomScene } from '@/components/editor/text-renderers'
 import { detectPlatform, useHotkeys } from '@tanstack/react-hotkeys'
 import { fitViewport } from '@/lib/canvas/zoom'
+import { cn } from '@/lib/utils'
 import { CanvasZoomControl } from './canvas-zoom'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
 import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable'
@@ -459,6 +460,10 @@ export function WorkspaceEditor({
   const page = { width: document.format.width, height: document.format.height }
   /** True until the user zooms or pans: the slide stays fitted as the stage resizes. */
   const [fitMode, setFitMode] = useState(true)
+  const [dragDraft, setDragDraft] = useState<{
+    key: string
+    box: { x: number; y: number; width: number; height: number }
+  } | null>(null)
   const commitDocument = useCallback(
     (
       update: (current: PresentationDocument) => PresentationDocument,
@@ -1231,7 +1236,14 @@ export function WorkspaceEditor({
     )
   }
 
-  const updateNodeBoxes = (nextBoxes: typeof boxes) => {
+  /**
+   * The document change a set of new boxes means: the moved selection
+   * shifted, or the resized node resized. Returned rather than committed, so
+   * a drag can draw it live and commit it once on release.
+   */
+  const boxesChange = (
+    nextBoxes: typeof boxes,
+  ): ((current: PresentationDocument) => PresentationDocument) | null => {
     const changedEntry = visibleEntries.find((entry) => {
       const previous = boxes[entry.node.id]
       const next = nextBoxes[entry.node.id]
@@ -1244,7 +1256,7 @@ export function WorkspaceEditor({
           next.height !== previous.height)
       )
     })
-    if (!changedEntry) return
+    if (!changedEntry) return null
 
     const id = changedEntry.node.id
     const previous = boxes[id]!
@@ -1253,7 +1265,7 @@ export function WorkspaceEditor({
     const resized = next.width !== previous.width || next.height !== previous.height
     const moved = delta.x !== 0 || delta.y !== 0
 
-    commitDocument((current) => {
+    return (current) => {
       let updated = current
       if (moved) {
         const movingIds = selectedNodeIds.includes(id) ? selectedNodeIds : [id]
@@ -1284,8 +1296,23 @@ export function WorkspaceEditor({
             : resizeNode(updated, id, { width, height })
       }
       return updated
-    })
+    }
   }
+
+  const updateNodeBoxes = (nextBoxes: typeof boxes) => {
+    setDragDraft(null)
+    const change = boxesChange(nextBoxes)
+    if (change) commitDocument(change)
+  }
+
+  // While a node is dragged or resized, draw the slide as it would be on
+  // release (render only; the commit happens once, on release).
+  const draggedSlide = useMemo(() => {
+    if (!dragDraft || !boxes[dragDraft.key]) return null
+    const change = boxesChange({ ...boxes, [dragDraft.key]: dragDraft.box })
+    return change ? change(document).slides.find((item) => item.id === slide.id) : null
+    // boxesChange reads the same inputs listed here.
+  }, [dragDraft, boxes, document, slide.id, selectedNodeIds, visibleEntries])
 
   return (
     <main className="flex h-svh min-h-[520px] flex-col overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
@@ -1547,6 +1574,7 @@ export function WorkspaceEditor({
                 onSelectedIdsChange={selectNodes}
                 viewport={viewport}
                 onBoxesChange={updateNodeBoxes}
+                onDraftChange={(draft) => setDragDraft(draft)}
                 onViewportChange={(next) => {
                   setFitMode(false)
                   setViewport(next)
@@ -1606,7 +1634,7 @@ export function WorkspaceEditor({
                               <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] overflow-hidden">
                                 <DomScene
                                   nodes={hideNode(
-                                    (previewFrame ?? slide).root,
+                                    (previewFrame ?? draggedSlide ?? slide).root,
                                     editingTextId,
                                   )}
                                 />
@@ -1631,11 +1659,13 @@ export function WorkspaceEditor({
                                       zIndex: node.transform.zIndex,
                                       background: 'transparent',
                                     }}
-                                    className={
+                                    className={cn(
                                       selected
                                         ? 'cursor-move outline outline-1 outline-[var(--accent)]'
-                                        : 'cursor-default'
-                                    }
+                                        : 'cursor-default',
+                                      // Outlines and handles step aside while an animation previews.
+                                      previewFrame && 'invisible',
+                                    )}
                                     onDoubleClick={(event) => {
                                       if (locked) return
                                       event.stopPropagation()

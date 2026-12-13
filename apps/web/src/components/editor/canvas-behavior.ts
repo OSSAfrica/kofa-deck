@@ -60,6 +60,12 @@ type CanvasOptions = {
   onBoxesChange: (boxes: Record<string, Box>) => void
   onSelectedIdsChange: (ids: string[]) => void
   onViewportChange: (viewport: Viewport) => void
+  /**
+   * The box being dragged or resized, on every move, and null when the
+   * gesture ends. For drawing the change live; the edit itself still
+   * arrives once, through `onBoxesChange`, so a drag is one undo step.
+   */
+  onDraftChange?: (draft: { key: string; box: Box } | null) => void
 }
 type CanvasState = CanvasOptions & { draft: import('@ui-sdk/core').ResizeDraft | null }
 
@@ -73,6 +79,7 @@ export const canvasPrimitive = definePrimitive({
     onBoxesChange: 'callback',
     onSelectedIdsChange: 'callback',
     onViewportChange: 'callback',
+    onDraftChange: 'callback',
   },
   state: (options: CanvasOptions): CanvasState => ({ ...options, draft: null }),
   controlled: ['boxes', 'selectedIds', 'lockedIds', 'viewport'],
@@ -85,6 +92,29 @@ export const canvasPrimitive = definePrimitive({
   }),
   api: (context) => {
     const change = createChange(context)
+    let lastDraft: CanvasState['draft'] = null
+    context.onDestroy(
+      context.store.subscribe(() => {
+        const { draft, onDraftChange } = context.store.get()
+        if (draft === lastDraft) return
+        lastDraft = draft
+        // Whole pixels, as the committed edit lands, so the last live frame
+        // is exactly where the element ends up.
+        onDraftChange?.(
+          draft
+            ? {
+                key: draft.key,
+                box: {
+                  x: Math.round(draft.box.x),
+                  y: Math.round(draft.box.y),
+                  width: Math.round(draft.box.width),
+                  height: Math.round(draft.box.height),
+                },
+              }
+            : null,
+        )
+      }),
+    )
     const selection = createSelection(context, {
       key: 'selectedIds',
       set: (ids, details) => change('selectedIds', ids, details),

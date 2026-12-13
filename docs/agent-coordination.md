@@ -515,3 +515,9 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - `components/workspace/canvas-zoom.tsx` replaces the static percentage with a menu: Fit slide Mod+0, Zoom in Mod+=, Zoom out Mod+-, and 50/100/200%. It has its own `useHotkeys` list, outside Codex's shortcut block.
 
   Browser-checked 11/11.
+- 2026-12-13: Claude Code: **live drag and resize done; region released.**
+  - `canvasPrimitive` gains `onDraftChange`, reporting the dragged box rounded to whole pixels on every move.
+  - The editor's `boxesChange` (refactored from `updateNodeBoxes`) returns the edit without committing it. While a drag is under way, `DomScene` draws `draggedSlide`, so elements move and resize live; release still commits once (one undo step).
+  - Selection outlines and handles are hidden while an animation previews on the canvas.
+
+  Browser-checked 7/7.
