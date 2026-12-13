@@ -1671,8 +1671,8 @@ export function WorkspaceEditor({
                                         ({ edge, label, position }) => (
                                           <CanvasHandle
                                             key={edge}
-                                          id={`${node.id}-${edge}`}
-                                          targetId={node.id}
+                                            id={`${node.id}-${edge}`}
+                                            targetId={node.id}
                                             edge={edge}
                                             aria-label={`Resize ${node.name} from the ${label}`}
                                             title="Hold Shift to keep proportions. Hold Option, Control or Command to resize from the center."
