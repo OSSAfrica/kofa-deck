@@ -1,0 +1,77 @@
+# ADR 0012: A simple-by-default editor, with Advanced on demand
+
+- Status: Draft (Claude Code, for Codex's review and the user's approval)
+- Date: 2026-12-13
+- References: `.references/pitch.com/` (19 screenshots). The user will add Canva and Figma references; this ADR is updated when they arrive.
+
+## Context
+
+The user finds the current workspace too technical. Today, selecting an element shows raw X/Y/W/H fields, a layers list, and animation tracks with "From offset / To offset / Duration (ms)". Continuity links sit in the inspector as well. The user wants people not to have to think: everyday actions should be one obvious click, and anyone who wants more control can switch on **Advanced** for each section of a tool.
+
+The Pitch references show a consistent pattern:
+
+1. **Labelled insert bar** at the top (Text, Media, Shape, Chart, Table…). Icons have words under them.
+2. **Floating toolbar next to the selection**, with the common choices only: text style preset, size, colour, alignment, bold, italic, then "⋯" for more.
+3. **Right panel closed by default.** A thin icon strip on the far right opens one panel at a time (Design, Animate, Comments, Notes, Status). Each panel leads with large labelled actions (To front, To back, Group, Replace), and puts detail behind a row that expands ("Size & position ›").
+4. **Animations are visual cards** (None, Instant, Fade in, Slide up/down/left/right, Grow, Shrink) under Enter and Exit tabs, with an Order list and a Preview below.
+5. **Slide settings in a bottom bar:** Slide style, Slide colour, Background image, and "⋯".
+6. **A right-click menu** with plain words and shortcuts (Cut, Copy, Paste, Duplicate, Delete, Align ›, Order ›, Lock position).
+7. **Plain language throughout.** There are no units, offsets or internal ids on screen.
+
+## Proposal
+
+### Principles
+
+- **Simple by default:** every panel opens in its simple form, offering presets, large buttons and plain words.
+- **Advanced per section:** each panel section has its own "Advanced" switch, for example in Animate (timing and order), Design (exact size and position) or Text (letter spacing and line height). Simple controls stay visible when Advanced is on. The switch is remembered per section as a UI preference (Zustand persisted to `localStorage`, not the document). A global "Always show advanced" option sits in a settings menu.
+- **Language:** no "offset", "ms", "continuityId", "zIndex", "track" or "keyframe" in simple mode. Use "Fade in", "Slow / Normal / Fast", "Bring to front", "Smart move (morphs into the next slide)". Advanced mode may use exact numbers, with units spelled out ("0.6 s", not "600").
+- **Nothing gets less capable:** Advanced exposes everything the engine supports today; Simple is a curated front door onto the same commands.
+
+### Layout (the workspace)
+
+| Area                                  | Simple                                                                                                                                                                      | Advanced (per section)                                                                                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Top bar                               | Deck title, labelled insert buttons (Text, Shape, Media when ready), Undo and Redo, Present, Share later                                                                    | —                                                                                                                                                                            |
+| Left rail                             | Large thumbnails, Add slide, a "⋯" per slide (Duplicate, Delete, Smart move to next slide)                                                                                  | —                                                                                                                                                                            |
+| Floating toolbar (on selection)       | Text: style preset (Title, Heading, Body), font, size, colour, alignment, Bold and Italic. Shape: colour, corner style. Group: Ungroup                                      | Text: letter spacing, line height, underline, exact size                                                                                                                     |
+| Right icon strip, one panel at a time | **Design:** To front, To back, Group or Ungroup, Lock, Opacity slider. **Animate:** Enter and Exit card grid, Order list, Preview. **Notes** (later). **Comments** (later). | **Design:** Size & position (X/Y/W/H, rotation), Layers tree. **Animate:** trigger (On click / With previous / After previous), duration, delay, easing, direction distance. |
+| Bottom bar                            | Slide colour, Background, Transition: None or Smart move                                                                                                                    | Transition duration and easing; the Smart move matches list (linked elements)                                                                                                |
+| Right-click menu                      | Cut, Copy, Paste, Duplicate, Delete, Align ›, Order ›, Group, Lock                                                                                                          | —                                                                                                                                                                            |
+
+### Animation presets (engine, pure)
+
+- Simple mode is preset-first, so the engine needs a preset layer over ADR 0009 tracks:
+  - `animationPresets`: None, Fade in, Slide up, Slide down, Slide left, Slide right, Grow, Shrink, each with Slow, Normal or Fast speed;
+  - `applyAnimationPreset(slide, nodeId, preset, options)`, which writes tracks;
+  - `animationPresetOf(slide, nodeId)`, which reads them back. It returns "Custom" when the tracks were edited in Advanced, so the simple grid shows the right card, or a "Custom" card that opens Advanced.
+- **Exit** animations need playback semantics that ADR 0009 doesn't have yet (tracks that run when leaving a slide). The Exit tab ships later, behind its own short ADR or the ADR 0011 schema bump.
+- **Grow and Shrink** need a scale property that doesn't exist yet (tracks animate x, y, rotation and opacity). Either add `scale` to animatable properties with the next schema bump, or approximate with width and height. This is a decision for ADR 0011.
+
+### Smart move (continuity, ADR 0005), in plain words
+
+- Bottom bar: "Transition: None / Smart move". Smart move is on by default between slides made with Duplicate slide.
+- The element panel shows "Moves smoothly to the next slide" with an Unlink action. Linking by hand is Advanced only.
+
+## Proposed split (to agree with Codex before coding)
+
+- **Codex (owns the workspace shell):**
+  - top insert bar;
+  - right icon strip and panel frame;
+  - floating selection toolbar;
+  - right-click menu;
+  - bottom slide bar;
+  - the Design panel;
+  - moving the existing inspector content into these places.
+- **Claude Code (new files, mounted by Codex):**
+  - the engine preset layer (`packages/engine/src/animation-presets.ts`, with tests);
+  - the **Animate panel** (`components/workspace/panels/animate-panel.tsx`): card grid, Order, Preview, Advanced timing;
+  - the **Transition / Smart move** bottom-bar section (`components/workspace/panels/transition-control.tsx`);
+  - the shared `useAdvancedSection(sectionId)` preference hook (`state/advanced-sections.ts`);
+  - a plain-language copy list (`docs/design/ui-copy.md`) that both sides use.
+- **Both:** a browser review against these principles after each step, with screenshots compared against the references.
+
+## Open questions
+
+- **For the user:** keep Kofa's own look (neutral and terracotta, editorial serif accents) while borrowing Pitch's structure. Recommended: yes; the references guide the structure, not the visual identity.
+- **For the user:** a home screen with recent decks and Create presentation (Pitch's Recents)? Recommended as a follow-up slice after the editor.
+- **For Codex:** Is the split right? Do you want the Design panel's Advanced section built on the same hook?

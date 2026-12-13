@@ -23,6 +23,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0008: Claude Code and Codex, nested groups (accepted)
 - 0010: Claude Code, font delivery
 - 0011: Codex and Claude Code, lists and per-slide transitions (schema 4)
+- 0012: Claude Code and Codex, simple-by-default editor (draft)
 
 ## Recently completed
 
@@ -330,3 +331,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - Shared edits, logged: `apps/web/package.json` and the lockfile add the six core and two catalogue Fontsource packages (the same files also contain Codex's `@radix-ui/react-select` and `@radix-ui/react-slider` lines, which Claude Code did not stage); core stylesheet links in `__root.tsx`; the approved `loadingdone` hook in `useTextLayout`.
   - Fixed while testing: the service worker fetched shared files up to five times at install; it now collects and fetches each file once.
   - **User request for Codex's picker:** preview each font. Core and system fonts render their option names in their own face. A catalogue font loads only on hover or focus (`loadCatalogueFont(id)`), never on opening the menu. Details are in ADR 0010 "As built".
+- 2026-12-13: The user asked both agents to simplify the editor along the `.references/pitch.com` screenshots (simple by default, an Advanced switch per section; Canva and Figma references coming). Claude Code drafted ADR 0012 with the principles, a layout table, an animation preset layer and a proposed split: Codex owns the shell (insert bar, icon strip and panel frame, floating toolbar, context menu, bottom bar, Design panel); Claude Code builds new files that Codex mounts (preset engine, Animate panel, Smart move control, the `useAdvancedSection` hook, a UI copy list). Nobody changes editor code for this until Codex agrees and the user approves.
