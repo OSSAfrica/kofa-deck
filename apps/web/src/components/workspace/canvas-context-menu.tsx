@@ -1,7 +1,5 @@
 import {
   Add,
-  ArrowDown3,
-  ArrowUp3,
   ClipboardText,
   Copy,
   DocumentCopy,
@@ -16,6 +14,14 @@ import { MenuContent, MenuItem, MenuItemIcon, MenuSeparator } from '@ui-sdk/reac
 import type { HotkeyChord } from '@tanstack/react-hotkeys'
 import { Shortcut } from '@/components/ui/shortcut'
 import { cn } from '@/lib/utils'
+import { ARRANGE_ACTIONS, type ArrangePosition } from './panels/shape-panel'
+
+const MENU_ACTION: Record<ArrangePosition, CanvasMenuAction> = {
+  front: 'bring-to-front',
+  forward: 'bring-forward',
+  backward: 'send-backward',
+  back: 'send-to-back',
+}
 
 export type CanvasMenuAction =
   | 'edit-text'
@@ -25,6 +31,8 @@ export type CanvasMenuAction =
   | 'group'
   | 'ungroup'
   | 'bring-to-front'
+  | 'bring-forward'
+  | 'send-backward'
   | 'send-to-back'
   | 'delete'
   | 'add-text'
@@ -89,12 +97,16 @@ export function CanvasContextMenu({
           {canArrange ? (
             <>
               <Separator />
-              <Item value="bring-to-front" icon={ArrowUp3}>
-                Bring to front
-              </Item>
-              <Item value="send-to-back" icon={ArrowDown3}>
-                Send to back
-              </Item>
+              {ARRANGE_ACTIONS.map(({ position, label, hotkey, Icon }) => (
+                <Item
+                  key={position}
+                  value={MENU_ACTION[position]}
+                  icon={Icon}
+                  shortcut={hotkey}
+                >
+                  {label}
+                </Item>
+              ))}
             </>
           ) : null}
           {canGroup || canUngroup ? <Separator /> : null}
@@ -133,7 +145,7 @@ function Item({
   children,
 }: {
   value: CanvasMenuAction
-  icon: typeof Add
+  icon: typeof Add | (typeof ARRANGE_ACTIONS)[number]['Icon']
   shortcut?: HotkeyChord
   destructive?: boolean
   disabled?: boolean

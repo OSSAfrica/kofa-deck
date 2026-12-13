@@ -11,6 +11,8 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { ColorPicker } from '@/components/ui/color-picker'
 import { Switch } from '@/components/ui/switch'
+import type { HotkeyChord } from '@tanstack/react-hotkeys'
+import { ShortcutTip } from '@/components/ui/shortcut'
 import { panelStyles } from './panel-styles'
 import {
   Field,
@@ -20,8 +22,10 @@ import {
   ShadowField,
 } from './panel-parts'
 import {
-  ArrowDown3,
-  ArrowUp3,
+  AlignBottom,
+  AlignTop,
+  ArrowDown,
+  ArrowUp,
   Group,
   TextalignCenter,
   TextalignLeft,
@@ -43,7 +47,7 @@ export function ShapePanel({
 }: {
   node: ShapeNode
   onChange: (node: ShapeNode) => void
-  onArrange: (position: 'front' | 'back') => void
+  onArrange: (position: ArrangePosition) => void
   onGroup: () => void
   canGroup: boolean
 }) {
@@ -239,7 +243,7 @@ export function StickyNotePanel({
 }: {
   node: StickyNoteNode
   onChange: (node: StickyNoteNode) => void
-  onArrange: (position: 'front' | 'back') => void
+  onArrange: (position: ArrangePosition) => void
   onGroup: () => void
   canGroup: boolean
 }) {
@@ -419,33 +423,59 @@ export function TextAlignmentControl({
   )
 }
 
-/** To front, To back and Group, for any element's panel. */
+export type ArrangePosition = 'front' | 'forward' | 'backward' | 'back'
+
+/** The arrange actions, their shortcuts and icons, shared by the panel and the context menu. */
+export const ARRANGE_ACTIONS = [
+  { position: 'front', label: 'Bring to front', hotkey: 'Mod+Alt+]', Icon: AlignTop },
+  { position: 'forward', label: 'Bring forward', hotkey: 'Mod+]', Icon: ArrowUp },
+  { position: 'backward', label: 'Send backward', hotkey: 'Mod+[', Icon: ArrowDown },
+  { position: 'back', label: 'Send to back', hotkey: 'Mod+Alt+[', Icon: AlignBottom },
+] as const satisfies readonly {
+  position: ArrangePosition
+  label: string
+  hotkey: HotkeyChord
+  Icon: typeof ArrowUp
+}[]
+
+/** Layer order (front, forward, backward, back) and Group, for any element's panel. */
 export function ArrangeControls({
   onArrange,
   onGroup,
   canGroup,
 }: {
-  onArrange: (position: 'front' | 'back') => void
+  onArrange: (position: ArrangePosition) => void
   onGroup: () => void
   canGroup: boolean
 }) {
   const item =
-    'flex h-8 items-center justify-center gap-1.5 rounded-[5px] px-1 text-[11px] font-medium text-[var(--foreground-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-40'
+    'flex h-8 items-center justify-center gap-1.5 rounded-[5px] px-2 text-[11px] font-medium text-[var(--foreground-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-40'
   return (
-    <div
-      role="group"
-      aria-label="Arrange"
-      className="grid grid-cols-3 gap-0.5 rounded-md border border-[var(--border)] p-0.5"
-    >
-      <button type="button" className={item} onClick={() => onArrange('front')}>
-        <ArrowUp3 size={14} weight="Outline" aria-hidden />
-        To front
-      </button>
-      <button type="button" className={item} onClick={() => onArrange('back')}>
-        <ArrowDown3 size={14} weight="Outline" aria-hidden />
-        To back
-      </button>
-      <button type="button" className={item} onClick={onGroup} disabled={!canGroup}>
+    <div className="flex items-center gap-2">
+      <div
+        role="group"
+        aria-label="Layer order"
+        className="flex flex-1 items-center justify-between rounded-md border border-[var(--border)] p-0.5"
+      >
+        {ARRANGE_ACTIONS.map(({ position, label, hotkey, Icon }) => (
+          <ShortcutTip key={position} label={label} hotkey={hotkey}>
+            <button
+              type="button"
+              aria-label={label}
+              className={`${item} w-9 px-0`}
+              onClick={() => onArrange(position)}
+            >
+              <Icon size={15} weight="Outline" aria-hidden />
+            </button>
+          </ShortcutTip>
+        ))}
+      </div>
+      <button
+        type="button"
+        className={`${item} border border-[var(--border)]`}
+        onClick={onGroup}
+        disabled={!canGroup}
+      >
         <Group size={14} weight="Outline" aria-hidden />
         Group
       </button>

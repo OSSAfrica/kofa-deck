@@ -1,9 +1,7 @@
 'use client'
 
 import {
-  ArrowDown3,
   ArrowLeft,
-  ArrowUp3,
   Bold,
   ChevronRight,
   Copy,
@@ -158,7 +156,9 @@ import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
 import { TransitionControl } from './panels/transition-control'
 import {
+  ARRANGE_ACTIONS,
   ArrangeControls,
+  type ArrangePosition,
   ShapePanel,
   StickyNotePanel,
   TextAlignmentControl,
@@ -865,19 +865,34 @@ export function WorkspaceEditor({
     selectNode(id)
   }, [commitDocument, selectNode, selectedNodeIds, slide.id])
 
+  /** Restacks the selected element among its siblings: all the way, or one layer. */
   const arrangeSelectedNode = useCallback(
-    (position: 'front' | 'back') => {
+    (position: ArrangePosition) => {
       if (!selectedNode) return
       const siblings = selectedEntry?.parents.at(-1)?.children ?? slide.root
-      commitDocument((current) =>
-        reorderNode(
-          current,
-          selectedNode.id,
-          position === 'front' ? siblings.length - 1 : 0,
-        ),
-      )
+      const index = siblings.findIndex((node) => node.id === selectedNode.id)
+      const last = siblings.length - 1
+      const target =
+        position === 'front'
+          ? last
+          : position === 'back'
+            ? 0
+            : Math.min(last, Math.max(0, index + (position === 'forward' ? 1 : -1)))
+      if (index === -1 || target === index) return
+      commitDocument((current) => reorderNode(current, selectedNode.id, target))
     },
     [commitDocument, selectedEntry, selectedNode, slide.root],
+  )
+
+  useHotkeys(
+    ARRANGE_ACTIONS.map(({ position, hotkey }) => ({
+      hotkey,
+      callback: (event: KeyboardEvent) => {
+        if (!canHandleWorkspaceShortcut(event) || selectedNodeIds.length !== 1) return
+        event.preventDefault()
+        arrangeSelectedNode(position)
+      },
+    })),
   )
 
   const ungroupSelection = useCallback(() => {
@@ -1149,6 +1164,10 @@ export function WorkspaceEditor({
         return ungroupSelection()
       case 'bring-to-front':
         return arrangeSelectedNode('front')
+      case 'bring-forward':
+        return arrangeSelectedNode('forward')
+      case 'send-backward':
+        return arrangeSelectedNode('backward')
       case 'send-to-back':
         return arrangeSelectedNode('back')
       case 'delete':
@@ -1267,6 +1286,10 @@ export function WorkspaceEditor({
         return void duplicateSelection()
       case 'bring-to-front':
         return arrangeSelectedNode('front')
+      case 'bring-forward':
+        return arrangeSelectedNode('forward')
+      case 'send-backward':
+        return arrangeSelectedNode('backward')
       case 'send-to-back':
         return arrangeSelectedNode('back')
       case 'group':
@@ -3090,20 +3113,19 @@ export function WorkspaceEditor({
                                       Duplicate
                                     </LayerMenuItem>
                                     <LayerMenuSeparator />
-                                    <LayerMenuItem
-                                      value="bring-to-front"
-                                      icon={ArrowUp3}
-                                      disabled={locked}
-                                    >
-                                      Bring to front
-                                    </LayerMenuItem>
-                                    <LayerMenuItem
-                                      value="send-to-back"
-                                      icon={ArrowDown3}
-                                      disabled={locked}
-                                    >
-                                      Send to back
-                                    </LayerMenuItem>
+                                    {ARRANGE_ACTIONS.map(
+                                      ({ position, label, hotkey, Icon }) => (
+                                        <LayerMenuItem
+                                          key={position}
+                                          value={LAYER_ARRANGE_ACTION[position]}
+                                          icon={Icon}
+                                          shortcut={hotkey}
+                                          disabled={locked}
+                                        >
+                                          {label}
+                                        </LayerMenuItem>
+                                      ),
+                                    )}
                                     {selectedNodeIds.length > 1 ? (
                                       <LayerMenuItem
                                         value="group"
@@ -3486,6 +3508,13 @@ function LayerTreeItems(props: LayerTreeItemsProps) {
   )
 }
 
+const LAYER_ARRANGE_ACTION: Record<ArrangePosition, string> = {
+  front: 'bring-to-front',
+  forward: 'bring-forward',
+  backward: 'send-backward',
+  back: 'send-to-back',
+}
+
 function LayerMenuItem({
   value,
   icon: Icon,
@@ -3495,7 +3524,7 @@ function LayerMenuItem({
   children,
 }: {
   value: string
-  icon: typeof Edit2
+  icon: typeof Edit2 | (typeof ARRANGE_ACTIONS)[number]['Icon']
   shortcut?: HotkeyChord
   destructive?: boolean
   disabled?: boolean

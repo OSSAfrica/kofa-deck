@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/select'
 import { ImageInsertButton } from '@/components/workspace/image-insert-control'
 import { Field, InlineField, PanelSection } from './panel-parts'
-import { ArrangeControls } from './shape-panel'
+import { ArrangeControls, type ArrangePosition } from './shape-panel'
 import { Switch } from '@/components/ui/switch'
 
 export function ImagePanel({
@@ -27,7 +27,7 @@ export function ImagePanel({
   onFocus: () => void
   onReplace: (files: readonly File[]) => void
   replaceMessage: string
-  onArrange?: (position: 'front' | 'back') => void
+  onArrange?: (position: ArrangePosition) => void
   onGroup?: () => void
   canGroup?: boolean
 }) {
