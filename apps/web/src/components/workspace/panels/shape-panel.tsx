@@ -8,25 +8,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Slider } from '@/components/ui/slider'
 import { Textarea } from '@/components/ui/textarea'
 import { ColorPicker } from '@/components/ui/color-picker'
 import { Switch } from '@/components/ui/switch'
 import { panelStyles } from './panel-styles'
-import { Group, TextalignCenter, TextalignLeft, TextalignRight } from 'reicon-react'
+import {
+  Field,
+  InlineField,
+  OpacityField,
+  PanelSection,
+  ShadowField,
+} from './panel-parts'
+import {
+  ArrowDown3,
+  ArrowUp3,
+  Group,
+  TextalignCenter,
+  TextalignLeft,
+  TextalignRight,
+} from 'reicon-react'
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-
-const SHADOWS = [
-  { id: 'none', label: 'None' },
-  { id: 'soft', label: 'Soft' },
-  { id: 'regular', label: 'Regular' },
-  { id: 'retro', label: 'Retro' },
-] as const
 
 export function ShapePanel({
   node,
@@ -43,26 +49,22 @@ export function ShapePanel({
 }) {
   const stroke = node.style?.stroke
   const transparent = node.fill === 'transparent'
+  const line = node.geometry === 'line'
   const shadow = node.style?.shadow ?? { preset: 'none' as const, strength: 35 }
   const updateStyle = (style: NonNullable<ShapeNode['style']>) =>
     onChange({ ...node, style })
 
   return (
-    <section className={panelStyles.section}>
-      <h3 className={panelStyles.sectionTitle}>Shape</h3>
-
+    <PanelSection title={line ? 'Line' : 'Shape'}>
       <ArrangeControls onArrange={onArrange} onGroup={onGroup} canGroup={canGroup} />
 
-      <div className={panelStyles.fieldRow}>
-        <span>{node.geometry === 'line' ? 'Line color' : 'Fill color'}</span>
+      <InlineField label={line ? 'Color' : 'Fill'}>
         <ColorPicker
-          label={node.geometry === 'line' ? 'Line color' : 'Shape fill color'}
-          value={colorValue(
-            node.geometry === 'line' ? (stroke?.color ?? '#3f4350') : node.fill,
-            '#c66a4e',
-          )}
+          className={COLOR_FIELD}
+          label={line ? 'Line color' : 'Shape fill color'}
+          value={colorValue(line ? (stroke?.color ?? '#3f4350') : node.fill, '#c66a4e')}
           onChange={(color) => {
-            if (node.geometry === 'line') {
+            if (line) {
               updateStyle({
                 ...node.style,
                 stroke: {
@@ -76,11 +78,10 @@ export function ShapePanel({
             }
           }}
         />
-      </div>
+      </InlineField>
 
-      {node.geometry !== 'line' ? (
-        <label className={panelStyles.fieldRow}>
-          <span>Outline only</span>
+      {!line ? (
+        <InlineField label="Outline only">
           <Switch
             aria-label="Outline only"
             checked={transparent}
@@ -88,42 +89,42 @@ export function ShapePanel({
               onChange({ ...node, fill: checked ? 'transparent' : '#c66a4e' })
             }
           />
-        </label>
+        </InlineField>
       ) : null}
 
-      {node.geometry === 'line' ? (
-        <div className="grid grid-cols-2 gap-2">
-          {(['start', 'end'] as const).map((end) => (
-            <label key={end} className={panelStyles.field}>
-              <span>{end === 'start' ? 'Start marker' : 'End marker'}</span>
-              <Select
-                value={node.style?.line?.[end] ?? 'none'}
-                onValueChange={(value) =>
-                  value &&
-                  updateStyle({
-                    ...node.style,
-                    line: {
-                      start: node.style?.line?.start ?? 'none',
-                      end: node.style?.line?.end ?? 'none',
-                      [end]: value as 'none' | 'arrow' | 'circle' | 'bar',
-                    },
-                  })
-                }
-              >
-                <SelectTrigger aria-label={`${end} marker`} className="h-8">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
-                  <SelectItem value="arrow">Arrow</SelectItem>
-                  <SelectItem value="circle">Circle</SelectItem>
-                  <SelectItem value="bar">Bar</SelectItem>
-                </SelectContent>
-              </Select>
-            </label>
-          ))}
-          <label className={`col-span-2 ${panelStyles.fieldRow}`}>
-            <span>Dashed line</span>
+      {line ? (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {(['start', 'end'] as const).map((end) => (
+              <Field key={end} label={end === 'start' ? 'Start' : 'End'}>
+                <Select
+                  value={node.style?.line?.[end] ?? 'none'}
+                  onValueChange={(value) =>
+                    value &&
+                    updateStyle({
+                      ...node.style,
+                      line: {
+                        start: node.style?.line?.start ?? 'none',
+                        end: node.style?.line?.end ?? 'none',
+                        [end]: value as 'none' | 'arrow' | 'circle' | 'bar',
+                      },
+                    })
+                  }
+                >
+                  <SelectTrigger aria-label={`${end} marker`} className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="arrow">Arrow</SelectItem>
+                    <SelectItem value="circle">Circle</SelectItem>
+                    <SelectItem value="bar">Bar</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            ))}
+          </div>
+          <InlineField label="Dashed line">
             <Switch
               aria-label="Dashed line"
               checked={stroke?.style === 'dashed'}
@@ -138,73 +139,70 @@ export function ShapePanel({
                 })
               }
             />
-          </label>
-        </div>
-      ) : null}
-
-      {node.geometry !== 'line' ? (
-        <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-          <span className={panelStyles.fieldLabel}>Border</span>
-          <Switch
-            aria-label="Border"
-            checked={!!stroke}
-            onCheckedChange={(checked) =>
-              updateStyle({
-                ...node.style,
-                stroke: checked
-                  ? { color: '#3f4350', width: 2, style: 'solid' }
-                  : undefined,
-              })
-            }
-          />
+          </InlineField>
+        </>
+      ) : (
+        <>
+          <InlineField label="Border">
+            <Switch
+              aria-label="Border"
+              checked={!!stroke}
+              onCheckedChange={(checked) =>
+                updateStyle({
+                  ...node.style,
+                  stroke: checked
+                    ? { color: '#3f4350', width: 2, style: 'solid' }
+                    : undefined,
+                })
+              }
+            />
+          </InlineField>
           {stroke ? (
-            <>
-              <div className={`col-span-2 ${panelStyles.fieldRow}`}>
-                <span>Border color</span>
+            <div className="space-y-3 rounded-md bg-[var(--surface-muted)]/60 p-2.5">
+              <InlineField label="Color">
                 <ColorPicker
+                  className={COLOR_FIELD}
                   label="Border color"
                   value={colorValue(stroke.color, '#3f4350')}
                   onChange={(color) =>
                     updateStyle({ ...node.style, stroke: { ...stroke, color } })
                   }
                 />
-              </div>
-              <span className={panelStyles.fieldLabel}>Border style</span>
-              <Select
-                value={stroke.style}
-                onValueChange={(value) =>
-                  value &&
-                  updateStyle({
-                    ...node.style,
-                    stroke: { ...stroke, style: value as 'solid' | 'dashed' },
-                  })
-                }
-              >
-                <SelectTrigger aria-label="Border style" className="h-8">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="solid">Solid</SelectItem>
-                  <SelectItem value="dashed">Dashed</SelectItem>
-                </SelectContent>
-              </Select>
-            </>
+              </InlineField>
+              <InlineField label="Style">
+                <Select
+                  value={stroke.style}
+                  onValueChange={(value) =>
+                    value &&
+                    updateStyle({
+                      ...node.style,
+                      stroke: { ...stroke, style: value as 'solid' | 'dashed' },
+                    })
+                  }
+                >
+                  <SelectTrigger aria-label="Border style" className="h-8 w-28 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="solid">Solid</SelectItem>
+                    <SelectItem value="dashed">Dashed</SelectItem>
+                  </SelectContent>
+                </Select>
+              </InlineField>
+            </div>
           ) : null}
-        </div>
-      ) : null}
+        </>
+      )}
 
       {node.geometry === 'rectangle' ||
       node.geometry === 'rounded-rectangle' ||
       !node.geometry ? (
-        <label
-          className={`grid grid-cols-[1fr_auto] items-center gap-3 ${panelStyles.fieldRow}`}
-        >
-          <span>Rounded corners</span>
+        <InlineField label="Corner radius">
           <Input
             type="number"
             min={0}
             max={120}
-            aria-label="Rounded corners"
+            aria-label="Corner radius"
             value={Number.parseFloat(node.style?.borderRadius ?? '0') || 0}
             onChange={(event) =>
               updateStyle({
@@ -212,65 +210,23 @@ export function ShapePanel({
                 borderRadius: `${Math.max(0, Number(event.currentTarget.value) || 0)}px`,
               })
             }
-            className="h-9 w-24"
+            className="h-8 w-20 text-right text-xs tabular-nums"
           />
-        </label>
+        </InlineField>
       ) : null}
 
-      <div className="space-y-2">
-        <label className="text-xs font-medium text-[var(--foreground)]">
-          Opacity · {Math.round(node.transform.opacity * 100)}%
-        </label>
-        <Slider
-          aria-label="Shape opacity"
-          min={0}
-          max={100}
-          step={1}
-          value={[Math.round(node.transform.opacity * 100)]}
-          onValueChange={([value]) =>
-            onChange({
-              ...node,
-              transform: { ...node.transform, opacity: value! / 100 },
-            })
-          }
-        />
-      </div>
-
-      <div className="space-y-2">
-        <span className={panelStyles.fieldLabel}>Shadow</span>
-        <div className="grid grid-cols-4 gap-1">
-          {SHADOWS.map(({ id, label }) => (
-            <Button
-              key={id}
-              type="button"
-              variant={shadow.preset === id ? 'default' : 'ghost'}
-              className="h-14 flex-col gap-1 px-1 text-xs"
-              aria-pressed={shadow.preset === id}
-              onClick={() =>
-                updateStyle({
-                  ...node.style,
-                  shadow: { preset: id, strength: shadow.strength },
-                })
-              }
-            >
-              <span className="size-5 rounded bg-white shadow-[0_2px_7px_rgba(0,0,0,.18)]" />
-              {label}
-            </Button>
-          ))}
-        </div>
-        {shadow.preset !== 'none' ? (
-          <Slider
-            aria-label="Shadow strength"
-            min={0}
-            max={100}
-            value={[shadow.strength]}
-            onValueChange={([value]) =>
-              updateStyle({ ...node.style, shadow: { ...shadow, strength: value! } })
-            }
-          />
-        ) : null}
-      </div>
-    </section>
+      <OpacityField
+        value={node.transform.opacity}
+        onChange={(opacity) =>
+          onChange({ ...node, transform: { ...node.transform, opacity } })
+        }
+      />
+      <ShadowField
+        preset={shadow.preset}
+        strength={shadow.strength}
+        onChange={(next) => updateStyle({ ...node.style, shadow: next })}
+      />
+    </PanelSection>
   )
 }
 
@@ -288,187 +244,145 @@ export function StickyNotePanel({
   canGroup: boolean
 }) {
   const shadow = node.shadow ?? { preset: 'none' as const, strength: 35 }
+  const typography = (patch: Partial<StickyNoteNode['typography']>) =>
+    onChange({ ...node, typography: { ...node.typography, ...patch } })
   return (
-    <section className={panelStyles.section}>
-      <h3 className={panelStyles.sectionTitle}>Sticky note</h3>
+    <PanelSection title="Sticky note">
       <ArrangeControls onArrange={onArrange} onGroup={onGroup} canGroup={canGroup} />
-      <label className={panelStyles.field}>
-        <span>Content</span>
+      <Field label="Content">
         <Textarea
           className="min-h-20 w-full resize-y p-2 text-xs"
           value={node.text}
           onChange={(event) => onChange({ ...node, text: event.currentTarget.value })}
         />
-      </label>
-      <div className={panelStyles.fieldRow}>
-        <span>Note color</span>
+      </Field>
+      <InlineField label="Note color">
         <ColorPicker
+          className={COLOR_FIELD}
           label="Note color"
           value={colorValue(node.fill, '#fff099')}
           onChange={(fill) => onChange({ ...node, fill })}
         />
-      </div>
-      <div className={panelStyles.fieldRow}>
-        <span>Text color</span>
-        <ColorPicker
-          label="Note text color"
-          value={colorValue(node.textColor, '#282925')}
-          onChange={(textColor) => onChange({ ...node, textColor })}
-        />
-      </div>
-      <label
-        className={`grid grid-cols-[1fr_auto] items-center gap-3 ${panelStyles.fieldRow}`}
-      >
-        <span>Font size</span>
+      </InlineField>
+      <Field label="Font">
         <Input
-          type="number"
-          min={8}
-          max={120}
-          value={node.typography.fontSize}
-          onChange={(event) =>
-            onChange({
-              ...node,
-              typography: {
-                ...node.typography,
-                fontSize: Math.max(8, Number(event.currentTarget.value) || 8),
-              },
-            })
-          }
-          className="h-9 w-24"
-        />
-      </label>
-      <label className={panelStyles.field}>
-        <span>Font family</span>
-        <Input
+          aria-label="Font family"
           value={node.typography.fontFamily}
-          onChange={(event) =>
-            onChange({
-              ...node,
-              typography: { ...node.typography, fontFamily: event.currentTarget.value },
-            })
-          }
+          onChange={(event) => typography({ fontFamily: event.currentTarget.value })}
+          className="h-8 text-xs"
         />
-      </label>
-      <label className={panelStyles.field}>
-        <span>Font weight</span>
-        <Select
-          value={String(node.typography.fontWeight)}
-          onValueChange={(value) =>
-            value &&
-            onChange({
-              ...node,
-              typography: { ...node.typography, fontWeight: Number(value) },
-            })
-          }
-        >
-          <SelectTrigger aria-label="Font weight">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="400">Regular</SelectItem>
-            <SelectItem value="500">Medium</SelectItem>
-            <SelectItem value="600">Semibold</SelectItem>
-            <SelectItem value="700">Bold</SelectItem>
-          </SelectContent>
-        </Select>
-      </label>
-      <label className={panelStyles.fieldRow}>
-        <span>Shrink text to fit</span>
+        <div className="flex items-center gap-2">
+          <ColorPicker
+            compact
+            label="Note text color"
+            value={colorValue(node.textColor, '#282925')}
+            onChange={(textColor) => onChange({ ...node, textColor })}
+          />
+          <Input
+            type="number"
+            min={8}
+            max={120}
+            aria-label="Font size"
+            value={node.typography.fontSize}
+            onChange={(event) =>
+              typography({
+                fontSize: Math.max(8, Number(event.currentTarget.value) || 8),
+              })
+            }
+            className="h-9 w-16 text-xs tabular-nums"
+          />
+          <Select
+            value={String(node.typography.fontWeight)}
+            onValueChange={(value) =>
+              value && typography({ fontWeight: Number(value) })
+            }
+          >
+            <SelectTrigger
+              aria-label="Font weight"
+              className="h-9 min-w-0 flex-1 text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="400">Regular</SelectItem>
+              <SelectItem value="500">Medium</SelectItem>
+              <SelectItem value="600">Semibold</SelectItem>
+              <SelectItem value="700">Bold</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </Field>
+      <InlineField label="Shrink text to fit">
         <Switch
           aria-label="Shrink text to fit"
           checked={node.shrinkToFit}
           onCheckedChange={(checked) => onChange({ ...node, shrinkToFit: checked })}
         />
-      </label>
-      <TextAlignmentControl
-        value={node.typography.textAlign}
-        onChange={(textAlign) =>
-          onChange({ ...node, typography: { ...node.typography, textAlign } })
+      </InlineField>
+      <Field label="Alignment">
+        <div className="flex items-center gap-2">
+          <TextAlignmentControl
+            showLabel={false}
+            value={node.typography.textAlign}
+            onChange={(textAlign) => typography({ textAlign })}
+          />
+          <Select
+            value={node.verticalAlign}
+            onValueChange={(value) =>
+              value &&
+              onChange({
+                ...node,
+                verticalAlign: value as StickyNoteNode['verticalAlign'],
+              })
+            }
+          >
+            <SelectTrigger
+              aria-label="Vertical alignment"
+              className="h-9 min-w-0 flex-1 text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="top">Top</SelectItem>
+              <SelectItem value="middle">Middle</SelectItem>
+              <SelectItem value="bottom">Bottom</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </Field>
+      <OpacityField
+        value={node.transform.opacity}
+        onChange={(opacity) =>
+          onChange({ ...node, transform: { ...node.transform, opacity } })
         }
       />
-      <label className={panelStyles.field}>
-        <span>Vertical alignment</span>
-        <Select
-          value={node.verticalAlign}
-          onValueChange={(value) =>
-            value &&
-            onChange({
-              ...node,
-              verticalAlign: value as StickyNoteNode['verticalAlign'],
-            })
-          }
-        >
-          <SelectTrigger aria-label="Vertical alignment">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="top">Top</SelectItem>
-            <SelectItem value="middle">Middle</SelectItem>
-            <SelectItem value="bottom">Bottom</SelectItem>
-          </SelectContent>
-        </Select>
-      </label>
-      <div className="space-y-2">
-        <label className="text-xs font-medium text-[var(--foreground)]">
-          Opacity · {Math.round(node.transform.opacity * 100)}%
-        </label>
-        <Slider
-          aria-label="Note opacity"
-          min={0}
-          max={100}
-          value={[Math.round(node.transform.opacity * 100)]}
-          onValueChange={([value]) =>
-            onChange({
-              ...node,
-              transform: { ...node.transform, opacity: value! / 100 },
-            })
-          }
-        />
-      </div>
-      <div className="space-y-2">
-        <span className={panelStyles.fieldLabel}>Shadow</span>
-        <div className="grid grid-cols-4 gap-1">
-          {SHADOWS.map(({ id, label }) => (
-            <Button
-              key={id}
-              type="button"
-              variant={shadow.preset === id ? 'default' : 'ghost'}
-              className="h-12 px-1 text-xs"
-              aria-pressed={shadow.preset === id}
-              onClick={() =>
-                onChange({ ...node, shadow: { preset: id, strength: shadow.strength } })
-              }
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-        {shadow.preset !== 'none' ? (
-          <Slider
-            aria-label="Note shadow strength"
-            min={0}
-            max={100}
-            value={[shadow.strength]}
-            onValueChange={([value]) =>
-              onChange({ ...node, shadow: { ...shadow, strength: value! } })
-            }
-          />
-        ) : null}
-      </div>
-    </section>
+      <ShadowField
+        preset={shadow.preset}
+        strength={shadow.strength}
+        onChange={(next) => onChange({ ...node, shadow: next })}
+      />
+    </PanelSection>
   )
 }
+
+/** Swatch plus hex field, wide enough for the hex at the default sidebar width. */
+const COLOR_FIELD = 'w-[9.5rem]'
 
 export function TextAlignmentControl({
   value,
   onChange,
+  showLabel = true,
 }: {
   value: 'left' | 'center' | 'right'
   onChange: (value: 'left' | 'center' | 'right') => void
+  /** Off when the control sits in a row under its own field label. */
+  showLabel?: boolean
 }) {
   return (
-    <div className="space-y-2">
-      <span className={panelStyles.fieldLabel}>Text alignment</span>
+    <div className={showLabel ? 'space-y-1.5' : 'contents'}>
+      {showLabel ? (
+        <span className={panelStyles.fieldLabel}>Text alignment</span>
+      ) : null}
       <TooltipProvider delayDuration={300}>
         <div
           role="group"
@@ -490,10 +404,10 @@ export function TextAlignmentControl({
                   size="icon"
                   aria-label={label}
                   aria-pressed={value === textAlign}
-                  className={`size-9 rounded ${value === textAlign ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : 'text-[var(--foreground-muted)]'}`}
+                  className={`size-8 rounded ${value === textAlign ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : 'text-[var(--foreground-muted)]'}`}
                   onClick={() => onChange(textAlign)}
                 >
-                  <Icon size={17} weight="Outline" />
+                  <Icon size={16} weight="Outline" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="top">{label}</TooltipContent>
@@ -514,39 +428,26 @@ function ArrangeControls({
   onGroup: () => void
   canGroup: boolean
 }) {
+  const item =
+    'flex h-8 items-center justify-center gap-1.5 rounded-[5px] px-1 text-[11px] font-medium text-[var(--foreground-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-40'
   return (
-    <div className="grid grid-cols-3 gap-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => onArrange('front')}
-        className="h-12 flex-col gap-1 px-1 text-xs"
-      >
-        <span aria-hidden="true">↟</span>
+    <div
+      role="group"
+      aria-label="Arrange"
+      className="grid grid-cols-3 gap-0.5 rounded-md border border-[var(--border)] p-0.5"
+    >
+      <button type="button" className={item} onClick={() => onArrange('front')}>
+        <ArrowUp3 size={14} weight="Outline" aria-hidden />
         To front
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => onArrange('back')}
-        className="h-12 flex-col gap-1 px-1 text-xs"
-      >
-        <span aria-hidden="true">↡</span>
+      </button>
+      <button type="button" className={item} onClick={() => onArrange('back')}>
+        <ArrowDown3 size={14} weight="Outline" aria-hidden />
         To back
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={onGroup}
-        disabled={!canGroup}
-        className="h-12 flex-col gap-1 px-1 text-xs"
-      >
-        <Group size={14} weight="Outline" />
+      </button>
+      <button type="button" className={item} onClick={onGroup} disabled={!canGroup}>
+        <Group size={14} weight="Outline" aria-hidden />
         Group
-      </Button>
+      </button>
     </div>
   )
 }

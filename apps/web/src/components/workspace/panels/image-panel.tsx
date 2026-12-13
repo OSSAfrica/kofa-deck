@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ImageInsertButton } from '@/components/workspace/image-insert-control'
-import { panelStyles } from './panel-styles'
+import { Field, InlineField, PanelSection } from './panel-parts'
 import { Switch } from '@/components/ui/switch'
 
 export function ImagePanel({
@@ -27,11 +27,8 @@ export function ImagePanel({
   const decorative = node.alt.length === 0
 
   return (
-    <section className={panelStyles.section}>
-      <h3 className={panelStyles.sectionTitle}>Image</h3>
-
-      <label className={panelStyles.field}>
-        <span>Fit</span>
+    <PanelSection title="Image">
+      <Field label="Fit">
         <Select
           value={node.fit}
           onOpenChange={(open) => {
@@ -51,10 +48,9 @@ export function ImagePanel({
             <SelectItem value="contain">Show the whole image</SelectItem>
           </SelectContent>
         </Select>
-      </label>
+      </Field>
 
-      <label className={panelStyles.field}>
-        <span>Description</span>
+      <Field label="Description">
         <Textarea
           aria-label="Image description"
           rows={3}
@@ -65,17 +61,16 @@ export function ImagePanel({
           onFocus={onFocus}
           onChange={(event) => onUpdate({ alt: event.currentTarget.value })}
         />
-      </label>
+      </Field>
 
-      <label className="flex items-center gap-2 text-xs text-[var(--foreground)]">
+      <InlineField label="Decorative">
         <Switch
           checked={decorative}
           aria-label="Decorative image"
           onFocus={onFocus}
           onCheckedChange={(checked) => onUpdate({ alt: checked ? '' : node.name })}
         />
-        Decorative
-      </label>
+      </InlineField>
 
       <ImageInsertButton
         label="Replace image"
@@ -85,6 +80,6 @@ export function ImagePanel({
         onFiles={onReplace}
         message={replaceMessage}
       />
-    </section>
+    </PanelSection>
   )
 }

@@ -35,6 +35,7 @@ export function ColorPicker({
   className,
   disabled = false,
   onFocus,
+  compact = false,
 }: {
   label: string
   value: string
@@ -42,6 +43,8 @@ export function ColorPicker({
   className?: string
   disabled?: boolean
   onFocus?: () => void
+  /** Only the swatch: for tight rows. The hex field is still in the popover. */
+  compact?: boolean
 }) {
   return (
     <ColorPickerRoot
@@ -117,11 +120,13 @@ export function ColorPicker({
           </PopoverContent>
         </Popover>
 
-        <ColorPickerInput
-          aria-label={label}
-          onFocus={onFocus}
-          className="h-9 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-50"
-        />
+        {compact ? null : (
+          <ColorPickerInput
+            aria-label={label}
+            onFocus={onFocus}
+            className="h-9 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-xs uppercase outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-50"
+          />
+        )}
       </div>
     </ColorPickerRoot>
   )

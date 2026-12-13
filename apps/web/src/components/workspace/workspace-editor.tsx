@@ -150,6 +150,7 @@ import { ImagePanel } from './panels/image-panel'
 import { TransitionControl } from './panels/transition-control'
 import { ShapePanel, StickyNotePanel, TextAlignmentControl } from './panels/shape-panel'
 import { panelStyles } from './panels/panel-styles'
+import { Field } from './panels/panel-parts'
 import { SlideRail } from './slide-rail'
 import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
 import {
@@ -390,6 +391,19 @@ export function WorkspaceEditor({
       ? textSelection
       : { nodeId: selectedTextNode?.id ?? '', start: 0, end: 0 }
   const hasTextSelection = currentTextSelection.end > currentTextSelection.start
+  /**
+   * What text styling applies to: the highlighted characters, or the whole
+   * text box when nothing is highlighted (as in Pitch). Lists keep using the
+   * cursor's paragraph.
+   */
+  const textStyleRange = hasTextSelection
+    ? currentTextSelection
+    : {
+        nodeId: selectedTextNode?.id ?? '',
+        start: 0,
+        end: selectedTextNode?.text.length ?? 0,
+      }
+  const canStyleText = !!selectedTextNode && textStyleRange.end > textStyleRange.start
   const selectedParagraphKinds = selectedTextNode
     ? listKindsInRange(
         selectedTextNode.text,
@@ -404,63 +418,63 @@ export function WorkspaceEditor({
   const bulletListState = getListButtonState(selectedParagraphKinds, 'bullet')
   const numberListState = getListButtonState(selectedParagraphKinds, 'number')
   const selectedFontFamily = selectedTextNode
-    ? hasTextSelection
+    ? canStyleText
       ? rangeStyleValue(
           selectedTextNode.text,
           selectedTextNode.runs ?? [],
           selectedTextNode.typography,
           selectedTextNode.fill,
-          currentTextSelection.start,
-          currentTextSelection.end,
+          textStyleRange.start,
+          textStyleRange.end,
           'fontFamily',
         )
       : selectedTextNode.typography.fontFamily
     : ''
   const selectedFontWeight =
-    selectedTextNode && hasTextSelection
+    selectedTextNode && canStyleText
       ? rangeStyleValue(
           selectedTextNode.text,
           selectedTextNode.runs ?? [],
           selectedTextNode.typography,
           selectedTextNode.fill,
-          currentTextSelection.start,
-          currentTextSelection.end,
+          textStyleRange.start,
+          textStyleRange.end,
           'fontWeight',
         )
       : (selectedTextNode?.typography.fontWeight ?? 400)
   const selectedFontStyle =
-    selectedTextNode && hasTextSelection
+    selectedTextNode && canStyleText
       ? rangeStyleValue(
           selectedTextNode.text,
           selectedTextNode.runs ?? [],
           selectedTextNode.typography,
           selectedTextNode.fill,
-          currentTextSelection.start,
-          currentTextSelection.end,
+          textStyleRange.start,
+          textStyleRange.end,
           'fontStyle',
         )
       : 'normal'
   const selectedUnderline =
-    selectedTextNode && hasTextSelection
+    selectedTextNode && canStyleText
       ? rangeStyleValue(
           selectedTextNode.text,
           selectedTextNode.runs ?? [],
           selectedTextNode.typography,
           selectedTextNode.fill,
-          currentTextSelection.start,
-          currentTextSelection.end,
+          textStyleRange.start,
+          textStyleRange.end,
           'underline',
         )
       : false
   const selectedTextFill =
-    selectedTextNode && hasTextSelection
+    selectedTextNode && canStyleText
       ? rangeStyleValue(
           selectedTextNode.text,
           selectedTextNode.runs ?? [],
           selectedTextNode.typography,
           selectedTextNode.fill,
-          currentTextSelection.start,
-          currentTextSelection.end,
+          textStyleRange.start,
+          textStyleRange.end,
           'fill',
         )
       : (selectedTextNode?.fill ?? '#282925')
@@ -602,9 +616,9 @@ export function WorkspaceEditor({
   }
 
   const applyTextStyle = (patch: TextRunStylePatch) => {
-    if (!selectedTextNode || !hasTextSelection) return
+    if (!selectedTextNode || !canStyleText) return
 
-    const { start, end } = currentTextSelection
+    const { start, end } = textStyleRange
     editGroup.current = false
     commitDocument((current) =>
       updateTextNode(current, selectedTextNode.id, (node) => ({
@@ -2423,10 +2437,10 @@ export function WorkspaceEditor({
                               id="geometry-heading"
                               aria-expanded={positionAdvanced}
                               onClick={togglePositionAdvanced}
-                              className="h-auto w-full justify-between px-1 py-1 text-left text-sm font-medium text-[var(--foreground)]"
+                              className="h-auto w-full justify-between rounded-none px-0 py-0 text-left text-[13px] font-semibold text-[var(--foreground)] hover:bg-transparent"
                             >
                               <span>Position and size</span>
-                              <span className="text-xs font-normal text-[var(--foreground-faint)]">
+                              <span className="text-[11px] font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)]">
                                 {positionAdvanced ? 'Hide' : 'Advanced'}
                               </span>
                             </Button>
@@ -2623,97 +2637,12 @@ export function WorkspaceEditor({
                                   }
                                 />
                               </label>
-                              <div
-                                className="mt-3 flex items-center gap-1"
-                                role="group"
-                                aria-label="Text formatting"
-                              >
-                                <TooltipIconButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className={`size-7 ${isBold ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  label="Bold"
-                                  aria-pressed={
-                                    selectedFontWeight === 'mixed' ? 'mixed' : isBold
-                                  }
-                                  disabled={!hasTextSelection}
-                                  onMouseDown={(event) => event.preventDefault()}
-                                  onClick={() =>
-                                    applyTextStyle({
-                                      fontWeight: isBold
-                                        ? fontWeightNormal
-                                        : fontWeightBold,
-                                    })
-                                  }
-                                >
-                                  <Bold
-                                    size={14}
-                                    weight={isBold ? 'Filled' : 'Outline'}
-                                  />
-                                </TooltipIconButton>
-                                <TooltipIconButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className={`size-7 ${isItalic ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  label="Italic"
-                                  aria-pressed={
-                                    selectedFontStyle === 'mixed' ? 'mixed' : isItalic
-                                  }
-                                  disabled={!hasTextSelection}
-                                  onMouseDown={(event) => event.preventDefault()}
-                                  onClick={() =>
-                                    applyTextStyle({
-                                      fontStyle: isItalic ? 'normal' : 'italic',
-                                    })
-                                  }
-                                >
-                                  <Italic
-                                    size={14}
-                                    weight={isItalic ? 'Filled' : 'Outline'}
-                                  />
-                                </TooltipIconButton>
-                                <TooltipIconButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className={`size-7 ${isUnderlined ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  label="Underline"
-                                  aria-pressed={
-                                    selectedUnderline === 'mixed'
-                                      ? 'mixed'
-                                      : isUnderlined
-                                  }
-                                  disabled={!hasTextSelection}
-                                  onMouseDown={(event) => event.preventDefault()}
-                                  onClick={() =>
-                                    applyTextStyle({ underline: !isUnderlined })
-                                  }
-                                >
-                                  <Underline
-                                    size={14}
-                                    weight={isUnderlined ? 'Filled' : 'Outline'}
-                                  />
-                                </TooltipIconButton>
-                                <ColorPicker
-                                  label={
-                                    selectedTextFill === 'mixed'
-                                      ? 'Text color, mixed selection'
-                                      : 'Text color'
-                                  }
-                                  value={colorValue}
-                                  disabled={!hasTextSelection}
-                                  onFocus={() => {
-                                    editGroup.current = false
-                                  }}
-                                  onChange={(fill) => applyTextStyle({ fill })}
-                                />
+                              <Field label="Font">
                                 <label>
                                   <span className="sr-only">Font family</span>
                                   <Select
                                     value={fontFamilyValue}
-                                    disabled={!hasTextSelection}
+                                    disabled={!canStyleText}
                                     onOpenChange={setFontPickerOpen}
                                     onValueChange={(value) =>
                                       applyTextStyle({ fontFamily: value })
@@ -2721,7 +2650,7 @@ export function WorkspaceEditor({
                                   >
                                     <SelectTrigger
                                       aria-label="Font family"
-                                      className="h-7 max-w-24 text-[10px]"
+                                      className="h-9 w-full text-xs"
                                       onFocus={() => {
                                         editGroup.current = false
                                       }}
@@ -2784,82 +2713,182 @@ export function WorkspaceEditor({
                                     </SelectContent>
                                   </Select>
                                 </label>
-                              </div>
-                              <div
-                                className="mt-2 flex items-center gap-1"
-                                role="group"
-                                aria-label="Paragraph list style"
-                              >
-                                <TooltipIconButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className={`size-7 ${bulletListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  label="Bulleted list"
-                                  aria-pressed={bulletListState}
-                                  disabled={!selectedTextNode}
-                                  onMouseDown={(event) => event.preventDefault()}
-                                  onClick={() => applyParagraphList('bullet')}
-                                >
-                                  <UnorderedList
-                                    size={14}
-                                    weight={
-                                      bulletListState === true ? 'Filled' : 'Outline'
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <ColorPicker
+                                    compact
+                                    label={
+                                      selectedTextFill === 'mixed'
+                                        ? 'Text color, mixed selection'
+                                        : 'Text color'
+                                    }
+                                    value={colorValue}
+                                    disabled={!canStyleText}
+                                    onFocus={() => {
+                                      editGroup.current = false
+                                    }}
+                                    onChange={(fill) => applyTextStyle({ fill })}
+                                  />
+                                  <Input
+                                    aria-label="Font size"
+                                    className="h-9 w-16 text-xs tabular-nums"
+                                    type="number"
+                                    min={1}
+                                    value={selectedNode.typography.fontSize}
+                                    onFocus={() => {
+                                      editGroup.current = false
+                                    }}
+                                    onBlur={() => {
+                                      editGroup.current = false
+                                    }}
+                                    onChange={(event) =>
+                                      commitEdit((current) =>
+                                        updateTextStyle(current, selectedNode.id, {
+                                          fontSize: Number(event.target.value),
+                                        }),
+                                      )
                                     }
                                   />
-                                </TooltipIconButton>
-                                <TooltipIconButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className={`size-7 ${numberListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
-                                  label="Numbered list"
-                                  aria-pressed={numberListState}
-                                  disabled={!selectedTextNode}
-                                  onMouseDown={(event) => event.preventDefault()}
-                                  onClick={() => applyParagraphList('number')}
-                                >
-                                  <OrderedList
-                                    size={14}
-                                    weight={
-                                      numberListState === true ? 'Filled' : 'Outline'
+                                  <div
+                                    className="flex items-center rounded-md border border-[var(--border)] p-0.5"
+                                    role="group"
+                                    aria-label="Text formatting"
+                                  >
+                                    <TooltipIconButton
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className={`size-7 ${isBold ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      label="Bold"
+                                      aria-pressed={
+                                        selectedFontWeight === 'mixed'
+                                          ? 'mixed'
+                                          : isBold
+                                      }
+                                      disabled={!canStyleText}
+                                      onMouseDown={(event) => event.preventDefault()}
+                                      onClick={() =>
+                                        applyTextStyle({
+                                          fontWeight: isBold
+                                            ? fontWeightNormal
+                                            : fontWeightBold,
+                                        })
+                                      }
+                                    >
+                                      <Bold
+                                        size={14}
+                                        weight={isBold ? 'Filled' : 'Outline'}
+                                      />
+                                    </TooltipIconButton>
+                                    <TooltipIconButton
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className={`size-7 ${isItalic ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      label="Italic"
+                                      aria-pressed={
+                                        selectedFontStyle === 'mixed'
+                                          ? 'mixed'
+                                          : isItalic
+                                      }
+                                      disabled={!canStyleText}
+                                      onMouseDown={(event) => event.preventDefault()}
+                                      onClick={() =>
+                                        applyTextStyle({
+                                          fontStyle: isItalic ? 'normal' : 'italic',
+                                        })
+                                      }
+                                    >
+                                      <Italic
+                                        size={14}
+                                        weight={isItalic ? 'Filled' : 'Outline'}
+                                      />
+                                    </TooltipIconButton>
+                                    <TooltipIconButton
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className={`size-7 ${isUnderlined ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      label="Underline"
+                                      aria-pressed={
+                                        selectedUnderline === 'mixed'
+                                          ? 'mixed'
+                                          : isUnderlined
+                                      }
+                                      disabled={!canStyleText}
+                                      onMouseDown={(event) => event.preventDefault()}
+                                      onClick={() =>
+                                        applyTextStyle({ underline: !isUnderlined })
+                                      }
+                                    >
+                                      <Underline
+                                        size={14}
+                                        weight={isUnderlined ? 'Filled' : 'Outline'}
+                                      />
+                                    </TooltipIconButton>
+                                  </div>
+                                </div>
+                              </Field>
+                              <Field label="Paragraph">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <TextAlignmentControl
+                                    showLabel={false}
+                                    value={selectedNode.typography.textAlign}
+                                    onChange={(textAlign) =>
+                                      commitEdit((current) =>
+                                        updateTextStyle(current, selectedNode.id, {
+                                          textAlign,
+                                        }),
+                                      )
                                     }
                                   />
-                                </TooltipIconButton>
-                              </div>
-                              <div className="mt-4">
-                                <TextAlignmentControl
-                                  value={selectedNode.typography.textAlign}
-                                  onChange={(textAlign) =>
-                                    commitEdit((current) =>
-                                      updateTextStyle(current, selectedNode.id, {
-                                        textAlign,
-                                      }),
-                                    )
-                                  }
-                                />
-                              </div>
-                              <label className={`mt-3 ${panelStyles.field}`}>
-                                <span>Font size</span>
-                                <Input
-                                  type="number"
-                                  min={1}
-                                  value={selectedNode.typography.fontSize}
-                                  onFocus={() => {
-                                    editGroup.current = false
-                                  }}
-                                  onBlur={() => {
-                                    editGroup.current = false
-                                  }}
-                                  onChange={(event) =>
-                                    commitEdit((current) =>
-                                      updateTextStyle(current, selectedNode.id, {
-                                        fontSize: Number(event.target.value),
-                                      }),
-                                    )
-                                  }
-                                />
-                              </label>
+                                  <div
+                                    className="flex items-center rounded-md border border-[var(--border)] p-0.5"
+                                    role="group"
+                                    aria-label="Paragraph list style"
+                                  >
+                                    <TooltipIconButton
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className={`size-7 ${bulletListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      label="Bulleted list"
+                                      aria-pressed={bulletListState}
+                                      disabled={!selectedTextNode}
+                                      onMouseDown={(event) => event.preventDefault()}
+                                      onClick={() => applyParagraphList('bullet')}
+                                    >
+                                      <UnorderedList
+                                        size={14}
+                                        weight={
+                                          bulletListState === true
+                                            ? 'Filled'
+                                            : 'Outline'
+                                        }
+                                      />
+                                    </TooltipIconButton>
+                                    <TooltipIconButton
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className={`size-7 ${numberListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      label="Numbered list"
+                                      aria-pressed={numberListState}
+                                      disabled={!selectedTextNode}
+                                      onMouseDown={(event) => event.preventDefault()}
+                                      onClick={() => applyParagraphList('number')}
+                                    >
+                                      <OrderedList
+                                        size={14}
+                                        weight={
+                                          numberListState === true
+                                            ? 'Filled'
+                                            : 'Outline'
+                                        }
+                                      />
+                                    </TooltipIconButton>
+                                  </div>
+                                </div>
+                              </Field>
                             </section>
                           )}
                         </>
