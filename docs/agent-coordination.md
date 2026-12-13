@@ -521,3 +521,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - Selection outlines and handles are hidden while an animation previews on the canvas.
 
   Browser-checked 7/7.
+- 2026-12-13: Claude Code drafted **ADR 0015 (alignment guides and snapping)**, accepted at the user's request to start; ADR 0015 is reserved. **Claim (Claude Code):** `apps/web/src/lib/canvas/snap.ts`, the `snap` option in `canvas-behavior.ts`, the guide overlay and target collection in `workspace-editor.tsx` (inside CanvasWorld), and a `--guide` token in `styles.css`. **Proposed for Codex in parallel:** editing shortcuts (arrow nudge, Shift for 10 px; Mod+C, V and D).
