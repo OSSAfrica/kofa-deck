@@ -13,6 +13,45 @@ import { createParts } from '@ui-sdk/react/primitive'
 
 type Box = { x: number; y: number; width: number; height: number }
 type Viewport = { x: number; y: number; zoom: number }
+type ResizeDirection = 'n' | 'e' | 's' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | 'move'
+
+export function resizeFromCenter(box: Box, origin: Box): Box {
+  const centerX = origin.x + origin.width / 2
+  const centerY = origin.y + origin.height / 2
+  return {
+    ...box,
+    x: centerX - box.width / 2,
+    y: centerY - box.height / 2,
+  }
+}
+
+export function applyResizeModifiers(
+  box: Box,
+  origin: Box,
+  handle: ResizeDirection,
+  modifiers: { lockAspect: boolean; fromCenter: boolean },
+): Box {
+  let adjusted = box
+  const ratio = origin.width / origin.height
+
+  if (modifiers.lockAspect && (handle === 'e' || handle === 'w')) {
+    const height = box.width / ratio
+    adjusted = {
+      ...box,
+      y: origin.y + (origin.height - height) / 2,
+      height,
+    }
+  } else if (modifiers.lockAspect && (handle === 'n' || handle === 's')) {
+    const width = box.height * ratio
+    adjusted = {
+      ...box,
+      x: origin.x + (origin.width - width) / 2,
+      width,
+    }
+  }
+
+  return modifiers.fromCenter ? resizeFromCenter(adjusted, origin) : adjusted
+}
 type CanvasOptions = {
   boxes: Record<string, Box>
   selectedIds: string[]
@@ -58,7 +97,16 @@ export const canvasPrimitive = definePrimitive({
       resize: createResize(context, {
         boxes: (state) => state.boxes,
         draft: 'draft',
+        scale: () => context.store.get().viewport.zoom,
         disabled: (id) => context.store.get().lockedIds.includes(id),
+        snap: (box, { key, handle, event }) => {
+          const origin = context.store.get().boxes[key]
+          if (!origin) return box
+          return applyResizeModifiers(box, origin, handle, {
+            lockAspect: event.shiftKey,
+            fromCenter: event.altKey || event.metaKey || event.ctrlKey,
+          })
+        },
         set: (boxes, details) => change('boxes', boxes, details),
       }),
       viewport: createViewport(context, {

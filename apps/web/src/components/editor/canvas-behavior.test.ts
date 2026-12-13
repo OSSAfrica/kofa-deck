@@ -2,10 +2,34 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Window } from 'happy-dom'
 import { mount } from '@ui-sdk/core/testing'
-import { canvasPrimitive } from './canvas-behavior.ts'
+import { applyResizeModifiers, canvasPrimitive } from './canvas-behavior.ts'
 
 const markup =
   '<root><frame><world><box id="title">Title<handle id="title" edge="se">Resize title</handle></box></world></frame></root>'
+
+test('center resize preserves the original center point', () => {
+  assert.deepEqual(
+    applyResizeModifiers(
+      { x: 130, y: 95, width: 240, height: 130 },
+      { x: 100, y: 80, width: 200, height: 100 },
+      'se',
+      { lockAspect: false, fromCenter: true },
+    ),
+    { x: 80, y: 65, width: 240, height: 130 },
+  )
+})
+
+test('Shift keeps the original ratio when dragging a side handle', () => {
+  assert.deepEqual(
+    applyResizeModifiers(
+      { x: 100, y: 80, width: 240, height: 100 },
+      { x: 100, y: 80, width: 200, height: 100 },
+      'e',
+      { lockAspect: true, fromCenter: false },
+    ),
+    { x: 100, y: 70, width: 240, height: 120 },
+  )
+})
 
 function installDom() {
   const window = new Window()
@@ -167,6 +191,37 @@ test('dragging the resize handle commits a new size', async () => {
     assert.ok(resized)
     assert.ok(resized.width > 200)
     assert.ok(resized.height > 100)
+  } finally {
+    view.unmount()
+    cleanup()
+  }
+})
+
+test('resize movement is converted from screen pixels through canvas zoom', async () => {
+  const cleanup = installDom()
+  const changes: Record<
+    string,
+    { x: number; y: number; width: number; height: number }
+  >[] = []
+  const view = mount(
+    canvasPrimitive,
+    {
+      boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
+      viewport: { x: 0, y: 0, zoom: 2 },
+      onBoxesChange: (boxes) => changes.push(boxes),
+      onSelectedIdsChange: () => {},
+      onViewportChange: () => {},
+    },
+    markup,
+  )
+
+  try {
+    await view.drag(view.part('handle')!, { by: { x: 20, y: 20 } })
+    await view.settle()
+
+    assert.deepEqual(changes.at(-1)?.title, { x: 100, y: 80, width: 210, height: 110 })
   } finally {
     view.unmount()
     cleanup()

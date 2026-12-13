@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Bold,
   ChevronRight,
+  Gallery,
   Group,
   Italic,
   Link,
@@ -50,7 +51,9 @@ import {
   linkContinuity,
   moveNode,
   normalizeGroup,
+  paintOrdered,
   indentParagraphs,
+  reorderNode,
   removeNodes,
   redoHistory,
   nearestWeight,
@@ -131,6 +134,7 @@ import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
 import { TransitionControl } from './panels/transition-control'
 import { SlideRail } from './slide-rail'
+import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
 import {
   clipboardImageFiles,
   ImageInsertButton,
@@ -166,6 +170,45 @@ const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] 
   { panel: 'animate', label: 'Animate', Icon: Play },
 ]
 
+const RESIZE_HANDLES = [
+  { edge: 'nw', label: 'top left', position: '-top-1.5 -left-1.5 cursor-nwse-resize' },
+  {
+    edge: 'n',
+    label: 'top edge',
+    position: '-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize',
+  },
+  {
+    edge: 'ne',
+    label: 'top right',
+    position: '-top-1.5 -right-1.5 cursor-nesw-resize',
+  },
+  {
+    edge: 'e',
+    label: 'right edge',
+    position: 'top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize',
+  },
+  {
+    edge: 'se',
+    label: 'bottom right',
+    position: '-bottom-1.5 -right-1.5 cursor-nwse-resize',
+  },
+  {
+    edge: 's',
+    label: 'bottom edge',
+    position: '-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize',
+  },
+  {
+    edge: 'sw',
+    label: 'bottom left',
+    position: '-bottom-1.5 -left-1.5 cursor-nesw-resize',
+  },
+  {
+    edge: 'w',
+    label: 'left edge',
+    position: 'top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize',
+  },
+] as const
+
 /** A hairline between panes that shows the accent while hovered or dragged. */
 const RESIZE_HANDLE =
   'w-px shrink-0 bg-transparent transition-colors hover:bg-[var(--accent)] focus-visible:bg-[var(--accent)] focus-visible:outline-none data-[dragging]:bg-[var(--accent)] max-[760px]:hidden'
@@ -192,6 +235,7 @@ export function WorkspaceEditor({
   const enterGroup = useWorkspaceStore((state) => state.enterGroup)
   const exitGroup = useWorkspaceStore((state) => state.exitGroup)
   const togglePanel = useWorkspaceStore((state) => state.togglePanel)
+  const setActivePanel = useWorkspaceStore((state) => state.setActivePanel)
   const setViewport = useWorkspaceStore((state) => state.setViewport)
   const [stageRef, stageSize] = useMeasure<HTMLDivElement>()
   const [history, setHistory] = useState(() => createHistory(document))
@@ -746,6 +790,56 @@ export function WorkspaceEditor({
     [enterGroup, slide.root],
   )
 
+  /**
+   * The layer tree is in multiple mode, but a plain click must select only
+   * the clicked layer: Shift extends, and ⌘ (macOS) or Ctrl toggles, as in
+   * Finder and Explorer. The tree adds on a plain click, so a plain
+   * item-press is narrowed to the layer that changed.
+   */
+  const onLayersChange = (
+    ids: string[],
+    details: { reason: string; event?: Event },
+  ) => {
+    const event = details.event
+    if (
+      details.reason === 'item-press' &&
+      event instanceof MouseEvent &&
+      !event.shiftKey &&
+      !(IS_MAC ? event.metaKey : event.ctrlKey)
+    ) {
+      const before = new Set(selectedNodeIds)
+      const pressed =
+        ids.find((id) => !before.has(id)) ??
+        selectedNodeIds.find((id) => !ids.includes(id))
+      if (pressed) {
+        selectFromLayers([pressed])
+        return
+      }
+    }
+    selectFromLayers(ids)
+  }
+
+  const [renamingLayerId, setRenamingLayerId] = useState<string | null>(null)
+  const renameLayer = (nodeId: string, name: string | null) => {
+    setRenamingLayerId(null)
+    const next = name?.replace(/\s+/g, ' ').trim()
+    if (!next) return
+    commitDocument((current) =>
+      updateNodeDeep(current, nodeId, (node) =>
+        node.name === next ? node : { ...node, name: next },
+      ),
+    )
+  }
+  /** Double-clicking a layer's icon opens the element for editing. */
+  const activateLayer = (nodeId: string) => {
+    const entry = findNode(slide.root, nodeId)
+    if (!entry) return
+    if (entry.node.type === 'text') return beginTextEditing(nodeId)
+    if (entry.node.type === 'group') return enterSelectedGroup(nodeId)
+    selectFromLayers([nodeId])
+    setActivePanel('design')
+  }
+
   const selectFromLayers = useCallback(
     (ids: string[]) => {
       const lastId = ids.at(-1)
@@ -861,6 +955,24 @@ export function WorkspaceEditor({
     [visibleEntries],
   )
   const layerItems = useMemo(() => createLayerItems(slide.root), [slide.root])
+  const lockedLayerIds = useMemo(
+    () =>
+      [...walkNodes(slide.root)]
+        .filter(isEffectivelyLocked)
+        .map((entry) => entry.node.id),
+    [slide.root],
+  )
+
+  const reorderLayers = useCallback(
+    (orderedFrontToBack: string[]) => {
+      commitDocument((current) =>
+        [...orderedFrontToBack]
+          .reverse()
+          .reduce((updated, id, index) => reorderNode(updated, id, index), current),
+      )
+    },
+    [commitDocument],
+  )
 
   useEffect(() => {
     setViewport({ x: 0, y: 0, zoom: canvasWidth / document.format.width })
@@ -1422,7 +1534,12 @@ export function WorkspaceEditor({
                               }}
                             >
                               <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
-                                <DomScene nodes={(previewFrame ?? slide).root} />
+                                <DomScene
+                                  nodes={hideNode(
+                                    (previewFrame ?? slide).root,
+                                    editingTextId,
+                                  )}
+                                />
                               </div>
                               {visibleEntries.map((entry) => {
                                 const node = entry.node
@@ -1465,7 +1582,7 @@ export function WorkspaceEditor({
                                       <Textarea
                                         ref={textEditorRef}
                                         aria-label={`Edit ${node.name}`}
-                                        className="absolute z-10 resize-none rounded-none border border-dashed border-[var(--accent)] p-1 shadow-md focus-visible:ring-0"
+                                        className="absolute z-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none outline-1 outline-offset-2 outline-dashed outline-[var(--accent)] focus-visible:ring-0"
                                         wrap={node.typography.wrap ? 'soft' : 'off'}
                                         value={node.text}
                                         style={{
@@ -1478,7 +1595,8 @@ export function WorkspaceEditor({
                                           transform: `rotate(${rotation}deg)`,
                                           transformOrigin: 'center center',
                                           color: node.fill,
-                                          background: 'var(--surface)',
+                                          background: 'transparent',
+                                          caretColor: 'var(--accent)',
                                           fontFamily: node.typography.fontFamily,
                                           fontSize: `${node.typography.fontSize}px`,
                                           fontWeight: node.typography.fontWeight,
@@ -1530,18 +1648,24 @@ export function WorkspaceEditor({
                                         }}
                                       />
                                     ) : null}
-                                    {selected && selectedNodeIds.length === 1 && (
-                                      <CanvasHandle
-                                        id={node.id}
-                                        edge="se"
-                                        aria-label={`Resize ${node.name} from the bottom right`}
-                                        tabIndex={locked ? -1 : 0}
-                                        onPointerDown={(event) =>
-                                          event.stopPropagation()
-                                        }
-                                        className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-[var(--accent)] shadow"
-                                      />
-                                    )}
+                                    {selected &&
+                                      selectedNodeIds.length === 1 &&
+                                      RESIZE_HANDLES.map(
+                                        ({ edge, label, position }) => (
+                                          <CanvasHandle
+                                            key={edge}
+                                            id={node.id}
+                                            edge={edge}
+                                            aria-label={`Resize ${node.name} from the ${label}`}
+                                            title="Hold Shift to keep proportions. Hold Option, Control or Command to resize from the center."
+                                            tabIndex={locked ? -1 : 0}
+                                            onPointerDown={(event) =>
+                                              event.stopPropagation()
+                                            }
+                                            className={`absolute z-10 size-3 rounded-sm border border-white bg-[var(--accent)] shadow ${position}`}
+                                          />
+                                        ),
+                                      )}
                                   </CanvasBox>
                                 )
                               })}
@@ -2079,22 +2203,35 @@ export function WorkspaceEditor({
                   ) : activePanel === 'layers' ? (
                     <div className="min-h-0 flex-1 overflow-y-auto p-3">
                       {slide.root.length > 0 ? (
-                        <Tree
-                          aria-label="Slide layers"
-                          className="space-y-0.5"
-                          items={layerItems}
-                          mode="multiple"
-                          value={selectedNodeIds}
-                          onValueChange={selectFromLayers}
-                          expanded={expandedGroups}
-                          onExpandedChange={setExpandedGroups}
-                          expandOnPress={false}
-                        >
-                          <LayerTreeItems
-                            nodes={slide.root}
-                            onEnterGroup={enterSelectedGroup}
-                          />
-                        </Tree>
+                        <>
+                          <Tree
+                            aria-label="Slide layers"
+                            aria-describedby={`layer-order-help-${slide.id}`}
+                            className="space-y-0.5"
+                            items={layerItems}
+                            mode="multiple"
+                            value={selectedNodeIds}
+                            onValueChange={onLayersChange}
+                            expanded={expandedGroups}
+                            onExpandedChange={setExpandedGroups}
+                            expandOnPress={false}
+                          >
+                            <LayerTreeItems
+                              nodes={slide.root}
+                              lockedIds={lockedLayerIds}
+                              onReorder={reorderLayers}
+                              renamingId={renamingLayerId}
+                              onStartRename={setRenamingLayerId}
+                              onRename={renameLayer}
+                              onActivate={activateLayer}
+                            />
+                          </Tree>
+                          <p id={`layer-order-help-${slide.id}`} className="sr-only">
+                            Drag a layer to change its front-to-back order. With the
+                            keyboard, focus a layer, press Space, use the arrow keys,
+                            then press Space again to drop it.
+                          </p>
+                        </>
                       ) : (
                         <p className="p-1 text-xs text-[var(--foreground-muted)]">
                           Add text or a shape to start this slide.
@@ -2310,60 +2447,182 @@ function findTextChange(previous: string, next: string) {
 }
 
 function createLayerItems(nodes: readonly SceneNode[]): TreeItemData[] {
-  return nodes.map((node) => ({
-    value: node.id,
-    label: node.name,
-    ...(node.type === 'group' ? { children: createLayerItems(node.children) } : {}),
-  }))
+  return paintOrdered(nodes)
+    .reverse()
+    .map((node) => ({
+      value: node.id,
+      label: node.name,
+      ...(node.type === 'group' ? { children: createLayerItems(node.children) } : {}),
+    }))
 }
 
-function LayerTreeItems({
-  nodes,
-  onEnterGroup,
-}: {
-  nodes: readonly SceneNode[]
-  onEnterGroup: (groupId: string) => void
-}) {
-  return nodes.map((node) => {
-    const branch = node.type === 'group'
-    const Icon = branch ? Group : node.type === 'text' ? TextTool : Shapes3
+/**
+ * The scene with one node hidden: the text being edited is drawn by its
+ * transparent editor instead, so it never shows twice.
+ */
+function hideNode(nodes: SceneNode[], nodeId: string | null): SceneNode[] {
+  if (!nodeId) return nodes
+  return nodes.map((node) =>
+    node.id === nodeId
+      ? { ...node, visible: false }
+      : node.type === 'group'
+        ? { ...node, children: hideNode(node.children, nodeId) }
+        : node,
+  )
+}
 
-    return (
-      <TreeItem
-        key={node.id}
-        value={node.id}
-        className="rounded outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-      >
-        <TreeItemLabel
-          className="flex h-8 cursor-default select-none items-center gap-1.5 rounded px-1.5 text-[10px] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] data-[selected]:bg-[#f1e7e0] data-[selected]:text-[#864a36]"
-          onDoubleClick={(event) => {
-            if (!branch) return
-            event.stopPropagation()
-            onEnterGroup(node.id)
-          }}
-        >
-          {branch ? (
-            <TreeItemIndicator className="grid size-4 shrink-0 place-items-center">
-              <ChevronRight
-                size={12}
-                weight="Outline"
-                className="transition-transform data-[expanded]:rotate-90"
-              />
-            </TreeItemIndicator>
-          ) : (
-            <span className="w-4 shrink-0" />
-          )}
-          <Icon size={13} weight="Outline" />
-          <span className="truncate">{node.name}</span>
-        </TreeItemLabel>
-        {branch && (
-          <TreeGroup className="ml-3 border-l border-[var(--border)] pl-1">
-            <LayerTreeItems nodes={node.children} onEnterGroup={onEnterGroup} />
-          </TreeGroup>
-        )}
-      </TreeItem>
-    )
-  })
+const IS_MAC =
+  typeof navigator !== 'undefined' &&
+  /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+
+type LayerTreeItemsProps = {
+  nodes: readonly SceneNode[]
+  lockedIds: string[]
+  onReorder: (orderedFrontToBack: string[]) => void
+  renamingId: string | null
+  onStartRename: (nodeId: string) => void
+  /** null cancels. */
+  onRename: (nodeId: string, name: string | null) => void
+  /** Double-click on the icon: edit text, enter a group, or open the element's design. */
+  onActivate: (nodeId: string) => void
+}
+
+function LayerTreeItems(props: LayerTreeItemsProps) {
+  const {
+    nodes,
+    lockedIds,
+    onReorder,
+    renamingId,
+    onStartRename,
+    onRename,
+    onActivate,
+  } = props
+  const orderedNodes = paintOrdered(nodes).reverse()
+  const nodesById = new Map(orderedNodes.map((node) => [node.id, node]))
+  const labels = Object.fromEntries(orderedNodes.map((node) => [node.id, node.name]))
+
+  return (
+    <LayerOrderRoot
+      value={orderedNodes.map((node) => node.id)}
+      labels={labels}
+      lockedIds={lockedIds}
+      onValueChange={onReorder}
+      className="space-y-0.5"
+    >
+      {({ order }: { order: string[] }) =>
+        order.map((id) => {
+          const node = nodesById.get(id)
+          if (!node) return null
+
+          const branch = node.type === 'group'
+          const Icon = branch
+            ? Group
+            : node.type === 'text'
+              ? TextTool
+              : node.type === 'image'
+                ? Gallery
+                : Shapes3
+
+          return (
+            <LayerOrderItem
+              key={node.id}
+              value={node.id}
+              className="cursor-grab active:cursor-grabbing data-[dragging]:opacity-40"
+            >
+              <TreeItem
+                value={node.id}
+                className="rounded outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              >
+                <TreeItemLabel className="flex h-8 cursor-default select-none items-center gap-1.5 rounded px-1.5 text-[10px] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] data-[selected]:bg-[#f1e7e0] data-[selected]:text-[#864a36]">
+                  {branch ? (
+                    <TreeItemIndicator className="grid size-4 shrink-0 place-items-center">
+                      <ChevronRight
+                        size={12}
+                        weight="Outline"
+                        className="transition-transform data-[expanded]:rotate-90"
+                      />
+                    </TreeItemIndicator>
+                  ) : (
+                    <span className="w-4 shrink-0" />
+                  )}
+                  <span
+                    title={
+                      branch ? 'Double-click to open the group' : 'Double-click to edit'
+                    }
+                    className="grid shrink-0 place-items-center"
+                    onDoubleClick={(event) => {
+                      event.stopPropagation()
+                      onActivate(node.id)
+                    }}
+                  >
+                    <Icon size={13} weight="Outline" />
+                  </span>
+                  {renamingId === node.id ? (
+                    <LayerNameField
+                      name={node.name}
+                      onDone={(name) => onRename(node.id, name)}
+                    />
+                  ) : (
+                    <span
+                      className="truncate"
+                      title="Double-click to rename"
+                      onDoubleClick={(event) => {
+                        event.stopPropagation()
+                        onStartRename(node.id)
+                      }}
+                    >
+                      {node.name}
+                    </span>
+                  )}
+                </TreeItemLabel>
+                {branch && (
+                  <TreeGroup className="ml-3 border-l border-[var(--border)] pl-1">
+                    <LayerTreeItems {...props} nodes={node.children} />
+                  </TreeGroup>
+                )}
+              </TreeItem>
+            </LayerOrderItem>
+          )
+        })
+      }
+    </LayerOrderRoot>
+  )
+}
+
+/** Inline rename in the layer tree: Enter or leaving saves, Escape cancels. */
+function LayerNameField({
+  name,
+  onDone,
+}: {
+  name: string
+  onDone: (name: string | null) => void
+}) {
+  const [draft, setDraft] = useState(name)
+  const done = useRef(false)
+  const finish = (value: string | null) => {
+    if (done.current) return
+    done.current = true
+    onDone(value)
+  }
+  return (
+    <input
+      autoFocus
+      aria-label="Layer name"
+      value={draft}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setDraft(event.currentTarget.value)}
+      onBlur={() => finish(draft)}
+      // Keep typing, Space and arrows away from the tree's own keys.
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Enter') finish(draft)
+        if (event.key === 'Escape') finish(null)
+      }}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+      className="h-6 min-w-0 flex-1 rounded border border-[var(--ring)] bg-[var(--background)] px-1 text-[10px] text-[var(--foreground)] outline-none"
+    />
+  )
 }
 
 export function createWorkspaceDocument() {
