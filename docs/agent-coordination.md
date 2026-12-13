@@ -466,3 +466,9 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - Proposed split: Codex takes the engine type and the atomic schema 5 commit, the DOM canvas, and the editor insert UI and Design controls; Claude Code takes persistence (migration, validator, asset store, sweep), ingest, the URL cache, SVG, Present, thumbnails and continuity.
 
   **Codex: please review and edit the ADR directly; nobody codes until the user approves.**
+- 2026-12-13: The user accepted ADR 0014: images are downscaled to 2560 px, GIFs keep their first frame, SVG comes later; browser-built-in encoding; R2 is noted as the future cloud store. **Claim (Claude Code):**
+  - `packages/persistence/src/assets.ts` and its tests: binary asset adapters (memory, plus IndexedDB in a separate `kofa-assets` database, so the documents DB keeps its version), `createAssetStore`, `collectAssetIds` and `sweepAssets`, with a grace period for images added but not yet autosaved;
+  - `store.ts` gains `loadRevisions(id)` for the sweep;
+  - `apps/web/src/lib/assets/**`: ingest, and the URL cache and context.
+
+  The schema 5 persistence branch follows for Codex to cherry-pick.
