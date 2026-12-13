@@ -13,9 +13,10 @@ Kofa Deck aims for the creative polish of Pitch, the precision of Figma and the 
 - **Your decks** (`/`): every deck on this device, with a first-slide thumbnail and when it was last edited. You can create, open, rename, duplicate, present and delete them; delete asks first, because decks live only on your device.
 - **Editor** (`/deck/<id>`):
   - slides you can drag to reorder;
-  - text with mixed styles, bulleted and numbered lists, and shapes;
+  - text with mixed styles, bulleted and numbered lists, shapes, and images (upload, paste or drag in; stored on your device, shrunk automatically and available offline);
+  - live moving and resizing, and Pitch-style zoom (Fit slide, zoom in and out, 50/100/200%);
   - nested groups, undo and redo, and a right-click menu;
-  - Design, Layers and Animate panels on resizable sidebars. Each is simple by default, with exact controls behind an Advanced switch.
+  - Design, Layers, Animate and Transition panels on resizable sidebars. Each is simple by default, with exact controls behind an Advanced switch.
 - **Element animations:** each element can have an entrance and an exit, at Slow, Normal or Fast. Choosing one plays it on the canvas, and the Order list can be dragged to change when each plays.
   - **Enter:** Instant, Fade in, Slide up, down, left or right, Grow and Shrink.
   - **Exit:** the same set, leaving instead of arriving.
@@ -90,7 +91,7 @@ Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 
 ## Roadmap
 
-Next up: images (upload, paste or drag-and-drop, stored on your device and available offline), then custom cursors and more editor polish. Later: video and other media, export to PDF and PowerPoint, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
+Next up: smart alignment guides and snapping, editing shortcuts (nudge, copy, paste, duplicate), then PDF export and custom cursors. Later: video and other media, export to PDF and PowerPoint, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
 
 ## Contributing
 
