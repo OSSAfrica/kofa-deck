@@ -40,7 +40,7 @@ function AnimateLab() {
     <main className="flex min-h-dvh flex-col bg-[var(--background)] text-[var(--foreground)]">
       <header className="flex h-14 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4">
         <Button asChild variant="ghost" size="icon" aria-label="Back to the lab">
-          <Link to="/">
+          <Link to="/lab">
             <ArrowLeft size={18} />
           </Link>
         </Button>

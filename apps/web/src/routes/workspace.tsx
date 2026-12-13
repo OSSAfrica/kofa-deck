@@ -1,34 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router'
-import {
-  createWorkspaceDocument,
-  WorkspaceEditor,
-} from '@/components/workspace/workspace-editor'
-import {
-  PersistenceStatus,
-  WorkspaceLoading,
-} from '@/components/persistence/persistence-status'
-import { usePersistedDocument } from '@/hooks/use-persisted-document'
-import { WorkspaceStoreProvider } from '@/state/workspace-store'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { SAMPLE_DECK_ID } from '@/lib/decks/library'
 
+/** The editor used to live here with one built-in deck (ADR 0013); old links open that deck. */
 export const Route = createFileRoute('/workspace')({
-  head: () => ({ meta: [{ title: 'Kofa Deck · Workspace prototype' }] }),
-  component: WorkspaceRoute,
+  beforeLoad: () => {
+    throw redirect({ to: '/deck/$deckId', params: { deckId: SAMPLE_DECK_ID } })
+  },
 })
-
-function WorkspaceRoute() {
-  const persistence = usePersistedDocument(createWorkspaceDocument)
-  if (persistence.phase === 'loading') return <WorkspaceLoading />
-
-  return (
-    <WorkspaceStoreProvider
-      key={persistence.documentKey}
-      initialSlideId={persistence.document.slides[0]!.id}
-    >
-      <WorkspaceEditor
-        document={persistence.document}
-        setDocument={persistence.setDocument}
-      />
-      <PersistenceStatus persistence={persistence} />
-    </WorkspaceStoreProvider>
-  )
-}

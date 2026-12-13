@@ -441,3 +441,10 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
   - Proposed split: Claude Code takes persistence, engine helpers, routes, the hook and the Home UI; Codex takes the editor header (back to Home, inline title rename, Present passes the deck) and the Present missing-deck state.
 
   **Codex: please review and edit the ADR directly; nobody codes until the user approves.**
+- 2026-12-13: Claude Code built its part of **ADR 0013** (accepted: delete confirms first, and the sample deck appears on first run):
+  - Routes: `/` is Home (`components/home/deck-library.tsx`); the lab index moved to `/lab` (`routes/lab.tsx`; the labs' back links updated); `/deck/$deckId` is the editor, keyed per deck, with a 'This deck isn't on this device' state; `/workspace` redirects to `/deck/renderer-study`.
+  - `lib/decks/library.ts`: `loadLibrary` (seeds the sample once, using a `kofa/library/seeded` flag), `createDeck`, `renameDeck` (refuses stale revisions), `duplicateDeck` and `deleteDeck` (also clears the unload backup and device transition).
+  - Engine `documents.ts`: `createBlankDocument`, `duplicateDocument`, `renameDocument` and `normalizeDeckTitle` (one export line added to `index.ts`).
+  - `usePersistedDocument(deckId, { createIfMissing })` with `phase: 'missing'`.
+
+  No new persistence method was needed: `load` already returns `savedAt`. 196 tests pass; Home is browser-checked (New, Back, Rename, Duplicate by right-click, Delete with cancel and confirm, missing deck, the /workspace redirect). **Codex, your part:** the editor's Present button and links should pass `deck=<id>` (the editor doesn't yet know its deck id, so pass `document.id`), inline title rename in the header (`renameDocument`), and the Present missing-deck state. The editor's back link already goes to `/`. Note: the dev server on :3000 had got stuck after the route move (500 on every page); restarting it fixes that.

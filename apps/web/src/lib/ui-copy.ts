@@ -102,3 +102,23 @@ export function formatDuration(ms: number): string {
   const seconds = Math.round(ms / 100) / 10
   return `${seconds} s`
 }
+
+/** "Edited just now", "Edited 5 minutes ago", "Edited yesterday", "Edited 3 Dec". */
+export function formatEdited(date: Date | undefined, now = new Date()): string {
+  if (!date) return 'Not saved yet'
+  const seconds = Math.round((now.getTime() - date.getTime()) / 1000)
+  if (seconds < 45) return 'Edited just now'
+  const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `Edited ${relative.format(-minutes, 'minute')}`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `Edited ${relative.format(-hours, 'hour')}`
+  const days = Math.round(hours / 24)
+  if (days < 7) return `Edited ${relative.format(-days, 'day')}`
+  const sameYear = date.getFullYear() === now.getFullYear()
+  return `Edited ${date.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  })}`
+}

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { fontsUsedIn, type PresentationDocument } from '@kofa/engine'
+import {
+  createBlankDocument,
+  fontsUsedIn,
+  type PresentationDocument,
+} from '@kofa/engine'
 import {
   FutureSchemaError,
   UnreadableDocumentError,
@@ -20,6 +24,7 @@ import { ensureDocumentFonts } from '@/lib/fonts/load-fonts'
 import { prepareBackup } from '@/lib/persistence/presentation-backup'
 import {
   clearUnloadBackup,
+  peekUnloadBackup,
   takeUnloadBackup,
   writeUnloadBackup,
 } from '@/lib/persistence/unload-backup'
@@ -38,6 +43,8 @@ type Store = DocumentStore<PresentationDocument>
 
 export type PersistedDocument =
   | { phase: 'loading' }
+  /** No deck with this id is stored on this device (ADR 0013). */
+  | { phase: 'missing'; deckId: string }
   | {
       phase: 'ready'
       document: PresentationDocument
@@ -56,15 +63,23 @@ export type PersistedDocument =
     }
 
 /**
- * Loads a presentation from local storage, then autosaves it after edits pause
- * and when the page is hidden. Runs entirely after mount, so the server render
- * and hydration see `phase: 'loading'`.
+ * Loads the deck `deckId` from local storage, then autosaves it after edits
+ * pause and when the page is hidden. Runs entirely after mount, so the server
+ * render and hydration see `phase: 'loading'`. A deck that isn't stored is
+ * `missing`, unless `createIfMissing` provides it (the first-run sample deck).
  */
 export function usePersistedDocument(
-  createInitial: () => PresentationDocument,
-  options: { delayMs?: number } = {},
+  deckId: string,
+  options: { delayMs?: number; createIfMissing?: () => PresentationDocument } = {},
 ): PersistedDocument {
-  const [initial] = useState(createInitial)
+  const [initial] = useState(
+    () =>
+      options.createIfMissing?.() ??
+      // A stand-in until the stored deck loads; never saved.
+      createBlankDocument({ id: deckId, slideId: 'loading' }),
+  )
+  const canCreate = Boolean(options.createIfMissing)
+  const [missing, setMissing] = useState(false)
   const [ready, setReady] = useState(false)
   const [document, setDocumentState] = useState(initial)
   const [documentKey, setDocumentKey] = useState(0)
@@ -128,6 +143,14 @@ export function usePersistedDocument(
       try {
         const loaded = await store.load(initial.id)
         if (cancelled) return
+        if (
+          !loaded &&
+          !canCreate &&
+          !peekUnloadBackup(initial.id, undefined, prepareBackup)
+        ) {
+          setMissing(true)
+          return start(store, undefined, true)
+        }
         const backup = takeUnloadBackup(initial.id, loaded?.revision, prepareBackup)
         // Load the deck's fonts before first measuring its text (ADR 0010).
         await ensureDocumentFonts(backup ?? loaded?.document ?? initial)
@@ -179,7 +202,7 @@ export function usePersistedDocument(
       controllerRef.current?.dispose()
       controllerRef.current = null
     }
-  }, [initial, delayMs])
+  }, [initial, delayMs, canCreate])
 
   useEffect(() => {
     if (!ready) return
@@ -243,6 +266,7 @@ export function usePersistedDocument(
   const dismissNotice = useCallback(() => setNotice(null), [])
 
   if (!ready) return { phase: 'loading' }
+  if (missing) return { phase: 'missing', deckId: initial.id }
   return {
     phase: 'ready',
     document,
