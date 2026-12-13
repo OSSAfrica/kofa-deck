@@ -58,12 +58,14 @@ export function evaluateTimelineAt(
   timeline: AnimationTimeline,
   timeMs: number,
   schedule: TimelineSchedule = { clickTimes: [] },
+  phase: AnimationPhase = 'enter',
 ): AnimationSample[] {
   if (!Number.isFinite(timeMs)) return []
 
-  const startTimes = resolveTimelineStartTimes(timeline, schedule)
+  const startTimes = resolveTimelineStartTimes(timeline, schedule, phase)
 
   return timeline.tracks.flatMap((track) => {
+    if ((track.phase ?? 'enter') !== phase) return []
     const startTime = startTimes[track.id]
     if (startTime === undefined) return []
 
@@ -84,36 +86,44 @@ export function evaluateTimelineAt(
 export function resolveTimelineStartTimes(
   timeline: AnimationTimeline,
   schedule: TimelineSchedule,
+  phase: AnimationPhase = 'enter',
 ): Record<string, number> {
   const startTimes: Record<string, number> = {}
+  let previousTrack: AnimationTrack | undefined
 
-  timeline.tracks.forEach((track, index) => {
-    if (!isValidAnimationTrack(track)) return
+  timeline.tracks.forEach((track) => {
+    if ((track.phase ?? 'enter') !== phase || !isValidAnimationTrack(track)) return
 
     if (track.trigger.type === 'on-enter') {
       startTimes[track.id] = 0
+      previousTrack = track
       return
     }
 
     if (track.trigger.type === 'on-click') {
       const clickTime = schedule.clickTimes[track.trigger.sequence - 1]
       if (Number.isFinite(clickTime) && clickTime >= 0) startTimes[track.id] = clickTime
+      previousTrack = track
       return
     }
 
-    const previous = timeline.tracks[index - 1]
-    if (!previous) {
+    if (!previousTrack) {
       startTimes[track.id] = 0
+      previousTrack = track
       return
     }
 
-    const previousStart = startTimes[previous.id]
-    if (previousStart === undefined) return
+    const previousStart = startTimes[previousTrack.id]
+    if (previousStart === undefined) {
+      previousTrack = track
+      return
+    }
 
     startTimes[track.id] =
       track.trigger.type === 'with-previous'
         ? previousStart
-        : previousStart + previous.delayMs + previous.durationMs
+        : previousStart + previousTrack.delayMs + previousTrack.durationMs
+    previousTrack = track
   })
 
   return startTimes
@@ -123,12 +133,16 @@ function isValidAnimationTrack(track: AnimationTrack): boolean {
   return (
     track.id.length > 0 &&
     track.targetNodeId.length > 0 &&
+    (track.phase === undefined || track.phase === 'enter' || track.phase === 'exit') &&
+    isValidTrigger(track.trigger) &&
+    (track.phase !== 'exit' ||
+      track.trigger.type === 'with-previous' ||
+      track.trigger.type === 'after-previous') &&
     Number.isFinite(track.durationMs) &&
     track.durationMs > 0 &&
     Number.isFinite(track.delayMs) &&
     track.delayMs >= 0 &&
     ['linear', 'ease-in', 'ease-out', 'ease-in-out'].includes(track.easing) &&
-    isValidTrigger(track.trigger) &&
     track.keyframes.length >= 2 &&
     track.keyframes.every(
       (keyframe, index) =>
@@ -142,6 +156,7 @@ function isValidAnimationTrack(track: AnimationTrack): boolean {
 }
 
 function isValidTrigger(trigger: AnimationTrigger): boolean {
+  if (typeof trigger !== 'object' || trigger === null) return false
   return (
     trigger.type === 'on-enter' ||
     trigger.type === 'with-previous' ||

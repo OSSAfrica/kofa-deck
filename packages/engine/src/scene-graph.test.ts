@@ -786,6 +786,30 @@ test('a track waiting for a click shows its first keyframe until the click', asy
   assert.equal(timelineEnd(slide), 0, 'nothing scheduled before the click')
 })
 
+test('exit posing is phase-local and does not add click steps', async () => {
+  const { clickStepCount, poseSlide, settledPose, timelineEnd } =
+    await import('./scene-graph.ts')
+  const enter = anim('enter', 'a', 'opacity', 0, 1, {
+    type: 'on-click',
+    sequence: 1,
+  })
+  const exit = {
+    ...anim('exit', 'a', 'opacity', 1, 0, { type: 'with-previous' }),
+    phase: 'exit' as const,
+  }
+  const slide = slideWith([box('a')], [enter, exit])
+
+  assert.equal(clickStepCount(slide), 1)
+  assert.equal(timelineEnd(slide), 0, 'the enter click is not scheduled yet')
+  assert.equal(timelineEnd(slide, { clickTimes: [2000] }), 3000)
+  assert.equal(timelineEnd(slide, { clickTimes: [2000] }, 'exit'), 1000)
+
+  const settled = settledPose(slide)
+  assert.equal(nodeIn(settled, 'a').transform.opacity, 1)
+  const exiting = poseSlide(settled, 500, { clickTimes: [0] }, 'exit')
+  assert.equal(nodeIn(exiting, 'a').transform.opacity, 0.5)
+})
+
 test('the last track wins, missing targets are skipped, and untouched nodes keep identity', async () => {
   const { poseSlide } = await import('./scene-graph.ts')
   const other = box('other', { x: 400 })

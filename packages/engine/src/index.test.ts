@@ -329,6 +329,69 @@ test('a first with-previous or after-previous track starts when the slide enters
   }
 })
 
+test('exit tracks schedule from their own phase, independently of enter tracks', () => {
+  const enterClick: AnimationTrack = {
+    ...fadeTrack,
+    id: 'enter-click',
+    trigger: { type: 'on-click', sequence: 1 },
+  }
+  const firstExit: AnimationTrack = {
+    ...fadeTrack,
+    id: 'first-exit',
+    phase: 'exit',
+    trigger: { type: 'with-previous' },
+  }
+  const nextExit: AnimationTrack = {
+    ...fadeTrack,
+    id: 'next-exit',
+    phase: 'exit',
+    trigger: { type: 'after-previous' },
+  }
+  const timeline = { tracks: [enterClick, firstExit, nextExit] }
+
+  assert.deepEqual(resolveTimelineStartTimes(timeline, { clickTimes: [2000] }), {
+    'enter-click': 2000,
+  })
+  assert.deepEqual(
+    resolveTimelineStartTimes(timeline, { clickTimes: [2000] }, 'exit'),
+    { 'first-exit': 0, 'next-exit': 1100 },
+  )
+  assert.deepEqual(
+    resolveTimelineStartTimes(
+      {
+        tracks: [enterClick, { ...firstExit, trigger: { type: 'after-previous' } }],
+      },
+      { clickTimes: [2000] },
+      'exit',
+    ),
+    { 'first-exit': 0 },
+  )
+  assert.deepEqual(
+    evaluateTimelineAt(timeline, 600, { clickTimes: [2000] }, 'exit').map(
+      (sample) => sample.trackId,
+    ),
+    ['first-exit', 'next-exit'],
+  )
+})
+
+test('exit tracks reject on-enter and on-click triggers at evaluation time', () => {
+  for (const trigger of [
+    { type: 'on-enter' } as const,
+    { type: 'on-click', sequence: 1 } as const,
+  ]) {
+    const invalidExit = {
+      ...fadeTrack,
+      phase: 'exit' as const,
+      trigger,
+    }
+
+    assert.deepEqual(
+      evaluateTimelineAt({ tracks: [invalidExit] }, 500, { clickTimes: [0] }, 'exit'),
+      [],
+    )
+  }
+})
+
 test('invalid animation tracks do not produce a sample', () => {
   const invalidTrack = {
     ...fadeTrack,

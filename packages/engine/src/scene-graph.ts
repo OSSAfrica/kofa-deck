@@ -12,6 +12,7 @@ import {
   evaluateAnimationTrack,
   resolveTimelineStartTimes,
   type AnimatableProperty,
+  type AnimationPhase,
   type AnimationTrack,
   type TimelineSchedule,
 } from './motion.ts'
@@ -908,24 +909,32 @@ const firstKeyframe = (track: AnimationTrack) => track.keyframes[0]?.value
 /**
  * The slide as it looks at `timeMs` of its timeline, given the click times so
  * far. A pure copy: the saved slide is never changed. x, y and rotation
- * keyframes are offsets from the authored transform; opacity (and any other
- * property) is absolute. A track that hasn't started yet, such as one waiting
- * for a click, shows its first keyframe. Tracks apply in order, so the last
- * one wins for a shared property. Missing targets are skipped. Locked nodes
- * Scale keyframes multiply authored scale (which defaults to 1). Opacity is
- * absolute. Locked nodes still animate, and groups are not refitted, so animating one child never
- * moves its siblings. Untouched slides and subtrees keep their identity.
+ * keyframes are offsets from the authored transform; scale keyframes multiply
+ * authored scale (which defaults to 1); opacity is absolute. A track that
+ * hasn't started yet, such as one waiting for a click, shows its first
+ * keyframe. Tracks apply in order, so the last one wins for a shared property.
+ * Missing targets are skipped. Locked nodes still animate, and groups are not
+ * refitted, so animating one child never moves its siblings. Untouched slides
+ * and subtrees keep their identity.
  */
 export function poseSlide(
   slide: Slide,
   timeMs: number,
   schedule: TimelineSchedule = { clickTimes: [] },
+  phase: AnimationPhase = 'enter',
 ): Slide {
   const tracks = slide.timeline?.tracks ?? []
   if (tracks.length === 0) return slide
-  const starts = resolveTimelineStartTimes(slide.timeline, schedule)
+  const starts = resolveTimelineStartTimes(slide.timeline, schedule, phase)
   const values = new Map<string, Partial<Record<AnimatableProperty, number>>>()
   for (const track of tracks) {
+    if ((track.phase ?? 'enter') !== phase) continue
+    if (
+      phase === 'exit' &&
+      track.trigger.type !== 'with-previous' &&
+      track.trigger.type !== 'after-previous'
+    )
+      continue
     const start = starts[track.id]
     const value =
       start === undefined
@@ -977,7 +986,9 @@ export function poseSlide(
 export function clickStepCount(slide: Slide): number {
   const sequences = new Set(
     (slide.timeline?.tracks ?? []).flatMap((track) =>
-      track.trigger.type === 'on-click' ? [track.trigger.sequence] : [],
+      (track.phase ?? 'enter') === 'enter' && track.trigger.type === 'on-click'
+        ? [track.trigger.sequence]
+        : [],
     ),
   )
   return sequences.size
@@ -987,11 +998,13 @@ export function clickStepCount(slide: Slide): number {
 export function timelineEnd(
   slide: Slide,
   schedule: TimelineSchedule = { clickTimes: [] },
+  phase: AnimationPhase = 'enter',
 ): number {
   const tracks = slide.timeline?.tracks ?? []
   if (tracks.length === 0) return 0
-  const starts = resolveTimelineStartTimes(slide.timeline, schedule)
+  const starts = resolveTimelineStartTimes(slide.timeline, schedule, phase)
   return tracks.reduce((end, track) => {
+    if ((track.phase ?? 'enter') !== phase) return end
     const start = starts[track.id]
     return start === undefined
       ? end
