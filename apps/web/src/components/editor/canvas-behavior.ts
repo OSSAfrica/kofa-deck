@@ -231,8 +231,15 @@ export const canvasPrimitive = definePrimitive({
       window.addEventListener('blur', stop)
     }
 
+    /** True when `id` is selected together with other elements. */
+    const isPartOfSelection = (id: string) => {
+      const { selectedIds } = context.store.get()
+      return selectedIds.length > 1 && selectedIds.includes(id)
+    }
+
     return {
       selection,
+      isPartOfSelection,
       startMarquee,
       pansFrom,
       holdSpace,
@@ -357,6 +364,18 @@ export const canvasPrimitive = definePrimitive({
             })
           } else if (event.metaKey || event.ctrlKey) {
             api.selection.toggle(props.id, details)
+          } else if (api.isPartOfSelection(props.id)) {
+            // Pressing an element that is already one of several selected keeps
+            // them all, so dragging moves them together. A click that doesn't
+            // drag narrows the selection to this element, as in Figma.
+            const startX = event.clientX
+            const startY = event.clientY
+            const release = (upEvent: PointerEvent) => {
+              window.removeEventListener('pointerup', release, true)
+              if (Math.hypot(upEvent.clientX - startX, upEvent.clientY - startY) < 3)
+                api.selection.choose(props.id, details)
+            }
+            window.addEventListener('pointerup', release, true)
           } else {
             api.selection.choose(props.id, details)
           }

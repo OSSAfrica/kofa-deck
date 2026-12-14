@@ -523,3 +523,53 @@ test('the viewport zoom API changes the canvas scale', () => {
     cleanup()
   }
 })
+
+test('pressing an element already in a multi-selection keeps the selection; a click narrows it', async () => {
+  const cleanup = installDom()
+  const selections: string[][] = []
+  const moved: Record<
+    string,
+    { x: number; y: number; width: number; height: number }
+  >[] = []
+  const view = mount(
+    canvasPrimitive,
+    {
+      boxes: {
+        one: { x: 10, y: 10, width: 20, height: 20 },
+        two: { x: 40, y: 10, width: 20, height: 20 },
+      },
+      selectedIds: ['one', 'two'],
+      lockedIds: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+      onBoxesChange: (boxes) => moved.push(boxes),
+      onSelectedIdsChange: (ids) => selections.push(ids),
+      onViewportChange: () => {},
+    },
+    '<root><frame><world><box id="one"/><box id="two"/></world></frame></root>',
+  )
+  try {
+    await view.drag(view.part('box', 'two')!, { by: { x: 30, y: 0 } })
+    await view.settle()
+    assert.deepEqual(selections, [], 'dragging keeps both selected')
+    assert.equal(moved.length, 1, 'and moves')
+
+    const press = (type: string) =>
+      view
+        .part('box', 'two')!
+        .dispatchEvent(
+          new window.PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            pointerId: 2,
+          }),
+        )
+    press('pointerdown')
+    press('pointerup')
+    await view.settle()
+    assert.deepEqual(selections, [['two']], 'a click selects just that element')
+  } finally {
+    view.unmount()
+    cleanup()
+  }
+})
