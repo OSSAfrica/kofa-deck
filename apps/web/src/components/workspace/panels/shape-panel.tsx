@@ -1,10 +1,19 @@
-import type { ShapeNode, StickyNoteNode } from '@kofa/engine'
+import {
+  findFont,
+  fontRegistry,
+  primaryFamily,
+  type ShapeNode,
+  type StickyNoteNode,
+} from '@kofa/engine'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
@@ -203,6 +212,7 @@ export function StickyNotePanel({
   canGroup: boolean
 }) {
   const shadow = node.shadow ?? { preset: 'none' as const, strength: 35 }
+  const selectedFont = findFont(node.typography.fontFamily)
   const typography = (patch: Partial<StickyNoteNode['typography']>) =>
     onChange({ ...node, typography: { ...node.typography, ...patch } })
   return (
@@ -271,12 +281,52 @@ export function StickyNotePanel({
         />
       </InlineField>
       <Field label="Font">
-        <Input
-          aria-label="Font family"
+        <Select
           value={node.typography.fontFamily}
-          onChange={(event) => typography({ fontFamily: event.currentTarget.value })}
-          className="h-8 text-xs"
-        />
+          onValueChange={(fontFamily) => fontFamily && typography({ fontFamily })}
+        >
+          <SelectTrigger aria-label="Font family" className="h-9 w-full text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {!selectedFont ? (
+              <>
+                <SelectGroup>
+                  <SelectLabel>Current</SelectLabel>
+                  <SelectItem value={node.typography.fontFamily}>
+                    {primaryFamily(node.typography.fontFamily)}
+                  </SelectItem>
+                </SelectGroup>
+                <SelectSeparator />
+              </>
+            ) : null}
+            {(
+              [
+                ['bundled', 'Core'],
+                ['catalogue', 'Catalogue'],
+                ['system', 'System'],
+              ] as const
+            ).map(([source, label]) => {
+              const fonts = fontRegistry.filter((font) => font.source === source)
+              if (fonts.length === 0) return null
+
+              return (
+                <SelectGroup key={source}>
+                  <SelectLabel>{label}</SelectLabel>
+                  {fonts.map((font) => (
+                    <SelectItem
+                      key={font.id}
+                      value={font.stack}
+                      style={{ fontFamily: font.stack }}
+                    >
+                      {font.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )
+            })}
+          </SelectContent>
+        </Select>
         <div className="flex items-center gap-2">
           <ColorPicker
             compact
