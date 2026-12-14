@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { getAssetStore } from '@/lib/assets/asset-storage'
 import { addMediaLibraryAssets, mediaLibraryAssetIds } from '@/lib/assets/media-library'
@@ -315,9 +316,15 @@ export function MediaPicker({
               ) : null}
               <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
                 {loading ? (
-                  <p className="py-12 text-center text-sm text-[var(--foreground-muted)]">
-                    Loading your library…
-                  </p>
+                  // Measured from the loaded library: the same grid, 4:3 tiles.
+                  <SkeletonRegion
+                    label="Loading your library…"
+                    className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+                  >
+                    {Array.from({ length: 8 }, (_, index) => (
+                      <Skeleton key={index} className="aspect-[4/3] rounded-lg" />
+                    ))}
+                  </SkeletonRegion>
                 ) : loadError ? (
                   <p
                     role="alert"

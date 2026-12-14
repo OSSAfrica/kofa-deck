@@ -1,0 +1,63 @@
+/*
+ * Skeletons: placeholders sized like the content they stand in for.
+ *
+ * - They appear only after 120 ms, so fast loads never flash one.
+ * - A soft light sweeps across them at a constant pace. It moves with a
+ *   transform, so it stays smooth while the page is busy loading.
+ * - With reduced motion, the sweep stops and the placeholder stays still.
+ */
+@keyframes kd-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes kd-skeleton-sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 100% 0;
+  }
+}
+
+.kd-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-muted);
+  animation: kd-skeleton-in 220ms var(--ease-out) 120ms backwards;
+}
+
+.kd-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  translate: -100% 0;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.6) 50%,
+    transparent 100%
+  );
+  animation: kd-skeleton-sweep 1.6s linear infinite;
+}
+
+/* On a darker surface, the sweep is a lighter tint of it. */
+.kd-skeleton[data-tone='dark'] {
+  background-color: rgb(255 255 255 / 0.06);
+}
+.kd-skeleton[data-tone='dark']::after {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.08) 50%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kd-skeleton::after {
+    animation: none;
+    display: none;
+  }
+}

@@ -19,6 +19,7 @@ import {
 } from '@ui-sdk/react/menu'
 import { settledPose } from '@kofa/engine'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import {
   createDeck,
@@ -50,6 +51,7 @@ const newId = () => crypto.randomUUID()
 export function DeckLibrary() {
   const navigate = useNavigate()
   const [library, setLibrary] = useState<Library>({ state: 'loading' })
+  useRememberedDeckCount('decks' in library ? library.decks.length : null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ReadyDeck | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -158,7 +160,7 @@ export function DeckLibrary() {
         ) : null}
 
         {library.state === 'loading' ? (
-          <p className="text-sm text-[var(--foreground-muted)]">Opening your decks…</p>
+          <DeckGridSkeleton />
         ) : library.state === 'error' ? (
           <p role="alert" className="text-sm text-[var(--accent-strong)]">
             {library.message}
@@ -168,7 +170,7 @@ export function DeckLibrary() {
         ) : (
           <ul
             aria-label="Decks"
-            className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5"
+            className="kd-fade-in grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5"
           >
             {library.decks.map((deck) =>
               deck.state === 'ready' ? (
@@ -394,5 +396,64 @@ function RenameField({
       }}
       className="w-full rounded border border-[var(--ring)] bg-[var(--background)] px-1.5 py-0.5 text-sm font-medium outline-none"
     />
+  )
+}
+
+const DECK_COUNT_KEY = 'kofa/library/last-count'
+
+/** Remembers how many decks there were, so the next skeleton shows as many cards. */
+function useRememberedDeckCount(count: number | null) {
+  useEffect(() => {
+    if (count === null) return
+    try {
+      globalThis.localStorage?.setItem(DECK_COUNT_KEY, String(count))
+    } catch {
+      // Private browsing may refuse storage; the skeleton falls back to 3 cards.
+    }
+  }, [count])
+}
+
+/**
+ * Deck cards as placeholders, measured from the real cards: the same grid,
+ * a 16:9 thumbnail, a title line and a details line. As many as there were
+ * decks last time, so the grid doesn't change shape when they arrive.
+ */
+function DeckGridSkeleton() {
+  const [count, setCount] = useState(3)
+  useEffect(() => {
+    try {
+      const last = Number(globalThis.localStorage?.getItem(DECK_COUNT_KEY))
+      if (Number.isInteger(last) && last > 0) setCount(Math.min(8, last))
+    } catch {
+      // Keep the default.
+    }
+  }, [])
+  return (
+    <SkeletonRegion label="Opening your decks…">
+      <ul
+        aria-hidden="true"
+        className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5"
+      >
+        {Array.from({ length: count }, (_, index) => (
+          <li
+            key={index}
+            className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2"
+          >
+            <Skeleton className="aspect-video w-full rounded-lg" />
+            <div className="flex items-start gap-2 px-1 pb-1 pt-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex h-5 items-center">
+                  <Skeleton className="h-3 w-3/5 rounded" />
+                </div>
+                <div className="mt-0.5 flex h-4 items-center">
+                  <Skeleton className="h-2.5 w-2/5 rounded" />
+                </div>
+              </div>
+              <div className="size-7 shrink-0" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </SkeletonRegion>
   )
 }

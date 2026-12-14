@@ -1,5 +1,6 @@
 'use client'
 
+import { Skeleton } from '@/components/ui/skeleton'
 import { useEffect, useMemo, useState } from 'react'
 import {
   cssFont,
@@ -536,7 +537,7 @@ function DomImage({ node, className }: { node: ImageNode; className?: string }) 
             transformOrigin: 'center center',
           }}
         />
-      ) : (
+      ) : asset.state === 'missing' ? (
         <div
           role={node.alt ? 'img' : undefined}
           aria-label={node.alt || 'Image unavailable'}
@@ -548,14 +549,30 @@ function DomImage({ node, className }: { node: ImageNode; className?: string }) 
             placeItems: 'center',
             overflow: 'hidden',
             border: '1px dashed var(--border)',
-            background: 'var(--muted)',
-            color: 'var(--muted-foreground)',
+            background: 'var(--surface-muted)',
+            color: 'var(--foreground-muted)',
             fontSize: 12,
             transform: scale === 1 ? undefined : `scale(${scale})`,
             transformOrigin: 'center center',
           }}
         >
-          {asset.state === 'missing' ? 'Image unavailable' : 'Loading image…'}
+          Image unavailable
+        </div>
+      ) : (
+        // Still loading: a skeleton the size of the image's frame.
+        <div
+          role={node.alt ? 'img' : undefined}
+          aria-label={node.alt || undefined}
+          aria-hidden={node.alt ? undefined : true}
+          aria-busy="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            transform: scale === 1 ? undefined : `scale(${scale})`,
+            transformOrigin: 'center center',
+          }}
+        >
+          <Skeleton className="size-full rounded-none" />
         </div>
       )}
     </div>

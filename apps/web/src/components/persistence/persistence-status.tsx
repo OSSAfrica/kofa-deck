@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { WorkspaceSkeleton } from '@/components/workspace/workspace-skeleton'
 import { useNetworkState, useVisibilityChange } from '@uidotdev/usehooks'
 import {
   AlertTriangle,
@@ -232,15 +233,9 @@ function Banner({
   )
 }
 
+/** The editor while its deck opens: a skeleton measured from the loaded editor. */
 export function WorkspaceLoading() {
-  return (
-    <div
-      className="flex h-dvh items-center justify-center bg-[var(--background)] text-xs text-[var(--foreground-faint)]"
-      aria-busy="true"
-    >
-      Opening your deck…
-    </div>
-  )
+  return <WorkspaceSkeleton />
 }
 
 function useNow(intervalMs: number | null) {
