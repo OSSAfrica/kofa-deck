@@ -130,7 +130,7 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 11
+  schemaVersion: 12
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -139,7 +139,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 11,
+  schemaVersion: 12,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
@@ -336,3 +336,4 @@ export * from './animation-presets.ts'
 export * from './slide-transitions.ts'
 export * from './documents.ts'
 export * from './table.ts'
+export * from './continuity-match.ts'

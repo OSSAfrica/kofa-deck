@@ -6,7 +6,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 11
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 12
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -87,6 +87,38 @@ export const presentationMigrations: readonly Migration[] = [
     // amendment). Both are optional, so existing tables are unchanged.
     from: 10,
     migrate: (document) => ({ ...document, schemaVersion: 11 }),
+  },
+  {
+    // 11 → 12: automatic continuity matching (ADR 0021). Smart move now
+    // matches automatically unless told otherwise, so transitions authored
+    // before keep matching explicit links only.
+    from: 11,
+    migrate: (document) => {
+      const manual = (transition: unknown) =>
+        isObject(transition) &&
+        transition.type === 'smart-move' &&
+        transition.match === undefined
+          ? { ...transition, match: 'manual' }
+          : transition
+      const deck = document as Record<string, unknown>
+      const slides = Array.isArray(deck.slides) ? deck.slides : undefined
+      return {
+        ...document,
+        schemaVersion: 12,
+        ...(deck.defaultTransition !== undefined
+          ? { defaultTransition: manual(deck.defaultTransition) }
+          : {}),
+        ...(slides
+          ? {
+              slides: slides.map((slide) =>
+                isObject(slide) && slide.transition !== undefined
+                  ? { ...slide, transition: manual(slide.transition) }
+                  : slide,
+              ),
+            }
+          : {}),
+      }
+    },
   },
 ]
 
@@ -358,7 +390,8 @@ function isValidTransition(value: unknown): boolean {
     TRANSITION_TYPES.has(value.type as string) &&
     (value.direction === undefined || DIRECTIONS.has(value.direction as string)) &&
     (value.durationMs === undefined || isPositive(value.durationMs)) &&
-    (value.easing === undefined || EASINGS.has(value.easing as string))
+    (value.easing === undefined || EASINGS.has(value.easing as string)) &&
+    (value.match === undefined || value.match === 'auto' || value.match === 'manual')
   )
 }
 

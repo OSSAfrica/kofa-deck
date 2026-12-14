@@ -213,6 +213,7 @@ import { TablePicker } from './table-picker'
 import { TableStrips, type TableStripAction } from './table-strips'
 import { TableCellEditor, tableCellAtPoint, type TableCell } from './table-cell-editor'
 import { TablePanel } from './panels/table-panel'
+import { ContinuityPanel } from './panels/continuity-panel'
 import { fitChangedTables } from '@/lib/tables/fit'
 import { tableMeasureFor } from '@/lib/tables/measure'
 import { ChartPanel } from './panels/chart-panel'
@@ -557,8 +558,6 @@ export function WorkspaceEditor({
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [chartDataOpen, setChartDataOpen] = useState(false)
   const [chartDataController] = useState(createResizableController)
-  const [continuityTargetId, setContinuityTargetId] = useState('')
-  useEffect(() => setContinuityTargetId(''), [selectedNodeId, selectedSlideId])
   useEffect(() => setTitleDraft(document.title), [document.title])
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
@@ -752,20 +751,6 @@ export function WorkspaceEditor({
     const entry = findNode(slide.root, id)
     return !!entry && !isEffectivelyLocked(entry)
   })
-  const continuityMatches = selectedNode?.continuityId
-    ? document.slides.flatMap((item) =>
-        item.id === slide.id
-          ? []
-          : [...walkNodes(item.root)]
-              .filter((entry) => entry.node.continuityId === selectedNode.continuityId)
-              .map((entry) => ({ slide: item, node: entry.node })),
-      )
-    : []
-  const continuityTargets = document.slides
-    .filter((item) => item.id !== slide.id)
-    .flatMap((item) =>
-      [...walkNodes(item.root)].map((entry) => ({ slide: item, node: entry.node })),
-    )
   const selectedTextNode = selectedNode?.type === 'text' ? selectedNode : null
   const currentTextSelection =
     selectedTextNode && textSelection.nodeId === selectedTextNode.id
@@ -2209,14 +2194,6 @@ export function WorkspaceEditor({
     },
     [commitDocument],
   )
-
-  const linkSelectedNode = () => {
-    if (!selectedNode || !continuityTargetId) return
-    commitDocument((current) =>
-      linkContinuity(current, selectedNode.id, continuityTargetId),
-    )
-    setContinuityTargetId('')
-  }
 
   const unlinkSelectedNode = () => {
     if (!selectedNode) return
@@ -3696,76 +3673,17 @@ export function WorkspaceEditor({
                             />
                           ) : null}
 
-                          <section
-                            className={panelStyles.section}
-                            aria-labelledby="continuity-heading"
-                          >
-                            <h3
-                              id="continuity-heading"
-                              className={panelStyles.sectionTitle}
-                            >
-                              Continuity
-                            </h3>
-                            {selectedNode.continuityId ? (
-                              <div className="space-y-2">
-                                <p className={panelStyles.helper}>
-                                  {continuityMatches.length > 0
-                                    ? `Linked to ${continuityMatches.map(({ slide: targetSlide, node }) => `${targetSlide.title} · ${node.name}`).join(', ')}`
-                                    : 'Linked, with no matching layer on another slide'}
-                                </p>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={unlinkSelectedNode}
-                                >
-                                  <Link size={13} weight="Outline" />
-                                  Unlink
-                                </Button>
-                              </div>
-                            ) : continuityTargets.length > 0 ? (
-                              <div className="space-y-2">
-                                <label className={panelStyles.field}>
-                                  <span>Link to a layer on another slide</span>
-                                  <Select
-                                    value={continuityTargetId || undefined}
-                                    onValueChange={setContinuityTargetId}
-                                  >
-                                    <SelectTrigger
-                                      aria-label="Layer to link on another slide"
-                                      className="h-9 text-xs"
-                                    >
-                                      <SelectValue placeholder="Choose a layer" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {continuityTargets.map(
-                                        ({ slide: targetSlide, node }) => (
-                                          <SelectItem key={node.id} value={node.id}>
-                                            {targetSlide.title} · {node.name}
-                                          </SelectItem>
-                                        ),
-                                      )}
-                                    </SelectContent>
-                                  </Select>
-                                </label>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={!continuityTargetId}
-                                  onClick={linkSelectedNode}
-                                >
-                                  <Link size={13} weight="Outline" />
-                                  Link layers
-                                </Button>
-                              </div>
-                            ) : (
-                              <p className={panelStyles.helper}>
-                                Add another slide with layers to create a continuity
-                                link.
-                              </p>
-                            )}
-                          </section>
+                          <ContinuityPanel
+                            document={document}
+                            slide={slide}
+                            node={selectedNode}
+                            onLink={(targetId) =>
+                              commitDocument((current) =>
+                                linkContinuity(current, selectedNode.id, targetId),
+                              )
+                            }
+                            onUnlink={unlinkSelectedNode}
+                          />
 
                           {selectedNode.type === 'text' && (
                             <section

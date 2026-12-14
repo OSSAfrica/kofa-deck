@@ -28,6 +28,11 @@ export type SlideTransition = {
   direction?: TransitionDirection
   durationMs?: number
   easing?: Easing
+  /**
+   * For Smart move: `auto` also pairs layers that are evidently the same;
+   * `manual` pairs explicit links only (ADR 0021). Absent means `auto`.
+   */
+  match?: 'auto' | 'manual'
 }
 
 export const slideTransitionTypes: readonly SlideTransitionType[] = [

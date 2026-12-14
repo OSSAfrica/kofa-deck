@@ -15,6 +15,7 @@ import {
   type TransitionDirection,
 } from '@kofa/engine'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import {
   advancedLabels,
   animationSpeedLabels,
@@ -82,6 +83,8 @@ export function TransitionControl({
       type: type === 'auto' ? 'push' : type,
       direction,
       durationMs,
+      // Keep a Smart move's matching choice when speed or timing changes.
+      ...(chosen?.match ? { match: chosen.match } : {}),
       ...patch,
     })
   }
@@ -167,6 +170,24 @@ export function TransitionControl({
             })}
           </div>
         </Row>
+      ) : null}
+
+      {type === 'smart-move' ? (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className={panelStyles.fieldLabel}>Match layers automatically</span>
+            <Switch
+              aria-label="Match layers automatically"
+              checked={(chosen?.match ?? 'auto') === 'auto'}
+              onCheckedChange={(on) => update({ match: on ? 'auto' : 'manual' })}
+            />
+          </div>
+          <p className={panelStyles.helper}>
+            {(chosen?.match ?? 'auto') === 'auto'
+              ? 'Layers with the same text, picture or name morph without linking. Layers you link yourself always pair.'
+              : 'Only layers you link in the Continuity section morph; the rest fade.'}
+          </p>
+        </div>
       ) : null}
 
       {type !== 'auto' && type !== 'none' ? (

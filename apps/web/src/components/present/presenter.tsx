@@ -236,6 +236,8 @@ export function Presenter({
           durationMs,
           easing: chosen.easing ?? 'ease-in-out',
           textLines,
+          // ADR 0021: Smart move matches automatically unless set to manual.
+          match: chosen.match ?? 'auto',
         })
         setTransition({ kind: 'continuity', to, plan, startedAt: time, durationMs })
       } else {

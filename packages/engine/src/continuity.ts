@@ -9,6 +9,11 @@ import type {
 import { findNodeInDocument, flattenScene, type LeafNode } from './scene-graph.ts'
 import { evaluateAnimationTrack, type Easing } from './motion.ts'
 import { normalizeRuns, type TextRun } from './rich-text.ts'
+import {
+  autoMatchLeaves,
+  type ContinuityMatchMode,
+  type ContinuityMatchReason,
+} from './continuity-match.ts'
 
 /**
  * Cross-slide continuity ("smart animate"): nodes that share a `continuityId`
@@ -29,12 +34,19 @@ export type ContinuityOptions = {
    * mid-transition. Without it, matched text morphs and may reflow.
    */
   textLines?: (node: TextNode) => string[]
+  /**
+   * `auto` also pairs unlinked layers that are evidently the same (ADR 0021);
+   * `manual`, the default here, pairs explicit links only.
+   */
+  match?: ContinuityMatchMode
 }
 
 export type MatchedPair = {
   continuityId: string
   from: LeafNode
   to: LeafNode
+  /** Why the two layers were paired: an explicit link, or an automatic rule. */
+  reason: ContinuityMatchReason
   /**
    * Properties that cannot be interpolated and differ, for example text
    * content or font family. When any are listed, the pair crossfades two
@@ -132,10 +144,29 @@ export function planContinuity(
       continuityId,
       from: source,
       to: destination,
+      reason: 'linked',
       crossfade: nonInterpolable(source, destination, options.textLines),
     })
     matchedSources.add(source)
     matchedDestinations.add(destination)
+  }
+
+  if (options.match === 'auto') {
+    const automatic = autoMatchLeaves(
+      fromLeaves.filter((node) => !matchedSources.has(node)),
+      toLeaves.filter((node) => !matchedDestinations.has(node)),
+    )
+    for (const { from: source, to: destination, reason } of automatic) {
+      matched.push({
+        continuityId: `auto:${source.id}:${destination.id}`,
+        from: source,
+        to: destination,
+        reason,
+        crossfade: nonInterpolable(source, destination, options.textLines),
+      })
+      matchedSources.add(source)
+      matchedDestinations.add(destination)
+    }
   }
 
   return {

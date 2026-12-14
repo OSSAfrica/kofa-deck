@@ -16,6 +16,7 @@ export type AdvancedSectionId =
   | 'text.spacing'
   | 'animate.timing'
   | 'transition.timing'
+  | 'continuity.manual'
   | (string & {})
 
 type AdvancedSectionsState = {

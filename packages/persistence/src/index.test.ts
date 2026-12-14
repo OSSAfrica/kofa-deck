@@ -1080,3 +1080,43 @@ test('a schema 10 deck opens at schema 11 with its content unchanged', async () 
   assert.equal(loaded?.migrated, true)
   assert.deepEqual(loaded?.document, rendererFixture)
 })
+
+test('a schema 11 deck opens at schema 12 with its Smart move transitions kept manual', async () => {
+  const adapter = createMemoryAdapter()
+  const [first, ...rest] = rendererFixture.slides
+  const v11 = {
+    ...rendererFixture,
+    schemaVersion: 11,
+    defaultTransition: { type: 'smart-move', durationMs: 700 },
+    slides: [
+      { ...first!, transition: { type: 'smart-move', durationMs: 500 } },
+      ...rest.map((slide) => ({
+        ...slide,
+        transition: { type: 'push', direction: 'left' },
+      })),
+    ],
+  } as unknown as VersionedDocument
+  await createDocumentStore({ adapter, migrate: createMigrator(11, [], 11) }).save(v11)
+  const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
+  assert.equal(loaded?.migrated, true)
+  assert.deepEqual(loaded?.document.defaultTransition, {
+    type: 'smart-move',
+    durationMs: 700,
+    match: 'manual',
+  })
+  assert.equal(loaded?.document.slides[0]?.transition?.match, 'manual')
+  for (const slide of loaded?.document.slides.slice(1) ?? []) {
+    assert.equal(slide.transition?.match, undefined)
+  }
+})
+
+test('the validator accepts auto and manual matching, and nothing else', () => {
+  const withMatch = (match: unknown) =>
+    ({
+      ...rendererFixture,
+      defaultTransition: { type: 'smart-move', match },
+    }) as unknown as PresentationDocument
+  assert.equal(isPresentationDocument(withMatch('auto')), true)
+  assert.equal(isPresentationDocument(withMatch('manual')), true)
+  assert.equal(isPresentationDocument(withMatch('magic')), false)
+})
