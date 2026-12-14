@@ -13,6 +13,7 @@ import { ColorPicker } from '@/components/ui/color-picker'
 import { Switch } from '@/components/ui/switch'
 import type { HotkeyChord } from '@tanstack/react-hotkeys'
 import { ShortcutTip } from '@/components/ui/shortcut'
+import { cn } from '@/lib/utils'
 import { panelStyles } from './panel-styles'
 import {
   Field,
@@ -207,6 +208,49 @@ export function StickyNotePanel({
   return (
     <PanelSection title="Sticky note">
       <ArrangeControls onArrange={onArrange} onGroup={onGroup} canGroup={canGroup} />
+      <Field label="Style">
+        <div
+          role="radiogroup"
+          aria-label="Sticky note style"
+          className="grid grid-cols-3 gap-2"
+        >
+          {(
+            [
+              ['plain', 'Default'],
+              ['pinned', 'Pinned'],
+              ['peeled', 'Peeled'],
+            ] as const
+          ).map(([style, label]) => (
+            <button
+              key={style}
+              type="button"
+              role="radio"
+              aria-checked={(node.style ?? 'plain') === style}
+              onClick={() => onChange({ ...node, style })}
+              className={cn(
+                'flex min-w-0 flex-col items-center gap-1.5 rounded-md border px-2 py-2 text-[10px] text-[var(--foreground-muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                (node.style ?? 'plain') === style
+                  ? 'border-[var(--accent)] bg-[var(--accent)]/[0.06] text-[var(--foreground)]'
+                  : 'border-[var(--border)] hover:border-[var(--foreground-faint)]',
+              )}
+            >
+              <span className="relative block h-6 w-8 rounded-[2px] shadow-[0_1px_2px_rgba(0,0,0,0.14)]">
+                <span
+                  className="absolute inset-0 rounded-[2px]"
+                  style={{ background: node.fill }}
+                />
+                {style === 'pinned' ? (
+                  <span className="absolute left-1/2 top-0.5 size-2 -translate-x-1/2 rounded-full border border-[#8b3737] bg-[#c34e49] shadow-sm" />
+                ) : null}
+                {style === 'peeled' ? (
+                  <span className="absolute right-0 top-0 size-2.5 border-b border-l border-black/15 bg-white/80 [clip-path:polygon(100%_0,100%_100%,0_0)]" />
+                ) : null}
+              </span>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      </Field>
       <Field label="Content">
         <Textarea
           className="min-h-20 w-full resize-y p-2 text-xs"

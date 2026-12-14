@@ -15,6 +15,7 @@ import {
 } from '@kofa/engine'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeSvg, shadowFilter } from './shape-artwork'
+import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
 
 type TextLayoutResult =
   | { kind: 'plain'; layout: TextLayout; fontSize: number }
@@ -348,6 +349,7 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
 
 function DomSticky({ node }: { node: Extract<SceneNode, { type: 'sticky' }> }) {
   const scale = node.transform.scale ?? 1
+  const insets = stickyNoteInsets(node.style)
   const textNode: TextNode = {
     ...node,
     type: 'text',
@@ -356,8 +358,8 @@ function DomSticky({ node }: { node: Extract<SceneNode, { type: 'sticky' }> }) {
       ...node.transform,
       x: 0,
       y: 0,
-      width: Math.max(1, node.transform.width - 32),
-      height: Math.max(1, node.transform.height - 24),
+      width: Math.max(1, node.transform.width - insets.left - insets.right),
+      height: Math.max(1, node.transform.height - insets.top - insets.bottom),
       zIndex: 0,
       rotation: 0,
       opacity: 1,
@@ -385,17 +387,29 @@ function DomSticky({ node }: { node: Extract<SceneNode, { type: 'sticky' }> }) {
         style={{
           position: 'absolute',
           inset: 0,
-          background: node.fill,
           filter: shadowFilter(node.shadow),
           transform: scale === 1 ? undefined : `scale(${scale})`,
           transformOrigin: 'center center',
         }}
       >
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full overflow-visible"
+          viewBox={`0 0 ${node.transform.width} ${node.transform.height}`}
+          preserveAspectRatio="none"
+        >
+          <StickyNoteArtwork
+            fill={node.fill}
+            style={node.style}
+            width={node.transform.width}
+            height={node.transform.height}
+          />
+        </svg>
         <div
           style={{
             position: 'absolute',
             inset: 0,
-            padding: '12px 16px',
+            padding: `${insets.top}px ${insets.right}px ${insets.bottom}px ${insets.left}px`,
             display: 'flex',
             alignItems:
               node.verticalAlign === 'middle'

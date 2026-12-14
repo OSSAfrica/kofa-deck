@@ -138,6 +138,8 @@ function isValidShapeStyle(value: unknown): boolean {
 
 function isValidSticky(value: Record<string, unknown>): boolean {
   return (
+    (value.style === undefined ||
+      ['plain', 'pinned', 'peeled'].includes(value.style as string)) &&
     typeof value.text === 'string' &&
     typeof value.fill === 'string' &&
     typeof value.textColor === 'string' &&

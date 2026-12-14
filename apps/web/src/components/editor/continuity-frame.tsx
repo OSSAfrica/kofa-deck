@@ -13,6 +13,10 @@ import {
   shadowFilter,
   shapeViewBox,
 } from '@/components/editor/shape-artwork'
+import {
+  StickyNoteArtwork,
+  stickyNoteInsets,
+} from '@/components/editor/sticky-note-artwork'
 
 /**
  * Draws one continuity frame (ADR 0005): the frame's layers are world-space
@@ -41,23 +45,7 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
             ) : item.type === 'image' ? (
               <SvgImage node={item} />
             ) : item.type === 'sticky' ? (
-              <>
-                <rect x={x} y={y} width={width} height={height} fill={item.fill} />
-                <SvgText
-                  node={{
-                    ...item,
-                    type: 'text',
-                    fill: item.textColor,
-                    transform: {
-                      ...item.transform,
-                      x: x + 14,
-                      y: y + 12,
-                      width: Math.max(1, width - 28),
-                      height: Math.max(1, height - 24),
-                    },
-                  }}
-                />
-              </>
+              <StickyNoteLayer item={item} x={x} y={y} width={width} height={height} />
             ) : (
               <svg
                 x={x}
@@ -73,6 +61,52 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
           </g>
         )
       })}
+    </>
+  )
+}
+
+function StickyNoteLayer({
+  item,
+  x,
+  y,
+  width,
+  height,
+}: {
+  item: Extract<ContinuityFrame['layers'][number]['node'], { type: 'sticky' }>
+  x: number
+  y: number
+  width: number
+  height: number
+}) {
+  const insets = stickyNoteInsets(item.style)
+  return (
+    <>
+      <StickyNoteArtwork
+        fill={item.fill}
+        style={item.style}
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+      />
+      <SvgText
+        node={{
+          ...item,
+          type: 'text',
+          fill: item.textColor,
+          transform: {
+            ...item.transform,
+            x: x + insets.left,
+            y:
+              y +
+              (item.verticalAlign === 'middle'
+                ? Math.max(insets.top, height * 0.2)
+                : insets.top),
+            width: Math.max(1, width - insets.left - insets.right),
+            height: Math.max(1, height - insets.top - insets.bottom),
+          },
+        }}
+      />
     </>
   )
 }

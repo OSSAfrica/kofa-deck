@@ -491,6 +491,7 @@ function nonInterpolable(
     if (a !== b && mixRadius(from, to, 0) === undefined) differs.push('borderRadius')
   }
   if (from.type === 'sticky' && to.type === 'sticky') {
+    if ((from.style ?? 'plain') !== (to.style ?? 'plain')) differs.push('style')
     if (from.text !== to.text) differs.push('text')
     if (from.textColor !== to.textColor) differs.push('textColor')
     if (from.typography.fontFamily !== to.typography.fontFamily)

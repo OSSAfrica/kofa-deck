@@ -58,6 +58,8 @@ export type ShapeStyle = {
 }
 export type StickyNoteNode = BaseSceneNode & {
   type: 'sticky'
+  /** Optional visual treatment; missing values use the original plain note. */
+  style?: 'plain' | 'pinned' | 'peeled'
   text: string
   fill: string
   textColor: string

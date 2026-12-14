@@ -3,6 +3,7 @@ import type { ImageNode, SceneNode } from '@kofa/engine'
 import { SvgText } from '@/components/editor/text-renderers'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeArtwork, shadowFilter, shapeViewBox } from './shape-artwork'
+import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
 
 /**
  * Recursive SVG rendering of scene nodes (ADR 0008). Groups become nested
@@ -111,16 +112,21 @@ export const SvgSceneNode = memo(function SvgSceneNode({
   }
 
   if (node.type === 'sticky') {
+    const insets = stickyNoteInsets(node.style)
     const textNode = {
       ...node,
       type: 'text' as const,
       fill: node.textColor,
       transform: {
         ...node.transform,
-        x: x + 16,
-        y: y + (node.verticalAlign === 'middle' ? height * 0.2 : 12),
-        width: Math.max(1, width - 32),
-        height: Math.max(1, height - 24),
+        x: x + insets.left,
+        y:
+          y +
+          (node.verticalAlign === 'middle'
+            ? Math.max(insets.top, height * 0.2)
+            : insets.top),
+        width: Math.max(1, width - insets.left - insets.right),
+        height: Math.max(1, height - insets.top - insets.bottom),
       },
     }
     return (
@@ -138,7 +144,14 @@ export const SvgSceneNode = memo(function SvgSceneNode({
         }
         className={onSelectNode ? 'cursor-pointer' : undefined}
       >
-        <rect x={x} y={y} width={width} height={height} fill={node.fill} />
+        <StickyNoteArtwork
+          fill={node.fill}
+          style={node.style}
+          x={x}
+          y={y}
+          width={width}
+          height={height}
+        />
         <SvgText node={textNode} />
       </g>
     )

@@ -3850,18 +3850,24 @@ function createLayerItems(nodes: readonly SceneNode[]): TreeItemData[] {
 }
 
 /**
- * The scene with one node hidden: the text being edited is drawn by its
- * transparent editor instead, so it never shows twice.
+ * Hides the scene's duplicate text while editing. Sticky notes keep their
+ * paper and decoration under the transparent textarea.
  */
 function hideNode(nodes: SceneNode[], nodeId: string | null): SceneNode[] {
   if (!nodeId) return nodes
-  return nodes.map((node) =>
-    node.id === nodeId
-      ? { ...node, visible: false }
-      : node.type === 'group'
-        ? { ...node, children: hideNode(node.children, nodeId) }
-        : node,
-  )
+  return nodes.map((node) => {
+    if (node.id === nodeId) {
+      // Keep the sticky paper and its decoration under the transparent text
+      // editor while hiding only the rendered copy of its text.
+      if (node.type === 'sticky')
+        return { ...node, text: '', runs: [], paragraphs: [], visible: true }
+      return { ...node, visible: false }
+    }
+
+    return node.type === 'group'
+      ? { ...node, children: hideNode(node.children, nodeId) }
+      : node
+  })
 }
 
 type LayerMenuPayload = { nodeId: string }
