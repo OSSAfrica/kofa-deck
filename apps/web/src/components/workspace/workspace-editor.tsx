@@ -234,7 +234,15 @@ const SHAPE_COLORS = [
   { name: 'Mint', value: '#a9e9c2' },
 ] as const
 
-function ShapePreview({ geometry, fill }: { geometry: ShapeGeometry; fill: string }) {
+function ShapePreview({
+  geometry,
+  fill,
+  large = false,
+}: {
+  geometry: ShapeGeometry
+  fill: string
+  large?: boolean
+}) {
   const node: ShapeNode = {
     id: 'shape-preview',
     type: 'shape',
@@ -257,7 +265,11 @@ function ShapePreview({ geometry, fill }: { geometry: ShapeGeometry; fill: strin
     },
   }
   return (
-    <svg aria-hidden="true" viewBox="0 0 100 100" className="size-9 overflow-visible">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 100"
+      className={`${large ? 'h-12 w-24' : 'size-9'} overflow-visible`}
+    >
       <ShapeArtwork node={node} />
     </svg>
   )
@@ -268,26 +280,38 @@ function ShapeCatalogGrid({
   fill,
   outlined,
   columns = 6,
+  large = false,
   onAdd,
 }: {
   options: readonly { kind: ShapeGeometry; label: string }[]
   fill: string
   outlined: boolean
-  columns?: 5 | 6
+  columns?: 3 | 5 | 6
+  large?: boolean
   onAdd: (geometry: ShapeGeometry, outline: boolean, label: string) => void
 }) {
   return (
-    <div className={`grid ${columns === 5 ? 'grid-cols-5' : 'grid-cols-6'} gap-1`}>
+    <div
+      className={`grid ${columns === 3 ? 'grid-cols-3' : columns === 5 ? 'grid-cols-5' : 'grid-cols-6'} gap-1`}
+    >
       {options.map(({ kind, label }) => (
         <Button
           key={kind}
           type="button"
           variant="ghost"
-          className="h-16 flex-col gap-1 px-1 text-[9px]"
+          className={
+            large
+              ? 'h-24 flex-col gap-2 px-2 text-xs font-medium'
+              : 'h-16 flex-col gap-1 px-1 text-[9px]'
+          }
           aria-label={`Add ${outlined ? 'outlined ' : ''}${label}`}
           onClick={() => onAdd(kind, outlined, label)}
         >
-          <ShapePreview geometry={kind} fill={outlined ? 'transparent' : fill} />
+          <ShapePreview
+            geometry={kind}
+            fill={outlined ? 'transparent' : fill}
+            large={large}
+          />
           {label}
         </Button>
       ))}
@@ -2559,7 +2583,8 @@ export function WorkspaceEditor({
                         options={BUTTON_SHAPES}
                         fill={shapeFill}
                         outlined={false}
-                        columns={5}
+                        columns={3}
+                        large
                         onAdd={(kind, outline, name) => {
                           addNode('shape', {
                             shape: kind,
@@ -2577,7 +2602,8 @@ export function WorkspaceEditor({
                         options={BUTTON_SHAPES}
                         fill={shapeFill}
                         outlined
-                        columns={5}
+                        columns={3}
+                        large
                         onAdd={(kind, _outline, name) => {
                           addNode('shape', {
                             shape: kind,
