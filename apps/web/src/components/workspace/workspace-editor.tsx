@@ -90,6 +90,16 @@ import {
   updateNodeDeep,
   walkNodes,
   worldBounds,
+  worldMatrix,
+  invert,
+  applyToPoint,
+  normalizeAngle,
+  resizeRotatedFrame,
+  rotateVector,
+  snapRotation,
+  type FrameHandle,
+  type NodeEntry,
+  type RotatedFrame,
   worldDeltaToParent,
   type History,
   type HistoryCommitOptions,
@@ -183,6 +193,7 @@ import { imageFilesFrom } from '@/lib/assets/ingest'
 import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
 import { ImageCropEditor } from './image-crop-editor'
+import { RotateZones, RotatedResizeHandle } from './rotation-handles'
 import { PanelSection } from './panels/panel-parts'
 import { TransitionControl } from './panels/transition-control'
 import {
@@ -428,6 +439,38 @@ const editorTextCss = (
     letterSpacing: `${style.letterSpacing}px`,
     lineHeight: `${style.fontSize * style.lineHeight}px`,
   }
+}
+
+/** Total rotation of a node's ancestors, in degrees. */
+const parentRotation = (entry: NodeEntry) =>
+  entry.parents.reduce((total, parent) => total + parent.transform.rotation, 0)
+
+/**
+ * A node's frame on the canvas: its own size, unrotated, centred where it is
+ * drawn. The canvas box is rotated with CSS, so its outline, handles and
+ * hit area follow the element's actual shape.
+ */
+function worldFrame(entry: NodeEntry) {
+  const bounds = worldBounds(entry)
+  const { width, height } = entry.node.transform
+  return {
+    x: bounds.x + bounds.width / 2 - width / 2,
+    y: bounds.y + bounds.height / 2 - height / 2,
+    width,
+    height,
+  }
+}
+
+/** A world point in the node's parent space (the slide, or its group). */
+function worldToParent(entry: NodeEntry, point: { x: number; y: number }) {
+  const parent = entry.parents.at(-1)
+  if (!parent) return point
+  const parentEntry: NodeEntry = {
+    node: parent,
+    parents: entry.parents.slice(0, -1),
+    path: entry.path.slice(0, -1),
+  }
+  return applyToPoint(invert(worldMatrix(parentEntry)), point)
 }
 
 const isLineNode = (node: SceneNode) =>
@@ -1278,6 +1321,23 @@ export function WorkspaceEditor({
    */
   const [appearingIds, setAppearingIds] = useState<ReadonlySet<string>>(() => new Set())
   const appearTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  /** Rotation and rotated-resize drags (canvas): one undo step each. */
+  const rotateGesture = useRef<{
+    nodeId: string
+    world: number
+    parent: number
+  } | null>(null)
+  const frameGesture = useRef<{
+    nodeId: string
+    handle: FrameHandle
+    frame: RotatedFrame
+  } | null>(null)
+  const [rotationBadge, setRotationBadge] = useState<{
+    angle: number
+    x: number
+    y: number
+  } | null>(null)
   const settleIn = useCallback((ids: readonly string[]) => {
     if (appearTimer.current) clearTimeout(appearTimer.current)
     setAppearingIds(new Set(ids))
@@ -2102,7 +2162,7 @@ export function WorkspaceEditor({
   const boxes = useMemo(
     () =>
       Object.fromEntries(
-        visibleEntries.map((entry) => [entry.node.id, worldBounds(entry)]),
+        visibleEntries.map((entry) => [entry.node.id, worldFrame(entry)]),
       ),
     [visibleEntries],
   )
@@ -2527,6 +2587,101 @@ export function WorkspaceEditor({
         node.type === 'image' ? { ...node, fit: 'cover', crop } : node,
       ),
     )
+
+  const setWorldRotation = (nodeId: string, parent: number, world: number) =>
+    commitEdit((current) =>
+      updateNodeDeep(current, nodeId, (node) => ({
+        ...node,
+        transform: { ...node.transform, rotation: normalizeAngle(world - parent) },
+      })),
+    )
+
+  const startRotate = (entry: NodeEntry) => {
+    editGroup.current = false
+    const parent = parentRotation(entry)
+    rotateGesture.current = {
+      nodeId: entry.node.id,
+      parent,
+      world: parent + entry.node.transform.rotation,
+    }
+  }
+
+  const applyRotate = (
+    change:
+      | { swept: number; shift: boolean; pointer: { x: number; y: number } }
+      | { step: number },
+  ) => {
+    const gesture = rotateGesture.current
+    if (!gesture) return
+    if ('step' in change) {
+      setWorldRotation(gesture.nodeId, gesture.parent, gesture.world + change.step)
+      return
+    }
+    const world = snapRotation(gesture.world + change.swept, { shift: change.shift })
+    setRotationBadge({ angle: world, x: change.pointer.x, y: change.pointer.y })
+    setWorldRotation(gesture.nodeId, gesture.parent, world)
+  }
+
+  const endRotate = () => {
+    rotateGesture.current = null
+    setRotationBadge(null)
+    editGroup.current = false
+  }
+
+  const startFrameResize = (entry: NodeEntry, handle: FrameHandle) => {
+    editGroup.current = false
+    const bounds = worldBounds(entry)
+    frameGesture.current = {
+      nodeId: entry.node.id,
+      handle,
+      frame: {
+        center: { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
+        width: entry.node.transform.width,
+        height: entry.node.transform.height,
+        rotation: parentRotation(entry) + entry.node.transform.rotation,
+      },
+    }
+  }
+
+  /** Resizes a rotated element along its own axes, from a drag in screen pixels. */
+  const applyFrameResize = (
+    delta: { x: number; y: number },
+    modifiers: { lockAspect: boolean; fromCenter: boolean },
+  ) => {
+    const gesture = frameGesture.current
+    if (!gesture) return
+    const zoom = Math.max(0.05, viewport.zoom)
+    const next = resizeRotatedFrame(
+      gesture.frame,
+      gesture.handle,
+      { x: delta.x / zoom, y: delta.y / zoom },
+      modifiers,
+    )
+    commitEdit((current) => {
+      const root = current.slides.find((item) => item.id === slide.id)?.root
+      const entry = root ? findNode(root, gesture.nodeId) : undefined
+      if (!entry) return current
+      const size = { width: Math.round(next.width), height: Math.round(next.height) }
+      const sized =
+        entry.node.type === 'group'
+          ? resizeGroup(current, gesture.nodeId, size)
+          : resizeNode(current, gesture.nodeId, size)
+      const center = worldToParent(entry, next.center)
+      return updateNodeDeep(sized, gesture.nodeId, (node) => ({
+        ...node,
+        transform: {
+          ...node.transform,
+          x: Math.round(center.x - size.width / 2),
+          y: Math.round(center.y - size.height / 2),
+        },
+      }))
+    })
+  }
+
+  const endFrameResize = () => {
+    frameGesture.current = null
+    editGroup.current = false
+  }
 
   const handleTableStrip = (nodeId: string, action: TableStripAction) => {
     editGroup.current = false
@@ -3208,6 +3363,9 @@ export function WorkspaceEditor({
                                         style={{
                                           zIndex: node.transform.zIndex,
                                           background: 'transparent',
+                                          rotate: rotation
+                                            ? `${rotation}deg`
+                                            : undefined,
                                         }}
                                         className={cn(
                                           selected
@@ -3229,6 +3387,20 @@ export function WorkspaceEditor({
                                             const rect =
                                               event.currentTarget.getBoundingClientRect()
                                             const zoom = Math.max(0.05, viewport.zoom)
+                                            // The click, in the table's own unrotated space.
+                                            const local = rotateVector(
+                                              {
+                                                x:
+                                                  (event.clientX -
+                                                    (rect.left + rect.width / 2)) /
+                                                  zoom,
+                                                y:
+                                                  (event.clientY -
+                                                    (rect.top + rect.height / 2)) /
+                                                  zoom,
+                                              },
+                                              -rotation,
+                                            )
                                             const layout = layoutTable(
                                               node,
                                               node.transform,
@@ -3236,13 +3408,8 @@ export function WorkspaceEditor({
                                             )
                                             const cell = tableCellAtPoint(
                                               layout,
-                                              (event.clientX - rect.left) / zoom -
-                                                (bounds.width - node.transform.width) /
-                                                  2,
-                                              (event.clientY - rect.top) / zoom -
-                                                (bounds.height -
-                                                  node.transform.height) /
-                                                  2,
+                                              local.x + node.transform.width / 2,
+                                              local.y + node.transform.height / 2,
                                             )
                                             selectNode(node.id)
                                             editGroup.current = false
@@ -3371,17 +3538,12 @@ export function WorkspaceEditor({
                                             wrap={node.typography.wrap ? 'soft' : 'off'}
                                             value={node.text}
                                             style={{
-                                              left:
-                                                (bounds.width - node.transform.width) /
-                                                2,
-                                              top:
-                                                (bounds.height -
-                                                  node.transform.height) /
-                                                2,
+                                              // The canvas box is the node's own frame and
+                                              // already turns with it.
+                                              left: 0,
+                                              top: 0,
                                               width: node.transform.width,
                                               height: node.transform.height,
-                                              transform: `rotate(${rotation}deg)`,
-                                              transformOrigin: 'center center',
                                               padding: node.type === 'sticky' ? 14 : 0,
                                               background: 'transparent',
                                               caretColor: 'var(--accent)',
@@ -3451,8 +3613,49 @@ export function WorkspaceEditor({
                                           />
                                         ) : null}
                                         {selected &&
+                                        selectedNodeIds.length === 1 &&
+                                        croppingImageId !== node.id &&
+                                        !locked &&
+                                        !editingTextId &&
+                                        editingCell?.nodeId !== node.id &&
+                                        !previewFrame ? (
+                                          <RotateZones
+                                            name={node.name}
+                                            rotation={rotation}
+                                            zoom={viewport.zoom}
+                                            onStart={() => startRotate(entry)}
+                                            onRotate={applyRotate}
+                                            onEnd={endRotate}
+                                          />
+                                        ) : null}
+                                        {selected &&
                                           selectedNodeIds.length === 1 &&
                                           croppingImageId !== node.id &&
+                                          normalizeAngle(rotation) !== 0 &&
+                                          resizeHandlesFor(node).map(
+                                            ({ edge, label, position }) => (
+                                              <RotatedResizeHandle
+                                                key={edge}
+                                                handle={edge}
+                                                label={`Resize ${node.name} from the ${label}`}
+                                                rotation={rotation}
+                                                className={
+                                                  isLineNode(node)
+                                                    ? `absolute z-10 size-3.5 rounded-full border-2 border-[var(--accent)] bg-white shadow ${position}`
+                                                    : `absolute z-10 size-3 rounded-sm border border-white bg-[var(--accent)] shadow ${position}`
+                                                }
+                                                onStart={() =>
+                                                  startFrameResize(entry, edge)
+                                                }
+                                                onResize={applyFrameResize}
+                                                onEnd={endFrameResize}
+                                              />
+                                            ),
+                                          )}
+                                        {selected &&
+                                          selectedNodeIds.length === 1 &&
+                                          croppingImageId !== node.id &&
+                                          normalizeAngle(rotation) === 0 &&
                                           resizeHandlesFor(node).map(
                                             ({ edge, label, position }) => (
                                               <CanvasHandle
@@ -3517,6 +3720,18 @@ export function WorkspaceEditor({
                         </Menu>
                       </div>
                     </div>
+                    {rotationBadge ? (
+                      <div
+                        aria-live="polite"
+                        className="pointer-events-none fixed z-[90] rounded-md bg-[var(--foreground)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--background)] shadow"
+                        style={{
+                          left: rotationBadge.x + 16,
+                          top: rotationBadge.y + 16,
+                        }}
+                      >
+                        {Math.round(rotationBadge.angle)}°
+                      </div>
+                    ) : null}
                   </CanvasRoot>
                 </section>
               </ResizablePanel>
