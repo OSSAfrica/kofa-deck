@@ -372,6 +372,9 @@ type ShapePreset = ShapeGeometry
 type ShapeCategory = 'Essential' | 'Lines' | 'Sticky notes' | 'Buttons' | 'Process'
 
 /** The right-hand rail: clicking the open tab hides its panel. */
+/** A panel tab (size-10, 40 px) plus the 4 px gap to the next. */
+const TAB_STEP_PX = 44
+
 const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] = [
   { panel: 'design', label: 'Design', Icon: Sliders },
   { panel: 'layers', label: 'Layers', Icon: Layers },
@@ -4569,17 +4572,37 @@ export function WorkspaceEditor({
           className="flex min-h-0 w-[52px] shrink-0 flex-col items-center gap-1 border-l border-[var(--border)] bg-[var(--surface)] py-3 max-[760px]:hidden"
         >
           <TooltipProvider delayDuration={300}>
-            {/* One highlight slides to the active tab (spatial consistency);
-                it stands still under reduced motion. */}
+            {/* One highlight slides to the active tab (spatial consistency).
+                It carries white copies of the icons, which slide back by the
+                same amount, so they always sit exactly on the real icons: an
+                icon turns white only where the highlight covers it, and no
+                icon changes colour on its own. Under reduced motion, neither
+                slides. */}
             <div className="relative flex flex-col gap-1">
-              <span
+              <div
                 aria-hidden="true"
-                className="segmented-highlight pointer-events-none absolute left-0 top-0 z-0 size-10 rounded-md bg-[var(--accent)]"
+                className="segmented-highlight pointer-events-none absolute left-0 top-0 z-20 size-10 overflow-hidden rounded-md bg-[var(--accent)]"
                 style={{
                   visibility: activePanelIndex >= 0 ? 'visible' : 'hidden',
-                  transform: `translateY(calc(${Math.max(0, activePanelIndex)} * (100% + 0.25rem)))`,
+                  transform: `translateY(${Math.max(0, activePanelIndex) * TAB_STEP_PX}px)`,
                 }}
-              />
+              >
+                <div
+                  className="segmented-highlight flex flex-col gap-1 text-white"
+                  style={{
+                    transform: `translateY(${-Math.max(0, activePanelIndex) * TAB_STEP_PX}px)`,
+                  }}
+                >
+                  {PANEL_TABS.map(({ panel, Icon }) => (
+                    <span
+                      key={panel}
+                      className="grid size-10 shrink-0 place-items-center"
+                    >
+                      <Icon size={17} weight="Filled" />
+                    </span>
+                  ))}
+                </div>
+              </div>
               {PANEL_TABS.map(({ panel, label, Icon }) => {
                 const open = activePanel === panel
                 return (
@@ -4591,13 +4614,10 @@ export function WorkspaceEditor({
                         size="icon"
                         aria-label={label}
                         aria-pressed={open}
-                        className={cn(
-                          'relative z-10 size-10',
-                          open && 'text-white hover:bg-transparent hover:text-white',
-                        )}
+                        className="relative z-10 size-10"
                         onClick={() => togglePanel(panel)}
                       >
-                        <Icon size={17} weight={open ? 'Filled' : 'Outline'} />
+                        <Icon size={17} weight="Outline" />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="left">
