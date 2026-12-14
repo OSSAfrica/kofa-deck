@@ -163,6 +163,7 @@ export const SvgSceneNode = memo(function SvgSceneNode({
         overflow="hidden"
         opacity={opacity}
         transform={rotate}
+        style={{ color: '#282925' }}
         onClick={
           onSelectNode
             ? (event) => {

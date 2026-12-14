@@ -73,6 +73,7 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
                 height={height}
                 viewBox={`0 0 ${width} ${height}`}
                 overflow="hidden"
+                style={{ color: '#282925' }}
               >
                 <text
                   x={12}
