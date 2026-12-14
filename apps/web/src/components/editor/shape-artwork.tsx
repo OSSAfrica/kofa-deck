@@ -18,15 +18,15 @@ export function ShapeArtwork({ node }: { node: ShapeNode }) {
   const dash = dashArray(stroke?.style, strokeWidth || 3)
   const filter = shadowFilter(node.style?.shadow)
   const box = node.transform
-  const authoredRadius = node.style?.borderRadius
-  const parsedRadius = authoredRadius ? Number.parseFloat(authoredRadius) : 0
-  const radius = authoredRadius?.trim().endsWith('%')
-    ? parsedRadius
-    : (parsedRadius / Math.max(1, Math.min(box.width, box.height))) * 100
-  const cornerRadius = Math.min(
-    47,
-    Math.max(0, geometry === 'rounded-rectangle' ? radius || 16 : radius),
-  )
+  // Rectangles and pills are drawn in real pixels (see shapeViewBox), so
+  // their corners are true circular arcs, whatever the box's proportions.
+  const inset = strokeWidth > 0 ? strokeWidth / 2 : 0
+  const pixelRect = {
+    x: inset,
+    y: inset,
+    width: Math.max(0, box.width - inset * 2),
+    height: Math.max(0, box.height - inset * 2),
+  }
   const common = {
     fill,
     stroke: strokeWidth > 0 ? strokeColor : undefined,
@@ -41,8 +41,21 @@ export function ShapeArtwork({ node }: { node: ShapeNode }) {
   switch (geometry) {
     case 'ellipse':
       return <ellipse cx="50" cy="50" rx="47" ry="47" {...common} />
-    case 'pill':
-      return <rect x="3" y="15" width="94" height="70" rx="35" {...common} />
+    case 'pill': {
+      // A capsule 70% of the box's height, centred, with round ends.
+      const height = Math.max(0, box.height * 0.7 - inset * 2)
+      return (
+        <rect
+          x={inset}
+          y={(box.height - height) / 2}
+          width={pixelRect.width}
+          height={height}
+          rx={height / 2}
+          ry={height / 2}
+          {...common}
+        />
+      )
+    }
     case 'tag':
       return <polygon points="3,15 76,15 97,50 76,85 3,85" {...common} />
     case 'right-arrow':
@@ -81,10 +94,12 @@ export function ShapeArtwork({ node }: { node: ShapeNode }) {
         />
       )
     case 'rounded-rectangle':
-      return <rect x="3" y="3" width="94" height="94" rx={cornerRadius} {...common} />
-    case 'rectangle':
+    case 'rectangle': {
+      const radius = Math.max(0, shapeCornerRadius(node) - inset)
+      return <rect {...pixelRect} rx={radius} ry={radius} {...common} />
+    }
     default:
-      return <rect x="3" y="3" width="94" height="94" rx={cornerRadius} {...common} />
+      return <rect x="3" y="3" width="94" height="94" {...common} />
   }
 }
 
@@ -111,8 +126,40 @@ type StrokeStyle = NonNullable<ShapeStyle['stroke']>['style']
  * drawing to their box. A line is drawn at its real size instead, so making it
  * longer never stretches its stroke or its arrowheads.
  */
+/** Geometries drawn at their real pixel size rather than stretched. */
+const PIXEL_GEOMETRIES = new Set(['line', 'rectangle', 'rounded-rectangle', 'pill'])
+
+/** A rounded rectangle without a radius of its own uses this share of its shorter side. */
+const DEFAULT_ROUNDING = 0.16
+
+/** The largest corner radius a box can show: half its shorter side. */
+export function maxCornerRadius(node: Pick<ShapeNode, 'transform'>) {
+  return Math.max(0, Math.min(node.transform.width, node.transform.height) / 2)
+}
+
+/**
+ * A rectangle's corner radius in pixels, as drawn: the authored radius (in
+ * pixels, or a percentage of the shorter side), or the rounded rectangle's
+ * default, never more than half the shorter side. An authored 0 is square.
+ */
+export function shapeCornerRadius(
+  node: Pick<ShapeNode, 'geometry' | 'style' | 'transform'>,
+) {
+  const max = maxCornerRadius(node)
+  const authored = node.style?.borderRadius?.trim()
+  if (authored === undefined || authored === '') {
+    return node.geometry === 'rounded-rectangle'
+      ? Math.round(Math.min(max * 2 * DEFAULT_ROUNDING, max))
+      : 0
+  }
+  const value = Number.parseFloat(authored)
+  if (!Number.isFinite(value) || value <= 0) return 0
+  const pixels = authored.endsWith('%') ? (value / 100) * max * 2 : value
+  return Math.min(pixels, max)
+}
+
 export function shapeViewBox(node: ShapeNode) {
-  if (node.geometry !== 'line') return '0 0 100 100'
+  if (!PIXEL_GEOMETRIES.has(node.geometry ?? 'rectangle')) return '0 0 100 100'
   const { width, height } = node.transform
   return `0 0 ${Math.max(1, width)} ${Math.max(1, height)}`
 }

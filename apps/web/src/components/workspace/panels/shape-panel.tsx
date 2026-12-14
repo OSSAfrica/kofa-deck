@@ -19,6 +19,8 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ColorPicker } from '@/components/ui/color-picker'
+import { Slider } from '@/components/ui/slider'
+import { maxCornerRadius, shapeCornerRadius } from '@/components/editor/shape-artwork'
 import { Switch } from '@/components/ui/switch'
 import type { HotkeyChord } from '@tanstack/react-hotkeys'
 import { ShortcutTip } from '@/components/ui/shortcut'
@@ -165,22 +167,12 @@ export function ShapePanel({
       {node.geometry === 'rectangle' ||
       node.geometry === 'rounded-rectangle' ||
       !node.geometry ? (
-        <InlineField label="Corner radius">
-          <Input
-            type="number"
-            min={0}
-            max={120}
-            aria-label="Corner radius"
-            value={Number.parseFloat(node.style?.borderRadius ?? '0') || 0}
-            onChange={(event) =>
-              updateStyle({
-                ...node.style,
-                borderRadius: `${Math.max(0, Number(event.currentTarget.value) || 0)}px`,
-              })
-            }
-            className="h-8 w-20 text-right text-xs tabular-nums"
-          />
-        </InlineField>
+        <CornerRadiusField
+          node={node}
+          onChange={(radius) =>
+            updateStyle({ ...node.style, borderRadius: `${radius}px` })
+          }
+        />
       ) : null}
 
       <OpacityField
@@ -756,5 +748,55 @@ function LineFields({
         </div>
       </InlineField>
     </>
+  )
+}
+
+/**
+ * Corner radius in pixels, as drawn: a slider up to half the shorter side
+ * (fully round ends) and a number field. Shows the radius the shape really
+ * has, including a rounded rectangle's default; 0 is square.
+ */
+function CornerRadiusField({
+  node,
+  onChange,
+}: {
+  node: ShapeNode
+  onChange: (radius: number) => void
+}) {
+  const max = Math.floor(maxCornerRadius(node))
+  const value = Math.round(shapeCornerRadius(node))
+  const set = (next: number) =>
+    onChange(Math.min(max, Math.max(0, Math.round(Number.isFinite(next) ? next : 0))))
+  return (
+    <Field label="Corner radius">
+      <div className="flex items-center gap-3">
+        <Slider
+          aria-label="Corner radius"
+          min={0}
+          max={Math.max(1, max)}
+          step={1}
+          value={[value]}
+          onValueChange={([next]) => set(next ?? 0)}
+          className="flex-1"
+        />
+        <label className="relative w-[4.25rem] shrink-0">
+          <span className="sr-only">Corner radius in pixels</span>
+          <Input
+            type="number"
+            min={0}
+            max={max}
+            value={value}
+            onChange={(event) => set(Number(event.currentTarget.value))}
+            className="h-8 pr-6 text-right text-xs tabular-nums"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--foreground-muted)]"
+          >
+            px
+          </span>
+        </label>
+      </div>
+    </Field>
   )
 }
