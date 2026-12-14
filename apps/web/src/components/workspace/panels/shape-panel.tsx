@@ -243,7 +243,7 @@ export function StickyNotePanel({
                   <span className="absolute left-1/2 top-0.5 size-2 -translate-x-1/2 rounded-full border border-[#8b3737] bg-[#c34e49] shadow-sm" />
                 ) : null}
                 {style === 'peeled' ? (
-                  <span className="absolute right-0 top-0 size-2.5 border-b border-l border-black/15 bg-white/80 [clip-path:polygon(100%_0,100%_100%,0_0)]" />
+                  <span className="absolute -right-0.5 -top-1 h-3 w-4 rotate-[-20deg] rounded-[1px_4px_2px_0] border border-black/20 bg-transparent shadow-[1px_2px_2px_rgba(40,41,37,0.2)]" />
                 ) : null}
               </span>
               <span>{label}</span>

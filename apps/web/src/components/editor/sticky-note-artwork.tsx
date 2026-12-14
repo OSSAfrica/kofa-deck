@@ -53,16 +53,22 @@ export function StickyNoteArtwork({
       {style === 'peeled' ? (
         <g aria-hidden="true">
           <path
-            d={`M ${x + width - 27} ${y} L ${x + width} ${y} L ${x + width} ${y + 27} Z`}
-            fill="rgba(255,255,255,0.72)"
-            stroke="rgba(40,41,37,0.16)"
-            strokeLinejoin="round"
+            d={`M ${x + width - 42} ${y + 2} C ${x + width - 24} ${y + 10}, ${x + width - 10} ${y + 25}, ${x + width} ${y + 42} L ${x + width} ${y + 4} Z`}
+            fill="rgba(40,41,37,0.18)"
           />
           <path
-            d={`M ${x + width - 27} ${y + 1} Q ${x + width - 14} ${y + 12} ${x + width - 1} ${y + 27}`}
+            d={`M ${x + width - 42} ${y + 1} C ${x + width - 25} ${y - 13}, ${x + width - 7} ${y - 8}, ${x + width - 1} ${y + 23}`}
             fill="none"
-            stroke="rgba(40,41,37,0.18)"
-            strokeWidth="1.25"
+            stroke="rgba(40,41,37,0.2)"
+            strokeLinejoin="round"
+            style={{ filter: 'drop-shadow(0 2px 2px rgba(40,41,37,0.18))' }}
+          />
+          <path
+            d={`M ${x + width - 39} ${y + 2} C ${x + width - 24} ${y - 7}, ${x + width - 9} ${y - 3}, ${x + width - 3} ${y + 19}`}
+            fill="none"
+            stroke="rgba(255,255,255,0.92)"
+            strokeWidth="1.5"
+            strokeLinecap="round"
           />
         </g>
       ) : null}
