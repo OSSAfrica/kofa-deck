@@ -157,6 +157,7 @@ import { useAdvancedSection } from '@/state/advanced-sections'
 import { imageFilesFrom } from '@/lib/assets/ingest'
 import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
+import { PanelSection } from './panels/panel-parts'
 import { TransitionControl } from './panels/transition-control'
 import {
   ARRANGE_ACTIONS,
@@ -2646,34 +2647,6 @@ export function WorkspaceEditor({
                     <span className="ml-1 text-[var(--foreground-faint)]">Esc</span>
                   </Button>
                 )}
-                <ShortcutTip label="Group selected layers" hotkey="Mod+G">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-[10px]"
-                    aria-label="Group selected layers"
-                    disabled={selectedNodeIds.length < 2}
-                    onClick={groupSelection}
-                  >
-                    <Group size={14} weight="Outline" />
-                    Group
-                  </Button>
-                </ShortcutTip>
-                <ShortcutTip label="Ungroup selected layer" hotkey="Mod+Shift+G">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-[10px]"
-                    aria-label="Ungroup selected layer"
-                    disabled={
-                      selectedNodeIds.length !== 1 || selectedNode?.type !== 'group'
-                    }
-                    onClick={ungroupSelection}
-                  >
-                    <Layers size={14} weight="Outline" />
-                    Ungroup
-                  </Button>
-                </ShortcutTip>
                 <span className="text-[10px] text-[var(--foreground-faint)]">
                   {document.format.width} × {document.format.height}
                 </span>
@@ -3033,6 +3006,17 @@ export function WorkspaceEditor({
                               </div>
                             ) : null}
                           </section>
+
+                          {selectedNode.type === 'group' ? (
+                            <PanelSection title="Group">
+                              <ArrangeControls
+                                onArrange={arrangeSelectedNode}
+                                onGroup={groupSelection}
+                                canGroup={false}
+                                onUngroup={ungroupSelection}
+                              />
+                            </PanelSection>
+                          ) : null}
 
                           {selectedNode.type === 'image' ? (
                             <ImagePanel

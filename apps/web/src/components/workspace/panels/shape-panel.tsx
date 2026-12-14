@@ -26,6 +26,7 @@ import {
   ArrowUp,
   DownloadSquare,
   Group,
+  Layers,
   TextalignCenter,
   TextalignLeft,
   TextalignRight,
@@ -409,10 +410,13 @@ export function ArrangeControls({
   onArrange,
   onGroup,
   canGroup,
+  onUngroup,
 }: {
   onArrange: (position: ArrangePosition) => void
   onGroup: () => void
   canGroup: boolean
+  /** Given for a selected group: the Group button becomes Ungroup. */
+  onUngroup?: () => void
 }) {
   const item =
     'flex h-8 items-center justify-center gap-1.5 rounded-[5px] px-2 text-[11px] font-medium text-[var(--foreground-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-40'
@@ -436,15 +440,30 @@ export function ArrangeControls({
           </ShortcutTip>
         ))}
       </div>
-      <button
-        type="button"
-        className={`${item} border border-[var(--border)]`}
-        onClick={onGroup}
-        disabled={!canGroup}
-      >
-        <Group size={14} weight="Outline" aria-hidden />
-        Group
-      </button>
+      {onUngroup ? (
+        <ShortcutTip label="Ungroup" hotkey="Mod+Shift+G">
+          <button
+            type="button"
+            className={`${item} border border-[var(--border)]`}
+            onClick={onUngroup}
+          >
+            <Layers size={14} weight="Outline" aria-hidden />
+            Ungroup
+          </button>
+        </ShortcutTip>
+      ) : (
+        <ShortcutTip label="Group" hotkey="Mod+G">
+          <button
+            type="button"
+            className={`${item} border border-[var(--border)]`}
+            onClick={onGroup}
+            disabled={!canGroup}
+          >
+            <Group size={14} weight="Outline" aria-hidden />
+            Group
+          </button>
+        </ShortcutTip>
+      )}
     </div>
   )
 }
