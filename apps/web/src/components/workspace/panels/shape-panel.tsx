@@ -212,13 +212,14 @@ export function StickyNotePanel({
         <div
           role="radiogroup"
           aria-label="Sticky note style"
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-4 gap-1.5"
         >
           {(
             [
               ['plain', 'Default'],
               ['pinned', 'Pinned'],
               ['peeled', 'Peeled'],
+              ['taped', 'Taped'],
             ] as const
           ).map(([style, label]) => (
             <button
@@ -228,7 +229,7 @@ export function StickyNotePanel({
               aria-checked={(node.style ?? 'plain') === style}
               onClick={() => onChange({ ...node, style })}
               className={cn(
-                'flex min-w-0 flex-col items-center gap-1.5 rounded-md border px-2 py-2 text-[10px] text-[var(--foreground-muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                'flex min-w-0 flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[10px] text-[var(--foreground-muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
                 (node.style ?? 'plain') === style
                   ? 'border-[var(--accent)] bg-[var(--accent)]/[0.06] text-[var(--foreground)]'
                   : 'border-[var(--border)] hover:border-[var(--foreground-faint)]',
@@ -244,6 +245,9 @@ export function StickyNotePanel({
                 ) : null}
                 {style === 'peeled' ? (
                   <span className="absolute -right-0.5 -top-1 h-3 w-4 rotate-[-20deg] rounded-[1px_4px_2px_0] border border-black/20 bg-transparent shadow-[1px_2px_2px_rgba(40,41,37,0.2)]" />
+                ) : null}
+                {style === 'taped' ? (
+                  <span className="absolute -top-1 left-1/2 h-2 w-4 -translate-x-1/2 rotate-[-2deg] border border-[#726036]/15 bg-[#f4e5b8]/60 shadow-[0_1px_2px_rgba(40,41,37,0.2)]" />
                 ) : null}
               </span>
               <span>{label}</span>

@@ -2,7 +2,7 @@ import type { StickyNoteNode } from '@kofa/engine'
 
 export function stickyNoteInsets(style: StickyNoteNode['style'] = 'plain') {
   return {
-    top: style === 'pinned' ? 24 : 12,
+    top: style === 'pinned' || style === 'taped' ? 28 : 12,
     right: style === 'peeled' ? 30 : 16,
     bottom: 12,
     left: 16,
@@ -69,6 +69,26 @@ export function StickyNoteArtwork({
             stroke="rgba(255,255,255,0.92)"
             strokeWidth="1.5"
             strokeLinecap="round"
+          />
+        </g>
+      ) : null}
+
+      {style === 'taped' ? (
+        <g
+          aria-hidden="true"
+          style={{ filter: 'drop-shadow(0 1.5px 2px rgba(40,41,37,0.2))' }}
+        >
+          <path
+            d={`M ${center - 23} ${y - 7} L ${center + 23} ${y - 8} L ${center + 25} ${y + 16} L ${center - 21} ${y + 17} Z`}
+            fill="rgba(244,229,184,0.54)"
+            stroke="rgba(114,96,54,0.14)"
+            strokeWidth="0.8"
+          />
+          <path
+            d={`M ${center - 19} ${y - 4} Q ${center} ${y - 5} ${center + 20} ${y - 5}`}
+            fill="none"
+            stroke="rgba(255,255,255,0.38)"
+            strokeWidth="1"
           />
         </g>
       ) : null}
