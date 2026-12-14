@@ -408,7 +408,7 @@ test('dragging the empty canvas draws a selection box instead of panning', async
     await view.settle()
 
     assert.deepEqual(changes, [], 'the view does not move')
-    const last = marquees.findLast((rect) => rect !== null)
+    const last = marquees.filter((rect) => rect !== null).at(-1)
     assert.deepEqual(last && { width: last.width, height: last.height }, {
       width: 40,
       height: 25,

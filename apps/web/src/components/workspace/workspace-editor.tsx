@@ -563,6 +563,7 @@ export function WorkspaceEditor({
   const selectedNodeIds = useWorkspaceStore((state) => state.selectedNodeIds)
   const activeGroupPath = useWorkspaceStore((state) => state.activeGroupPath)
   const activePanel = useWorkspaceStore((state) => state.activePanel)
+  const activePanelIndex = PANEL_TABS.findIndex((tab) => tab.panel === activePanel)
   const viewport = useWorkspaceStore((state) => state.viewport)
   const selectSlide = useWorkspaceStore((state) => state.selectSlide)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
@@ -4568,29 +4569,44 @@ export function WorkspaceEditor({
           className="flex min-h-0 w-[52px] shrink-0 flex-col items-center gap-1 border-l border-[var(--border)] bg-[var(--surface)] py-3 max-[760px]:hidden"
         >
           <TooltipProvider delayDuration={300}>
-            {PANEL_TABS.map(({ panel, label, Icon }) => {
-              const open = activePanel === panel
-              return (
-                <Tooltip key={panel}>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant={open ? 'default' : 'ghost'}
-                      size="icon"
-                      aria-label={label}
-                      aria-pressed={open}
-                      className="size-10"
-                      onClick={() => togglePanel(panel)}
-                    >
-                      <Icon size={17} weight={open ? 'Filled' : 'Outline'} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">
-                    {open ? `Hide ${label}` : label}
-                  </TooltipContent>
-                </Tooltip>
-              )
-            })}
+            {/* One highlight slides to the active tab (spatial consistency);
+                it stands still under reduced motion. */}
+            <div className="relative flex flex-col gap-1">
+              <span
+                aria-hidden="true"
+                className="segmented-highlight pointer-events-none absolute left-0 top-0 z-0 size-10 rounded-md bg-[var(--accent)]"
+                style={{
+                  visibility: activePanelIndex >= 0 ? 'visible' : 'hidden',
+                  transform: `translateY(calc(${Math.max(0, activePanelIndex)} * (100% + 0.25rem)))`,
+                }}
+              />
+              {PANEL_TABS.map(({ panel, label, Icon }) => {
+                const open = activePanel === panel
+                return (
+                  <Tooltip key={panel}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={label}
+                        aria-pressed={open}
+                        className={cn(
+                          'relative z-10 size-10',
+                          open && 'text-white hover:bg-transparent hover:text-white',
+                        )}
+                        onClick={() => togglePanel(panel)}
+                      >
+                        <Icon size={17} weight={open ? 'Filled' : 'Outline'} />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">
+                      {open ? `Hide ${label}` : label}
+                    </TooltipContent>
+                  </Tooltip>
+                )
+              })}
+            </div>
           </TooltipProvider>
         </nav>
       </div>
