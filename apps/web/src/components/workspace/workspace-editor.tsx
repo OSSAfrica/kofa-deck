@@ -296,12 +296,7 @@ function ShapeCatalogGrid({
 }
 
 type ShapePreset = ShapeGeometry
-type ShapeCategory =
-  | 'Essential'
-  | 'Lines'
-  | 'Sticky notes'
-  | 'Buttons and labels'
-  | 'Process'
+type ShapeCategory = 'Essential' | 'Lines' | 'Sticky notes' | 'Buttons' | 'Process'
 
 /** The right-hand rail: clicking the open tab hides its panel. */
 const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] = [
@@ -2463,7 +2458,7 @@ export function WorkspaceEditor({
                       'Essential',
                       'Lines',
                       'Sticky notes',
-                      'Buttons and labels',
+                      'Buttons',
                       'Process',
                     ] as const
                   ).map((category) => (
@@ -2552,10 +2547,10 @@ export function WorkspaceEditor({
                     </>
                   ) : null}
 
-                  {shapeCategory === 'Buttons and labels' ? (
+                  {shapeCategory === 'Buttons' ? (
                     <>
                       <p className="text-xs font-medium text-[var(--foreground-muted)]">
-                        Button and label shapes
+                        Buttons and labels
                       </p>
                       <p className="text-[10px] text-[var(--foreground-muted)]">
                         Add text separately, then group it with the shape.
