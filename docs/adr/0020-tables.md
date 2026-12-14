@@ -20,9 +20,12 @@ browser APIs.
 
 ## Decision
 
-- Add a versioned `TableNode` to the presentation document. It stores:
+- Add a versioned `TableNode` to the presentation document. It is a
+  `BaseSceneNode` plus table data, so name, transform, visibility, locking and
+  opacity use the existing scene model. It stores:
   - `cells`: rows of plain-text cells (`string[][]`), every row the same length;
-  - `columnWidths`: one fraction per column, summing to 1;
+  - `columnWidths`: one finite positive fraction per column, summing to 1
+    within a small floating-point tolerance;
   - text style for the whole table: font family, size, weight, colour,
     horizontal alignment and vertical alignment;
   - `fill` for cell backgrounds (or `transparent`);
@@ -33,16 +36,20 @@ browser APIs.
   Opacity, position, rotation, grouping, layers and animation come from the
   ordinary node transform and timeline, as for charts (ADR 0018).
 - **Rows grow to fit their text.** Each row is at least an even share of the
-  table's authored height, and grows to fit its tallest cell. The table's
-  drawn height is the sum of its rows. A pure engine function lays a table
-  out (cell boxes and wrapped lines) from a text measurer, through the shared
-  text layout (ADR 0002). The editor, Present, thumbnails and PDF all draw that
-  layout, so a table looks the same everywhere.
-- **Limits:** 1 to 20 rows and 1 to 12 columns; cell text up to 2,000
-  characters.
+  table's current height and grows to fit its tallest cell. The pure engine
+  layout function returns cell boxes, wrapped lines and the resulting table
+  height using a renderer-supplied text measurer and the shared text layout
+  (ADR 0002). When an edit makes the content taller, the editor updates
+  `transform.height` in the same document edit. That keeps selection, hit
+  testing, groups and rendering aligned with the drawn table. The editor,
+  Present, thumbnails and PDF consume the same layout rules.
+- **Limits:** 1 to 20 rows and 1 to 12 columns; at most 2,000 characters in a
+  cell and 48,000 characters across the table. The total cap bounds layout
+  work for a maximally sized grid.
 - **Schema 10**, with an identity migration from schema 9. The save guard
-  checks the grid's shape, the limits, that widths are positive and sum to 1,
-  and colours and text styles.
+  checks a nonempty rectangular grid, row/column and text limits, finite
+  positive widths whose sum is within tolerance of 1, and valid colours and
+  text styles. Controls enforce the same limits when changing dimensions.
 - **Editing, first slice:**
   - a **Table** tool in the toolbar opens a Pitch-style hover grid (8 × 6)
     labelled "Insert 4 × 2 table", which inserts an empty table of that size;
@@ -62,8 +69,8 @@ browser APIs.
   everything else. Animating rows one by one needs a later decision.
 - Plain-text cells keep the first slice small. Rich text in cells can reuse the
   text runs of ADR 0007 later, through a new schema version.
-- Present and PDF draw tables as vector shapes and text. They also render the
-  cells in a visually hidden HTML table, so screen readers can read them as
-  a table.
+- Present and PDF draw tables as vector shapes and text. The editor and Present
+  expose a semantic HTML table to assistive technology, with the node name as
+  its caption and the first row marked as column headers when Header is on.
 - The engine layout depends on a text measurer supplied by each renderer, as
   text layout does today.

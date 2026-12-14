@@ -155,7 +155,7 @@ function MiniChart({ index }: { index: number }) {
   const purple = '#7055ff'
   const violet = '#b66bf4'
   const orange = '#ffb353'
-  const baseline = (
+  const columnBaseline = (
     <path
       d="M10 76H110"
       stroke="#e3e4e9"
@@ -199,26 +199,34 @@ function MiniChart({ index }: { index: number }) {
     const stacked = index === 2 || index === 5
     return (
       <svg viewBox="0 0 120 88" aria-hidden="true" className="size-full">
-        {baseline}
+        {horizontal ? null : columnBaseline}
         {[0, 1, 2, 3].map((item) => {
-          const length = [32, 58, 44, 62][item]
+          const length = horizontal ? [48, 66, 82, 40][item] : [32, 58, 44, 62][item]
           const start = 12 + item * 27
           return horizontal ? (
             <g key={item}>
               <rect
-                x="12"
-                y={12 + item * 17}
-                width={stacked ? length * 0.6 : length}
+                x="10"
+                y={13 + item * 18}
+                width="6"
                 height="6"
+                rx="1.5"
+                fill="#dfe1e7"
+              />
+              <rect
+                x="22"
+                y={11 + item * 18}
+                width={stacked ? length * 0.62 : length}
+                height="5"
                 rx="2"
                 fill={purple}
               />
               {(grouped || stacked) && (
                 <rect
-                  x={stacked ? 12 + length * 0.6 : 12}
-                  y={20 + item * 17}
-                  width={stacked ? length * 0.4 : length * 0.6}
-                  height="6"
+                  x={stacked ? 22 + length * 0.62 : 22}
+                  y={grouped ? 18 + item * 18 : 11 + item * 18}
+                  width={stacked ? length * 0.38 : length * 0.72}
+                  height="5"
                   rx="2"
                   fill={stacked ? orange : violet}
                 />
@@ -228,18 +236,18 @@ function MiniChart({ index }: { index: number }) {
             <g key={item}>
               <rect
                 x={start}
-                y={68 - length}
+                y={stacked ? 68 - length * 0.58 : 68 - length}
                 width={grouped ? 5 : 8}
-                height={length}
+                height={stacked ? length * 0.58 : length}
                 rx="2"
                 fill={purple}
               />
               {(grouped || stacked) && (
                 <rect
-                  x={start + 8}
-                  y={stacked ? 68 - length * 0.5 : 68 - length * 0.72}
-                  width="5"
-                  height={stacked ? length * 0.5 : length * 0.72}
+                  x={stacked ? start : start + 8}
+                  y={stacked ? 68 - length : 68 - length * 0.72}
+                  width={grouped ? 5 : 8}
+                  height={stacked ? length * 0.42 : length * 0.72}
                   rx="2"
                   fill={stacked ? orange : violet}
                 />
@@ -271,13 +279,13 @@ function MiniChart({ index }: { index: number }) {
             opacity=".76"
           />
         )}
-        {baseline}
+        {columnBaseline}
       </svg>
     )
   }
   return (
     <svg viewBox="0 0 120 88" aria-hidden="true" className="size-full">
-      {baseline}
+      {columnBaseline}
       <path
         d={paths[index % paths.length]}
         fill="none"
