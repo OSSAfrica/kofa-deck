@@ -2829,6 +2829,22 @@ export function WorkspaceEditor({
 
   // While a node is dragged or resized, draw the slide as it would be on
   // release (render only; the commit happens once, on release).
+  /**
+   * While a selected element is dragged (moved, not resized), how far the
+   * drag has gone, so the other selected elements' outlines follow live.
+   */
+  const groupDragOffset = useMemo(() => {
+    const origin = dragDraft ? boxes[dragDraft.key] : undefined
+    if (!dragDraft || !origin || !selectedNodeIds.includes(dragDraft.key)) return null
+    if (dragDraft.box.width !== origin.width || dragDraft.box.height !== origin.height)
+      return null
+    return {
+      key: dragDraft.key,
+      x: dragDraft.box.x - origin.x,
+      y: dragDraft.box.y - origin.y,
+    }
+  }, [dragDraft, boxes, selectedNodeIds])
+
   const draggedSlide = useMemo(() => {
     if (!dragDraft || !boxes[dragDraft.key]) return null
     const change = boxesChange({ ...boxes, [dragDraft.key]: dragDraft.box })
@@ -3404,6 +3420,13 @@ export function WorkspaceEditor({
                                           rotate: rotation
                                             ? `${rotation}deg`
                                             : undefined,
+                                          // Other selected elements follow a drag live.
+                                          translate:
+                                            groupDragOffset &&
+                                            selected &&
+                                            node.id !== groupDragOffset.key
+                                              ? `${groupDragOffset.x}px ${groupDragOffset.y}px`
+                                              : undefined,
                                         }}
                                         className={cn(
                                           selected
