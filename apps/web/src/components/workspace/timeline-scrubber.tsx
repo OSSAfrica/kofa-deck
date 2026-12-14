@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { formatSeconds, slideTimeline } from '@/lib/motion/timeline'
 import { cn } from '@/lib/utils'
 import { useAnimationPreview } from '@/state/animation-preview'
+import { useBottomDock } from '@/hooks/use-bottom-dock'
 
 const NAME_COLUMN = 136
 const ROW_HEIGHT = 24
@@ -35,6 +36,8 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
   const track = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLDivElement>(null)
 
+  useBottomDock(root, rows.length > 0)
+
   // Playback moves the playhead along the real clock, from where it is.
   useEffect(() => {
     if (!playing) return
@@ -54,21 +57,6 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [playing]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Publishes the timeline's height, so the save status floats above it.
-  useEffect(() => {
-    const element = root.current
-    if (!element) return
-    const style = document.documentElement.style
-    const observer = new ResizeObserver(() =>
-      style.setProperty('--bottom-dock', `${element.offsetHeight}px`),
-    )
-    observer.observe(element)
-    return () => {
-      observer.disconnect()
-      style.removeProperty('--bottom-dock')
-    }
-  }, [rows.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Leaving the slide, or the timeline closing, goes back to editing.
   useEffect(() => () => clearScrub(), [slide.id, clearScrub])

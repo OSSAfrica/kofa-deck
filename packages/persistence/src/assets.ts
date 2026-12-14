@@ -51,7 +51,9 @@ export const isAssetId = (value: unknown): value is string =>
 
 /** SHA-256 of the bytes, as 64 lowercase hex characters. */
 export async function assetIdOf(bytes: Uint8Array): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+  const digestInput = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(digestInput).set(bytes)
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', digestInput)
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('')

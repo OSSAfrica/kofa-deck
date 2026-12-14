@@ -442,6 +442,7 @@ function DomSticky({
         >
           <StickyNoteArtwork
             fill={node.fill}
+            fillKey={node.id}
             style={node.style}
             width={node.transform.width}
             height={node.transform.height}

@@ -19,12 +19,14 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ColorPicker } from '@/components/ui/color-picker'
+import { FillControl } from './fill-control'
 import { Slider } from '@/components/ui/slider'
 import { maxCornerRadius, shapeCornerRadius } from '@/components/editor/shape-artwork'
 import { Switch } from '@/components/ui/switch'
 import type { HotkeyChord } from '@tanstack/react-hotkeys'
 import { ShortcutTip } from '@/components/ui/shortcut'
 import { cn } from '@/lib/utils'
+import { cssFill } from '@/lib/fills'
 import { panelStyles } from './panel-styles'
 import {
   Field,
@@ -75,27 +77,34 @@ export function ShapePanel({
     <PanelSection title={line ? 'Line' : 'Shape'}>
       <ArrangeControls onArrange={onArrange} onGroup={onGroup} canGroup={canGroup} />
 
-      <InlineField label={line ? 'Line color' : 'Fill'}>
-        <ColorPicker
-          className={COLOR_FIELD}
-          label={line ? 'Line color' : 'Shape fill color'}
-          value={colorValue(line ? (stroke?.color ?? '#3f4350') : node.fill, '#c66a4e')}
-          onChange={(color) => {
-            if (line) {
-              updateStyle({
-                ...node.style,
-                stroke: {
-                  color,
-                  width: stroke?.width ?? 3,
-                  style: stroke?.style ?? 'solid',
-                },
-              })
-            } else {
-              onChange({ ...node, fill: color })
-            }
-          }}
+      {line ? (
+        <InlineField label="Line color">
+          <ColorPicker
+            className={COLOR_FIELD}
+            label={line ? 'Line color' : 'Shape fill color'}
+            value={colorValue(stroke?.color ?? '#3f4350', '#3f4350')}
+            onChange={(color) => {
+              if (line) {
+                updateStyle({
+                  ...node.style,
+                  stroke: {
+                    color,
+                    width: stroke?.width ?? 3,
+                    style: stroke?.style ?? 'solid',
+                  },
+                })
+              } else {
+                onChange({ ...node, fill: color })
+              }
+            }}
+          />
+        </InlineField>
+      ) : (
+        <FillControl
+          value={node.fill}
+          onChange={(fill) => onChange({ ...node, fill })}
         />
-      </InlineField>
+      )}
 
       {!line ? (
         <InlineField label="Outline only">
@@ -240,7 +249,7 @@ export function StickyNotePanel({
               <span className="relative block h-6 w-8 rounded-[2px] shadow-[0_1px_2px_rgba(0,0,0,0.14)]">
                 <span
                   className="absolute inset-0 rounded-[2px]"
-                  style={{ background: node.fill }}
+                  style={{ background: cssFill(node.fill) }}
                 />
                 {style === 'pinned' ? (
                   <span className="absolute left-1/2 top-0.5 size-2 -translate-x-1/2 rounded-full border border-[#8b3737] bg-[#c34e49] shadow-sm" />
@@ -264,14 +273,11 @@ export function StickyNotePanel({
           onChange={(event) => onChange({ ...node, text: event.currentTarget.value })}
         />
       </Field>
-      <InlineField label="Note color">
-        <ColorPicker
-          className={COLOR_FIELD}
-          label="Note color"
-          value={colorValue(node.fill, '#fff099')}
-          onChange={(fill) => onChange({ ...node, fill })}
-        />
-      </InlineField>
+      <FillControl
+        label="Note color"
+        value={node.fill}
+        onChange={(fill) => onChange({ ...node, fill })}
+      />
       <Field label="Font">
         <Select
           value={node.typography.fontFamily}

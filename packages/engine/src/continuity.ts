@@ -1,5 +1,7 @@
 import type {
   PresentationDocument,
+  Fill,
+  GradientFill,
   SceneNode,
   ShapeNode,
   Slide,
@@ -59,8 +61,8 @@ export type MatchedPair = {
 export type ContinuityPlan = {
   durationMs: number
   easing: Easing
-  fromBackground: string
-  toBackground: string
+  fromBackground: Fill
+  toBackground: Fill
   matched: MatchedPair[]
   /** Visible on the source slide only: fades out. */
   exiting: LeafNode[]
@@ -87,7 +89,9 @@ export type ContinuityLayer = {
 export type ContinuityFrame = {
   /** Eased progress, 0 to 1. */
   progress: number
-  background: string
+  background: Fill
+  /** Used when the source and destination fills cannot be interpolated. */
+  backgroundLayers: { fill: Fill; opacity: number }[]
   /** Back to front. */
   layers: ContinuityLayer[]
 }
@@ -263,8 +267,14 @@ export function evaluateContinuityAt(
   return {
     progress: t,
     background:
-      mixColor(plan.fromBackground, plan.toBackground, t) ??
+      mixFill(plan.fromBackground, plan.toBackground, t) ??
       (t < 0.5 ? plan.fromBackground : plan.toBackground),
+    backgroundLayers: compatibleFills(plan.fromBackground, plan.toBackground)
+      ? [{ fill: mixFill(plan.fromBackground, plan.toBackground, t)!, opacity: 1 }]
+      : [
+          { fill: plan.fromBackground, opacity: 1 - t },
+          { fill: plan.toBackground, opacity: t },
+        ],
     layers: layers.map(({ key, role, node }) => ({ key, role, node })),
   }
 }
@@ -441,7 +451,7 @@ function mixNode(
   if (from.type === 'table' || to.type === 'table' || base.type === 'table') {
     return { ...base, transform }
   }
-  const fill = mixColor(from.fill, to.fill, t) ?? base.fill
+  const fill = mixFill(from.fill, to.fill, t) ?? base.fill
   if (from.type === 'sticky' && to.type === 'sticky') {
     const note = t < 0.5 ? from : to
     const fontSize = lerp(from.typography.fontSize, to.typography.fontSize, t)
@@ -455,11 +465,12 @@ function mixNode(
   }
   if (from.type === 'text' && to.type === 'text') {
     const text = t < 0.5 ? from : to
+    const textFill = mixColor(from.fill, to.fill, t) ?? text.fill
     const fontSize = lerp(from.typography.fontSize, to.typography.fontSize, t)
     return {
       ...text,
       transform,
-      fill,
+      fill: textFill,
       typography: {
         ...text.typography,
         fontSize,
@@ -497,7 +508,9 @@ function mixNode(
           }),
     } satisfies ShapeNode
   }
-  return { ...base, transform, fill }
+  return base.type === 'shape' || base.type === 'sticky'
+    ? { ...base, transform, fill }
+    : { ...base, transform }
 }
 
 /** Lists what differs and has no meaningful in-between. */
@@ -547,7 +560,10 @@ function nonInterpolable(
     return differs
   }
   if (from.type === 'table' || to.type === 'table') return differs
-  if (mixColor(from.fill, to.fill, 0) === undefined && from.fill !== to.fill)
+  if (
+    !compatibleFills(from.fill, to.fill) &&
+    JSON.stringify(from.fill) !== JSON.stringify(to.fill)
+  )
     differs.push('fill')
   if (from.type === 'text' && to.type === 'text') {
     if (from.text !== to.text) differs.push('text')
@@ -678,6 +694,44 @@ export function mixColor(from: string, to: string, t: number): string | undefine
   ])
   const alpha = lerp(a[3], b[3], t)
   return `#${hex2(r)}${hex2(g)}${hex2(bl)}${alpha < 1 ? hex2(Math.round(alpha * 255)) : ''}`
+}
+
+/** Whether two fills have the same structure and can be blended stop by stop. */
+export function compatibleFills(from: Fill, to: Fill): boolean {
+  if (from === to) return true
+  if (typeof from === 'string' || typeof to === 'string') {
+    return (
+      typeof from === 'string' &&
+      typeof to === 'string' &&
+      mixColor(from, to, 0) !== undefined
+    )
+  }
+  return from.type === to.type && from.stops.length === to.stops.length
+}
+
+/** Interpolates solid colours or structurally compatible gradients. */
+export function mixFill(from: Fill, to: Fill, t: number): Fill | undefined {
+  if (from === to) return from
+  if (typeof from === 'string' || typeof to === 'string') {
+    return typeof from === 'string' && typeof to === 'string'
+      ? mixColor(from, to, t)
+      : undefined
+  }
+  if (!compatibleFills(from, to)) return undefined
+  const a = from as GradientFill
+  const b = to as GradientFill
+  return {
+    type: a.type,
+    angle: mixAngle(a.angle, b.angle, t),
+    stops: a.stops.map((stop, index) => {
+      const other = b.stops[index]!
+      return {
+        color:
+          mixColor(stop.color, other.color, t) ?? (t < 0.5 ? stop.color : other.color),
+        offset: lerp(stop.offset, other.offset, t),
+      }
+    }),
+  }
 }
 
 // ---------------------------------------------------------------------------

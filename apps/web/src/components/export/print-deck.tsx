@@ -5,6 +5,7 @@ import { settledPose, type PresentationDocument } from '@kofa/engine'
 import { collectAssetIds } from '@kofa/persistence'
 import { KofaLogo } from '@/components/brand/kofa-logo'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { SvgFillRect } from '@/lib/fills'
 import { Button } from '@/components/ui/button'
 import { useAssetUrls } from '@/lib/assets/asset-context'
 import { ensureDocumentFonts } from '@/lib/fonts/load-fonts'
@@ -167,9 +168,15 @@ export function PrintDeck({
               viewBox={`0 0 ${width} ${height}`}
               role="img"
               aria-label={slide.title}
-              className="block aspect-video w-full"
+              className="block w-full"
+              style={{ aspectRatio: `${width} / ${height}` }}
             >
-              <rect width={width} height={height} fill={slide.background} />
+              <SvgFillRect
+                fill={slide.background}
+                id={`print-background-${slide.id}`}
+                width={width}
+                height={height}
+              />
               <SvgScene nodes={settledPose(slide).root} />
             </svg>
           </section>

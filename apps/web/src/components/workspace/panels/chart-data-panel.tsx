@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/select'
 import { ColorPicker } from '@/components/ui/color-picker'
 import { CATEGORY_COLORS, parseChartCsv } from '@/lib/charts/chart-definition'
+import { useBottomDock } from '@/hooks/use-bottom-dock'
 
 const FORMATS: { value: ChartValueFormat; label: string }[] = [
   { value: 'none', label: 'None' },
@@ -33,9 +34,11 @@ export function ChartDataPanel({
   onToggleMaximize: (maximized: boolean) => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const dockRef = useRef<HTMLElement>(null)
   const [maximized, setMaximized] = useState(false)
   const [message, setMessage] = useState('')
   const update = (patch: Partial<ChartNode>) => onChange({ ...node, ...patch })
+  useBottomDock(dockRef)
 
   const replaceCsv = async (file?: File) => {
     if (!file) return
@@ -59,6 +62,7 @@ export function ChartDataPanel({
 
   return (
     <section
+      ref={dockRef}
       aria-label="Chart data editor"
       className="flex h-full min-h-0 flex-col bg-[var(--surface)]"
     >

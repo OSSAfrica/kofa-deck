@@ -12,6 +12,7 @@ import {
   PopoverTrigger,
 } from '@ui-sdk/react/popover'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { SvgFillRect } from '@/lib/fills'
 import { Button } from '@/components/ui/button'
 import { useAssetUrls } from '@/lib/assets/asset-context'
 import {
@@ -268,7 +269,12 @@ function SlideImageExport({
           height={height}
           style={{ display: 'block' }}
         >
-          <rect width={width} height={height} fill={slide.background} />
+          <SvgFillRect
+            fill={slide.background}
+            id={`image-export-background-${slide.id}`}
+            width={width}
+            height={height}
+          />
           <SvgScene nodes={settledPose(slide).root} />
         </svg>
       ))}

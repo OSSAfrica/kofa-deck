@@ -20,6 +20,7 @@ import {
 } from '@/components/editor/canvas-behavior'
 import { DomScene, TextLayoutSummary } from '@/components/editor/text-renderers'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { cssFill, SvgFillRect } from '@/lib/fills'
 
 export const Route = createFileRoute('/renderer-lab')({ component: RendererLab })
 
@@ -122,16 +123,29 @@ function RendererLab() {
               onViewportChange={setViewport}
             >
               <CanvasFrame
-                className="mx-auto aspect-video w-full max-w-[960px] bg-[var(--surface)] shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
-                style={{ background: document.slides[0]!.background }}
+                className="mx-auto w-full max-w-[960px] bg-[var(--surface)] shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
+                style={{
+                  background: cssFill(document.slides[0]!.background),
+                  aspectRatio: `${document.format.width} / ${document.format.height}`,
+                }}
               >
                 <CanvasWorld
-                  className="h-[540px] w-[960px] origin-top-left"
+                  className="origin-top-left"
+                  style={{
+                    width: document.format.width,
+                    height: document.format.height,
+                  }}
                   onClick={(event) => {
                     if (event.target === event.currentTarget) setSelected(null)
                   }}
                 >
-                  <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px]">
+                  <div
+                    className="pointer-events-none absolute left-0 top-0"
+                    style={{
+                      width: document.format.width,
+                      height: document.format.height,
+                    }}
+                  >
                     <DomScene nodes={nodes} />
                   </div>
                   {nodes
@@ -164,10 +178,22 @@ function RendererLab() {
             </CanvasRoot>
           ) : (
             <div
-              className="mx-auto aspect-video w-full max-w-[960px] overflow-hidden shadow-sm"
-              style={{ background: document.slides[0]!.background }}
+              className="mx-auto w-full max-w-[960px] overflow-hidden shadow-sm"
+              style={{
+                background: cssFill(document.slides[0]!.background),
+                aspectRatio: `${document.format.width} / ${document.format.height}`,
+              }}
             >
-              <svg viewBox="0 0 960 540" className="block h-full w-full">
+              <svg
+                viewBox={`0 0 ${document.format.width} ${document.format.height}`}
+                className="block h-full w-full"
+              >
+                <SvgFillRect
+                  fill={document.slides[0]!.background}
+                  id="renderer-lab-bg"
+                  width={document.format.width}
+                  height={document.format.height}
+                />
                 <SvgScene nodes={nodes} onSelectNode={setSelected} />
               </svg>
             </div>

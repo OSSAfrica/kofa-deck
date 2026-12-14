@@ -14,7 +14,8 @@ Kofa Deck aims for the creative polish of Pitch, the precision of Figma and the 
 - **Editor** (`/deck/<id>`):
   - slides you can drag to reorder;
   - text with mixed styles and lists, a catalog of filled and outlined shapes, lines and sticky notes, plus images (upload, paste or drag in; stored on your device, shrunk automatically and available offline);
-  - editable column, bar, line and area charts, with sample data or CSV import;
+  - editable column, bar, line, area, pie and donut charts, with grouped or stacked variants, entrance reveals, sample data and CSV import;
+  - editable tables with auto-growing rows and a resizable data editor;
   - live moving and resizing, and Pitch-style zoom (Fit slide, zoom in and out, 50/100/200%);
   - nested groups, undo and redo, and a right-click menu;
   - Design, Layers, Animate and Transition panels on resizable sidebars. Each is simple by default, with exact controls behind an Advanced switch.
@@ -62,7 +63,7 @@ Offline support registers only in production builds, so try it with `build` and 
 A pnpm workspace (no Turborepo):
 
 - **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage. It covers:
-  - the versioned document model (schema 9: nested groups, styled text and lists, shapes and sticky notes, images, editable charts, animation timelines and per-slide transitions);
+  - the versioned document model (schema 14: nested groups, styled text and lists, solid and gradient fills, shapes and sticky notes, images with crop settings, editable charts and tables, animation timelines and per-slide transitions);
   - editing commands and undo history;
   - text layout;
   - the scene graph (world and local space, group and ungroup, hit-testing);
@@ -98,7 +99,7 @@ Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 
 ## Roadmap
 
-Next up: custom cursors, more chart types and data connections. Later: video and other media, PowerPoint export, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
+Next up: finish the current P0 work—marquee selection, gradient fills, custom slide sizes and timeline scrubbing—then polish the full create-to-present flow and verify offline font and export parity. After that, expand media and chart source connections. Later: PowerPoint export, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. See [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for sequencing and [`IDEA.MD`](IDEA.MD) for the longer-term direction.
 
 ## Contributing
 

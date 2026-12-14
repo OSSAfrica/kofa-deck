@@ -12,6 +12,7 @@ import { useCanvasPreview } from '@/state/animation-preview'
 import { AnimatePanel } from '@/components/workspace/panels/animate-panel'
 import { TransitionControl } from '@/components/workspace/panels/transition-control'
 import { Button } from '@/components/ui/button'
+import { SvgFillRect } from '@/lib/fills'
 
 export const Route = createFileRoute('/animate-lab')({
   head: () => ({ meta: [{ title: 'Kofa Deck · Animate panel lab' }] }),
@@ -55,12 +56,18 @@ function AnimateLab() {
           <div className="w-full max-w-3xl overflow-hidden rounded-md border border-[var(--border)] shadow-sm">
             <svg
               viewBox={`0 0 ${width} ${height}`}
-              className="block aspect-video w-full"
+              className="block w-full"
+              style={{ aspectRatio: `${width} / ${height}` }}
               role="img"
               aria-label="Slide; click an element to select it"
               onClick={() => setSelectedId(null)}
             >
-              <rect width={width} height={height} fill={slide.background} />
+              <SvgFillRect
+                fill={slide.background}
+                id={`animate-lab-bg-${slide.id}`}
+                width={width}
+                height={height}
+              />
               <SvgScene
                 nodes={(previewFrame ?? slide).root}
                 onSelectNode={setSelectedId}

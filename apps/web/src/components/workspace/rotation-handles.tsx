@@ -2,13 +2,9 @@
 
 import { normalizeAngle, type FrameHandle } from '@kofa/engine'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
+import { CANVAS_CURSORS } from '@/components/editor/canvas-cursors'
 
 type ScreenPoint = { x: number; y: number }
-
-/** A rotate cursor: a curved arrow, drawn once as an SVG data URL. */
-const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M6 15a7 7 0 1 0 2.1-8.6" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/><path d="M6 15a7 7 0 1 0 2.1-8.6" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round"/><path d="M4.5 3.5 8.6 6.6 5 9.8" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 3.5 8.6 6.6 5 9.8" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-)}") 12 12, grab`
 
 /** The element's centre on screen: the middle of its box, whatever its rotation. */
 function centerOf(element: Element): ScreenPoint {
@@ -95,7 +91,7 @@ export function RotateZones({
             ...style(unit),
             width: 18 * unit,
             height: 18 * unit,
-            cursor: ROTATE_CURSOR,
+            cursor: CANVAS_CURSORS.rotate,
           }}
           onDoubleClick={(event) => event.stopPropagation()}
           onPointerDown={(event) => {

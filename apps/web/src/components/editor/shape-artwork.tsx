@@ -1,4 +1,5 @@
 import type { ShapeNode, ShapeStyle } from '@kofa/engine'
+import { SvgFillDefinition, svgFillId, svgFillValue } from '@/lib/fills'
 
 export function shadowFilter(shadow: ShapeStyle['shadow']) {
   if (!shadow || shadow.preset === 'none' || shadow.strength <= 0) return undefined
@@ -9,9 +10,15 @@ export function shadowFilter(shadow: ShapeStyle['shadow']) {
 }
 
 /** Shared SVG geometry keeps the canvas, previews and Present visually aligned. */
-export function ShapeArtwork({ node }: { node: ShapeNode }) {
+export function ShapeArtwork({
+  node,
+  fillValue,
+}: {
+  node: ShapeNode
+  fillValue?: string
+}) {
   const geometry = node.geometry ?? 'rectangle'
-  const fill = node.fill === 'transparent' ? 'none' : node.fill
+  const fill = fillValue ?? svgFillValue(node.fill, svgFillId(node.id))
   const stroke = node.style?.stroke
   const strokeColor = stroke?.color ?? (fill === 'none' ? '#3f4350' : 'none')
   const strokeWidth = stroke?.width ?? (fill === 'none' ? 3 : 0)
@@ -104,6 +111,7 @@ export function ShapeArtwork({ node }: { node: ShapeNode }) {
 }
 
 export function ShapeSvg({ node }: { node: ShapeNode }) {
+  const id = svgFillId(node.id)
   return (
     <svg
       aria-hidden="true"
@@ -113,7 +121,12 @@ export function ShapeSvg({ node }: { node: ShapeNode }) {
       preserveAspectRatio="none"
       overflow="visible"
     >
-      <ShapeArtwork node={node} />
+      {typeof node.fill === 'string' ? null : (
+        <defs>
+          <SvgFillDefinition fill={node.fill} id={id} />
+        </defs>
+      )}
+      <ShapeArtwork node={node} fillValue={svgFillValue(node.fill, id)} />
     </svg>
   )
 }

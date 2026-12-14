@@ -8,7 +8,7 @@
     "build": "pnpm --filter @kofa/web build",
     "format": "oxfmt apps packages package.json pnpm-workspace.yaml",
     "format:check": "oxfmt --check apps packages package.json pnpm-workspace.yaml",
-    "test": "node --experimental-strip-types --test \"packages/*/src/**/*.test.ts\" \"apps/*/src/**/*.test.ts\""
+    "test": "node --experimental-strip-types --test \"packages/*/test/**/*.test.ts\" \"apps/*/test/**/*.test.ts\""
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",

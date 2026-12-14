@@ -1,19 +1,19 @@
 @import '@ui-sdk/core/layer.css';
 @import 'tailwindcss';
 
-@theme {
-  --color-background: #f6f5f1;
-  --color-surface: #fbfaf7;
-  --color-surface-muted: #f0efea;
-  --color-foreground: #282925;
-  --color-foreground-muted: #777970;
-  --color-foreground-faint: #999990;
-  --color-border: #e4e2dc;
-  --color-accent: #a45139;
-  --color-accent-strong: #8b452f;
-  --color-ring: #a45139;
-  --color-motion-enter: #287a50;
-  --color-motion-exit: #b1336a;
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-foreground-faint: var(--foreground-faint);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-ring: var(--ring);
+  --color-motion-enter: var(--motion-enter);
+  --color-motion-exit: var(--motion-exit);
   --font-editorial: Georgia, 'Times New Roman', serif;
 }
 
@@ -34,9 +34,49 @@
   --motion-exit: #b1336a;
   /* Alignment guides while dragging (ADR 0015): magenta reads on light and dark slides. */
   --guide: #e5267f;
+  --cursor-kofa-default: url('/cursors/default.svg') 4 3, default;
+  --cursor-kofa-text: url('/cursors/text.svg') 10 10, text;
+  --cursor-kofa-move: url('/cursors/move.svg') 9 9, move;
+  --cursor-kofa-rotate: url('/cursors/rotate.svg') 12 12, grab;
   font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #171917;
+  --surface: #20231f;
+  --surface-muted: #292d28;
+  --foreground: #f1eee6;
+  --foreground-muted: #b1b1a8;
+  --foreground-faint: #898d85;
+  --border: #3a4039;
+  --accent: #ac6144;
+  --accent-strong: #853f2c;
+  --ring: #d78a69;
+  --motion-enter: #55bd7d;
+  --motion-exit: #df6795;
+  --guide: #ff4b99;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --background: #171917;
+    --surface: #20231f;
+    --surface-muted: #292d28;
+    --foreground: #f1eee6;
+    --foreground-muted: #b1b1a8;
+    --foreground-faint: #898d85;
+    --border: #3a4039;
+    --accent: #ac6144;
+    --accent-strong: #853f2c;
+    --ring: #d78a69;
+    --motion-enter: #55bd7d;
+    --motion-exit: #df6795;
+    --guide: #ff4b99;
+  }
 }
 
 * {
@@ -59,11 +99,55 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
 }
 button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* One cursor language across the app. Explicit drag and resize states stay native. */
+html,
+body,
+.cursor-default {
+  cursor: var(--cursor-kofa-default);
+}
+
+.cursor-text {
+  cursor: var(--cursor-kofa-text);
+}
+
+.cursor-move,
+.cursor-crosshair {
+  cursor: var(--cursor-kofa-move);
+}
+
+.cursor-rotate {
+  cursor: var(--cursor-kofa-rotate);
+}
+
+:where(
+  button:not(:disabled),
+  a[href],
+  summary,
+  [role='button']:not([aria-disabled='true'])
+) {
+  cursor: pointer;
+}
+
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  [contenteditable='true']
+) {
+  cursor: var(--cursor-kofa-text);
+}
+
+:where(input[type='checkbox'], input[type='radio'], input[type='range']) {
+  cursor: pointer;
+}
+
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--ring);

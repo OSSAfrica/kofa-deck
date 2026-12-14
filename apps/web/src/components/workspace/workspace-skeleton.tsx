@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 
 /**
@@ -8,7 +9,29 @@ import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
  * 52 px tab rail. Fixed labels are real text; only loading content is a
  * placeholder, so nothing jumps when the deck arrives.
  */
-export function WorkspaceSkeleton() {
+export function WorkspaceSkeleton({ deckId }: { deckId?: string }) {
+  const [format, setFormat] = useState({ width: 960, height: 540 })
+  useEffect(() => {
+    if (!deckId) return
+    try {
+      const saved = localStorage.getItem(`kofa:deck-format:${deckId}`)
+      const parsed = saved
+        ? (JSON.parse(saved) as { width?: number; height?: number })
+        : null
+      if (
+        parsed &&
+        Number.isFinite(parsed.width) &&
+        Number.isFinite(parsed.height) &&
+        parsed.width! > 0 &&
+        parsed.height! > 0
+      )
+        setFormat({ width: parsed.width!, height: parsed.height! })
+    } catch {
+      // A stale cache must not prevent the editor from opening.
+    }
+  }, [deckId])
+
+  const ratio = `${format.width} / ${format.height}`
   return (
     <SkeletonRegion
       label="Opening your deck…"
@@ -43,7 +66,10 @@ export function WorkspaceSkeleton() {
             <div className="flex-1 space-y-3 overflow-hidden px-[18px] pt-[18px]">
               {Array.from({ length: 6 }, (_, index) => (
                 <div key={index} className="space-y-1.5">
-                  <Skeleton className="aspect-video w-full rounded-md" />
+                  <Skeleton
+                    className="w-full rounded-md"
+                    style={{ aspectRatio: ratio }}
+                  />
                   <div className="flex h-[15px] items-center gap-2">
                     <Skeleton className="h-2.5 w-4 rounded" />
                     <Skeleton className="h-2.5 w-3/5 rounded" />
@@ -64,7 +90,13 @@ export function WorkspaceSkeleton() {
               <Skeleton className="ml-auto h-3 w-10 rounded" />
             </div>
             <div className="flex min-h-0 flex-1 items-center justify-center p-10">
-              <Skeleton className="aspect-video max-h-full w-full max-w-[min(100%,calc((100dvh-104px-80px)*16/9))] rounded-none shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.08)]" />
+              <Skeleton
+                className="max-h-full w-full max-w-[min(100%,calc((100dvh-104px-80px)*16/9))] rounded-none shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.08)]"
+                style={{
+                  aspectRatio: ratio,
+                  maxWidth: `min(100%, calc((100dvh - 184px) * ${format.width} / ${format.height}))`,
+                }}
+              />
             </div>
           </section>
 

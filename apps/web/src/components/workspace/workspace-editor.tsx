@@ -94,6 +94,7 @@ import {
   invert,
   applyToPoint,
   normalizeAngle,
+  resizeDocumentFormat,
   resizeRotatedFrame,
   rotateVector,
   snapRotation,
@@ -157,6 +158,9 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { ColorPicker } from '@/components/ui/color-picker'
+import { FillControl } from './panels/fill-control'
+import { SlideSizeControl } from './slide-size-control'
+import { cssFill } from '@/lib/fills'
 import { isFontCachedForOffline, loadCatalogueFont } from '@/lib/fonts/load-fonts'
 import {
   CanvasBox,
@@ -166,6 +170,7 @@ import {
   CanvasWorld,
   CanvasMarquee,
 } from '@/components/editor/canvas-behavior'
+import { CANVAS_CURSORS } from '@/components/editor/canvas-cursors'
 import { DomScene } from '@/components/editor/text-renderers'
 import { LinePreview, ShapeArtwork } from '@/components/editor/shape-artwork'
 import { detectPlatform, useHotkeys } from '@tanstack/react-hotkeys'
@@ -173,6 +178,7 @@ import { fitViewport } from '@/lib/canvas/zoom'
 import { cn } from '@/lib/utils'
 import { CanvasZoomControl } from './canvas-zoom'
 import { SharePopover } from '@/components/export/share-popover'
+import { ThemePicker } from '@/components/app/theme-picker'
 import { CanvasContextMenu, type CanvasMenuAction } from './canvas-context-menu'
 import { Shortcut, ShortcutTip } from '@/components/ui/shortcut'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
@@ -616,6 +622,19 @@ export function WorkspaceEditor({
   const [chartDataOpen, setChartDataOpen] = useState(false)
   const [chartDataController] = useState(createResizableController)
   useEffect(() => setTitleDraft(document.title), [document.title])
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        `kofa:deck-format:${document.id}`,
+        JSON.stringify({
+          width: document.format.width,
+          height: document.format.height,
+        }),
+      )
+    } catch {
+      // The editor works even if local storage is unavailable.
+    }
+  }, [document.id, document.format.height, document.format.width])
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
   const presentSlide = document.slides.findIndex((item) => item.id === slide.id) + 1
@@ -2741,24 +2760,35 @@ export function WorkspaceEditor({
     })
   }
 
-  const updateGeometry = (key: 'x' | 'y' | 'width' | 'height', value: number) => {
+  const updateGeometry = (
+    key: 'x' | 'y' | 'width' | 'height' | 'rotation',
+    value: number,
+  ) => {
     if (!selectedNode || !Number.isFinite(value)) return
 
     commitEdit((current) =>
-      key === 'x' || key === 'y'
-        ? moveNode(current, selectedNode.id, {
-            x: key === 'x' ? value : selectedNode.transform.x,
-            y: key === 'y' ? value : selectedNode.transform.y,
-          })
-        : selectedNode.type === 'group'
-          ? resizeGroup(current, selectedNode.id, {
-              width: key === 'width' ? value : selectedNode.transform.width,
-              height: key === 'height' ? value : selectedNode.transform.height,
+      key === 'rotation'
+        ? updateNodeDeep(current, selectedNode.id, (node) => ({
+            ...node,
+            transform: {
+              ...node.transform,
+              rotation: normalizeAngle(value),
+            },
+          }))
+        : key === 'x' || key === 'y'
+          ? moveNode(current, selectedNode.id, {
+              x: key === 'x' ? value : selectedNode.transform.x,
+              y: key === 'y' ? value : selectedNode.transform.y,
             })
-          : resizeNode(current, selectedNode.id, {
-              width: key === 'width' ? value : selectedNode.transform.width,
-              height: key === 'height' ? value : selectedNode.transform.height,
-            }),
+          : selectedNode.type === 'group'
+            ? resizeGroup(current, selectedNode.id, {
+                width: key === 'width' ? value : selectedNode.transform.width,
+                height: key === 'height' ? value : selectedNode.transform.height,
+              })
+            : resizeNode(current, selectedNode.id, {
+                width: key === 'width' ? value : selectedNode.transform.width,
+                height: key === 'height' ? value : selectedNode.transform.height,
+              }),
     )
   }
 
@@ -3234,6 +3264,7 @@ export function WorkspaceEditor({
             </Button>
           </ShortcutTip>
           <SharePopover document={document} beforePdfExport={flush} />
+          <ThemePicker />
           <Button asChild variant="outline" size="icon">
             <RouterLink
               to="/present"
@@ -3259,6 +3290,7 @@ export function WorkspaceEditor({
           >
             <SlideRail
               slides={document.slides}
+              format={document.format}
               selectedSlideId={slide.id}
               onSelectSlide={selectSlide}
               onAddSlide={addSlide}
@@ -3345,6 +3377,7 @@ export function WorkspaceEditor({
                             render={
                               <CanvasFrame
                                 className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:-outline-offset-4 data-[panning]:!cursor-grab active:data-[panning]:!cursor-grabbing"
+                                style={{ cursor: CANVAS_CURSORS.default }}
                                 onContextMenuCapture={handleCanvasContextMenu}
                                 onClick={(event) => {
                                   if (event.target === event.currentTarget)
@@ -3352,7 +3385,8 @@ export function WorkspaceEditor({
                                 }}
                               >
                                 <CanvasWorld
-                                  className="h-[540px] w-[960px] origin-top-left"
+                                  className="origin-top-left"
+                                  style={{ width: page.width, height: page.height }}
                                   onDragOver={(event) => {
                                     if (!event.dataTransfer.types.includes('Files'))
                                       return
@@ -3386,10 +3420,17 @@ export function WorkspaceEditor({
                                   {/* The slide itself: a page on the stage that scales with zoom. */}
                                   <div
                                     aria-hidden
-                                    className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/5"
-                                    style={{ background: slide.background }}
+                                    className="pointer-events-none absolute left-0 top-0 shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/5"
+                                    style={{
+                                      width: page.width,
+                                      height: page.height,
+                                      background: cssFill(slide.background),
+                                    }}
                                   />
-                                  <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] overflow-hidden">
+                                  <div
+                                    className="pointer-events-none absolute left-0 top-0 overflow-hidden"
+                                    style={{ width: page.width, height: page.height }}
+                                  >
                                     <DomScene
                                       nodes={hideNode(
                                         (previewFrame ?? draggedSlide ?? slide).root,
@@ -3431,11 +3472,13 @@ export function WorkspaceEditor({
                                             node.id !== groupDragOffset.key
                                               ? `${groupDragOffset.x}px ${groupDragOffset.y}px`
                                               : undefined,
+                                          cursor: selected
+                                            ? CANVAS_CURSORS.move
+                                            : CANVAS_CURSORS.default,
                                         }}
                                         className={cn(
-                                          selected
-                                            ? 'cursor-move outline outline-1 outline-[var(--accent)]'
-                                            : 'cursor-default',
+                                          selected &&
+                                            'outline outline-1 outline-[var(--accent)]',
                                           // Outlines and handles step aside while an animation previews.
                                           previewFrame && 'invisible',
                                         )}
@@ -3611,6 +3654,7 @@ export function WorkspaceEditor({
                                               height: node.transform.height,
                                               padding: node.type === 'sticky' ? 14 : 0,
                                               background: 'transparent',
+                                              cursor: CANVAS_CURSORS.text,
                                               caretColor: 'var(--accent)',
                                               ...editorTextCss(node),
                                               textAlign: node.typography.textAlign,
@@ -3748,7 +3792,8 @@ export function WorkspaceEditor({
                                   {dragDraft && dragDraft.guides.length > 0 ? (
                                     <svg
                                       aria-hidden
-                                      className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] overflow-visible"
+                                      className="pointer-events-none absolute left-0 top-0 overflow-visible"
+                                      style={{ width: page.width, height: page.height }}
                                       viewBox={`0 0 ${document.format.width} ${document.format.height}`}
                                     >
                                       {dragDraft.guides.map((guide) => (
@@ -3937,6 +3982,46 @@ export function WorkspaceEditor({
                                       </label>
                                     ),
                                   )}
+                                  <label className="space-y-1.5 text-xs text-[var(--foreground-muted)]">
+                                    <span>Rotation (°)</span>
+                                    <Input
+                                      type="number"
+                                      min={-179}
+                                      max={180}
+                                      step={1}
+                                      value={Math.round(
+                                        normalizeAngle(selectedNode.transform.rotation),
+                                      )}
+                                      onFocus={() => {
+                                        editGroup.current = false
+                                      }}
+                                      onBlur={() => {
+                                        editGroup.current = false
+                                      }}
+                                      onChange={(event) =>
+                                        updateGeometry(
+                                          'rotation',
+                                          Number(event.target.value),
+                                        )
+                                      }
+                                    />
+                                  </label>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="self-end"
+                                    title="Rotate 90° clockwise (Shift-click for counterclockwise)"
+                                    onClick={(event) => {
+                                      editGroup.current = false
+                                      updateGeometry(
+                                        'rotation',
+                                        selectedNode.transform.rotation +
+                                          (event.shiftKey ? -90 : 90),
+                                      )
+                                    }}
+                                  >
+                                    Rotate 90°
+                                  </Button>
                                 </div>
                               </CollapsiblePanel>
                             </section>
@@ -4363,26 +4448,32 @@ export function WorkspaceEditor({
                           >
                             Background
                           </h3>
-                          <div className={panelStyles.fieldRow}>
-                            <span>Slide color</span>
-                            <ColorPicker
-                              label="Slide background color"
-                              value={slide.background}
-                              onFocus={() => {
-                                editGroup.current = false
-                              }}
-                              onChange={(background) =>
-                                commitEdit((current) => ({
-                                  ...current,
-                                  slides: current.slides.map((item) =>
-                                    item.id === slide.id
-                                      ? { ...item, background }
-                                      : item,
-                                  ),
-                                }))
-                              }
-                            />
-                          </div>
+                          <FillControl
+                            label="Slide background"
+                            value={slide.background}
+                            onFocus={() => {
+                              editGroup.current = false
+                            }}
+                            onChange={(background) =>
+                              commitEdit((current) => ({
+                                ...current,
+                                slides: current.slides.map((item) =>
+                                  item.id === slide.id ? { ...item, background } : item,
+                                ),
+                              }))
+                            }
+                          />
+                          <SlideSizeControl
+                            value={{
+                              width: document.format.width,
+                              height: document.format.height,
+                            }}
+                            onChange={(size) =>
+                              commitDocument((current) =>
+                                resizeDocumentFormat(current, size),
+                              )
+                            }
+                          />
                         </section>
                       )}
                     </div>

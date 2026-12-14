@@ -9,7 +9,7 @@ import type {
 } from '@tanstack/charts'
 import { motion } from '@tanstack/charts/motion'
 import type { ChartNode } from '@kofa/engine'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   defineAreaChart,
   defineBarChart,
@@ -17,6 +17,9 @@ import {
   defineLineChart,
   definePieChart,
 } from '@/lib/charts/chart-definition'
+
+const useClientLayoutEffect =
+  typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 export function ChartNodeView({
   node,
@@ -142,9 +145,25 @@ function ChartSurface<TDatum, TXValue extends ChartValue, TYValue extends ChartV
   // Mount the animated renderer only after hydration so its first paint is the
   // actual reveal frame. Static editor and export charts render immediately.
   const [motionReady, setMotionReady] = useState(!animated)
+  const plotRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (animated) setMotionReady(true)
   }, [animated])
+  // TanStack starts its mark tracks on the next animation frame. Cover the
+  // plot until that first frame has applied its starting geometry, preventing
+  // a one-frame flash of the finished chart.
+  useClientLayoutEffect(() => {
+    const plot = plotRef.current
+    if (!animated) {
+      if (plot) plot.style.visibility = 'visible'
+      return
+    }
+    if (!motionReady || !plot) return
+    const frame = window.requestAnimationFrame(() => {
+      if (plotRef.current === plot) plot.style.visibility = 'visible'
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [animated, motionReady])
   const domDefinition = definition as unknown as DomChartDefinition<
     TDatum,
     TXValue,
@@ -161,7 +180,11 @@ function ChartSurface<TDatum, TXValue extends ChartValue, TYValue extends ChartV
       <div className="absolute inset-x-3 top-1.5 h-5 truncate text-[14px] font-semibold leading-5 text-[#282925]">
         {node.title}
       </div>
-      <div className="absolute inset-x-0 bottom-0 top-[26px]">
+      <div
+        ref={plotRef}
+        className="absolute inset-x-0 bottom-0 top-[26px]"
+        style={{ visibility: animated ? 'hidden' : undefined }}
+      >
         {animated ? (
           motionReady ? (
             <RendererChart {...chartProps} renderer={renderer} />

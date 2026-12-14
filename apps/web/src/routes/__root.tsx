@@ -4,7 +4,17 @@ import { coreFontStylesheets } from '../lib/fonts/core-fonts'
 import { ServiceWorkerRegistration } from '../lib/offline/service-worker'
 import { AssetProvider } from '../lib/assets/asset-context'
 import { LabStoreProvider } from '../state/lab-store'
+import { ThemeProvider } from '../components/app/theme-provider'
 import appCss from '../styles.css?url'
+
+const themeBootstrap = `try {
+  const theme = localStorage.getItem('kofa.theme')
+  if (theme === 'light' || theme === 'dark') {
+    document.documentElement.dataset.theme = theme
+  } else {
+    document.documentElement.removeAttribute('data-theme')
+  }
+} catch {}`
 
 export const Route = createRootRoute({
   head: () => ({
@@ -28,16 +38,19 @@ export const Route = createRootRoute({
 
 function RootDocument() {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
         <HeadContent />
       </head>
       <body>
-        <AssetProvider>
-          <LabStoreProvider>
-            <Outlet />
-          </LabStoreProvider>
-        </AssetProvider>
+        <ThemeProvider>
+          <AssetProvider>
+            <LabStoreProvider>
+              <Outlet />
+            </LabStoreProvider>
+          </AssetProvider>
+        </ThemeProvider>
         <ServiceWorkerRegistration />
         <UpdatePrompt />
         <Scripts />

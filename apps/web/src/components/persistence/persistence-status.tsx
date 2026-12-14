@@ -235,8 +235,8 @@ function Banner({
 }
 
 /** The editor while its deck opens: a skeleton measured from the loaded editor. */
-export function WorkspaceLoading() {
-  return <WorkspaceSkeleton />
+export function WorkspaceLoading({ deckId }: { deckId?: string }) {
+  return <WorkspaceSkeleton deckId={deckId} />
 }
 
 function useNow(intervalMs: number | null) {

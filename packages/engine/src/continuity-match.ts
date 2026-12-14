@@ -52,7 +52,7 @@ function contentKey(
 /** Shape geometry and fill, for shapes that are otherwise unnamed. */
 function shapeKey(node: LeafNode) {
   return node.type === 'shape'
-    ? `${node.geometry ?? 'rectangle'}:${node.fill.toLowerCase()}`
+    ? `${node.geometry ?? 'rectangle'}:${typeof node.fill === 'string' ? node.fill.toLowerCase() : JSON.stringify(node.fill)}`
     : null
 }
 

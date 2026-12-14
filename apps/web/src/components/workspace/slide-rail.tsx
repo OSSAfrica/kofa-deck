@@ -16,8 +16,9 @@ import {
   MenuItem,
   MenuSeparator,
 } from '@ui-sdk/react/menu'
-import type { PresentationDocument } from '@kofa/engine'
+import type { PresentationDocument, Size } from '@kofa/engine'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { SvgFillRect } from '@/lib/fills'
 import { Button } from '@/components/ui/button'
 import { SlideOrderItem, SlideOrderRoot } from './slide-order-behavior'
 
@@ -26,6 +27,7 @@ type SlideMenuPayload = { id: string; title: string; index: number }
 
 export type SlideRailProps = {
   slides: Slide[]
+  format: Size
   selectedSlideId: string
   onSelectSlide: (id: string) => void
   onAddSlide: () => void
@@ -42,6 +44,7 @@ export type SlideRailProps = {
  */
 export const SlideRail = memo(function SlideRail({
   slides,
+  format,
   selectedSlideId,
   onSelectSlide,
   onAddSlide,
@@ -153,6 +156,7 @@ export const SlideRail = memo(function SlideRail({
                 >
                   <SlideRailItem
                     slide={slide}
+                    format={format}
                     index={index}
                     selected={slide.id === selectedSlideId}
                     animateIn={appearingSlideIds.has(slide.id)}
@@ -218,6 +222,7 @@ const MENU_ITEM =
 
 const SlideRailItem = memo(function SlideRailItem({
   slide,
+  format,
   index,
   selected,
   animateIn,
@@ -225,6 +230,7 @@ const SlideRailItem = memo(function SlideRailItem({
   onSelect,
 }: {
   slide: Slide
+  format: Size
   index: number
   selected: boolean
   animateIn: boolean
@@ -244,7 +250,7 @@ const SlideRailItem = memo(function SlideRailItem({
         onClick={() => onSelect(slide.id)}
         className="block w-full cursor-inherit text-left"
       >
-        <SlideThumbnail slide={slide} animateIn={animateIn} />
+        <SlideThumbnail slide={slide} format={format} animateIn={animateIn} />
         <span className="mt-1.5 flex items-center gap-2 px-1 text-[10px]">
           <span className="font-mono text-[var(--foreground-faint)]">
             {String(index + 1).padStart(2, '0')}
@@ -259,18 +265,26 @@ const SlideRailItem = memo(function SlideRailItem({
 /** Re-renders only when its slide object changes; unchanged slides keep their identity. Draws groups recursively. */
 export const SlideThumbnail = memo(function SlideThumbnail({
   slide,
+  format,
   animateIn = false,
 }: {
   slide: Slide
+  format: Size
   animateIn?: boolean
 }) {
   return (
     <svg
-      viewBox="0 0 960 540"
+      viewBox={`0 0 ${format.width} ${format.height}`}
       aria-hidden="true"
-      className={`slide-thumbnail block aspect-video w-full overflow-hidden rounded-sm border border-[var(--border)] ${animateIn ? 'kd-appear' : ''}`}
-      style={{ background: slide.background }}
+      className={`slide-thumbnail block w-full overflow-hidden rounded-sm border border-[var(--border)] ${animateIn ? 'kd-appear' : ''}`}
+      style={{ aspectRatio: `${format.width} / ${format.height}` }}
     >
+      <SvgFillRect
+        fill={slide.background}
+        id={`rail-background-${slide.id}`}
+        width={format.width}
+        height={format.height}
+      />
       <SvgScene nodes={slide.root} />
     </svg>
   )

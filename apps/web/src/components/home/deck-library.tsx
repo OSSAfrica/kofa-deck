@@ -18,6 +18,7 @@ import {
   MenuTrigger,
 } from '@ui-sdk/react/menu'
 import { settledPose } from '@kofa/engine'
+import { SvgFillRect } from '@/lib/fills'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,7 @@ import { getPresentationStore } from '@/lib/persistence/presentation-storage'
 import { formatEdited } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
 import { KofaLogo } from '@/components/brand/kofa-logo'
+import { ThemePicker } from '@/components/app/theme-picker'
 
 type ReadyDeck = Extract<DeckSummary, { state: 'ready' }>
 type Library =
@@ -137,6 +139,9 @@ export function DeckLibrary() {
         >
           Engine lab
         </Link>
+        <div className="ml-3">
+          <ThemePicker />
+        </div>
       </header>
 
       <div className="mx-auto max-w-6xl px-6 py-10">
@@ -360,11 +365,17 @@ function DeckThumbnail({ deck }: { deck: ReadyDeck }) {
     <svg
       viewBox={`0 0 ${width} ${height}`}
       aria-hidden
-      className={cn('block aspect-video w-full bg-[var(--surface-muted)]')}
+      className={cn('block w-full bg-[var(--surface-muted)]')}
+      style={{ aspectRatio: `${width} / ${height}` }}
     >
       {first ? (
         <>
-          <rect width={width} height={height} fill={first.background} />
+          <SvgFillRect
+            fill={first.background}
+            id={`thumbnail-background-${first.id}`}
+            width={width}
+            height={height}
+          />
           <SvgScene nodes={settledPose(first).root} />
         </>
       ) : null}

@@ -66,11 +66,23 @@ and [`docs/agent-coordination.md`](docs/agent-coordination.md).
 
 ## Next
 
-- **Custom cursors**, as part of the visual identity, while preserving the default pointer when nothing is selected.
-- **Charts and data visualization**, starting with a small set of editable chart types and local data; IDEA.MD marks charts and diagrams as P0.
-- **Timeline scrubbing**, so animation can be inspected and adjusted without repeatedly entering Present mode.
+- **Complete the current P0 authoring work:** marquee selection, gradient fills,
+  custom slide sizes and timeline scrubbing. These are in progress; coordinate
+  through `docs/agent-coordination.md` before editing their files.
+- **Polish the complete create-to-present flow:** confirm the chart first-frame
+  fix in a browser, then review the sample deck, chart data editor, slide
+  transitions, and PDF/image export at desktop and narrow widths.
+- **Close portability gaps:** check bundled and downloaded font behavior in
+  offline mode and match typography between the editor, Present and PDF.
+- **Then expand the media and chart workflows:** add real import/source
+  connections and video support after the local editing and presenting flows
+  are reliable.
 
-Recently completed after the first product slice: nested groups, image insertion and offline asset storage, the shape and sticky-note library, PDF and image export, canvas snapping, editor copy/paste/duplicate and nudge shortcuts, context menus, and multi-selection alignment.
+The earlier cursor, chart-catalog, and data-dock milestones are complete. Other
+recently completed work includes nested groups, images and offline asset
+storage, shapes and sticky notes, tables, snapping, clipboard and nudge
+shortcuts, context menus, multi-selection alignment, element rotation, themes,
+and PDF/image export.
 
 ## Deferred
 

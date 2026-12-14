@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { WorkspaceEditor } from '@/components/workspace/workspace-editor'
 import {
   PersistenceStatus,
@@ -24,7 +25,7 @@ function DeckEditor({ deckId }: { deckId: string }) {
   const persistence = usePersistedDocument(deckId, {
     createIfMissing: sampleDeckFor(deckId),
   })
-  if (persistence.phase === 'loading') return <WorkspaceLoading />
+  if (persistence.phase === 'loading') return <WorkspaceLoading deckId={deckId} />
   if (persistence.phase === 'missing') return <DeckMissing />
 
   return (
@@ -37,9 +38,18 @@ function DeckEditor({ deckId }: { deckId: string }) {
         setDocument={persistence.setDocument}
         flush={persistence.flush}
       />
+      <DeckDocumentTitle title={persistence.document.title} />
       <PersistenceStatus persistence={persistence} />
     </WorkspaceStoreProvider>
   )
+}
+
+function DeckDocumentTitle({ title }: { title: string }) {
+  useEffect(() => {
+    window.document.title = `${title} | Kofa Deck`
+  }, [title])
+
+  return null
 }
 
 function DeckMissing() {

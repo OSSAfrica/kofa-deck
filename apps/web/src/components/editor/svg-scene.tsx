@@ -7,6 +7,7 @@ import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeArtwork, shadowFilter, shapeViewBox } from './shape-artwork'
 import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
 import { renderNodeChartSvg } from '@/lib/charts/chart-definition'
+import { SvgFillDefinition, svgFillId } from '@/lib/fills'
 
 /**
  * Recursive SVG rendering of scene nodes (ADR 0008). Groups become nested
@@ -247,6 +248,7 @@ export const SvgSceneNode = memo(function SvgSceneNode({
       >
         <StickyNoteArtwork
           fill={node.fill}
+          fillKey={node.id}
           style={node.style}
           x={x}
           y={y}
@@ -279,6 +281,11 @@ export const SvgSceneNode = memo(function SvgSceneNode({
       }
       className={onSelectNode ? 'cursor-pointer' : undefined}
     >
+      {typeof node.fill === 'string' ? null : (
+        <defs>
+          <SvgFillDefinition fill={node.fill} id={svgFillId(node.id)} />
+        </defs>
+      )}
       <ShapeArtwork node={node} />
     </svg>
   )

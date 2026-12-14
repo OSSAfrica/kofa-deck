@@ -19,6 +19,7 @@ import {
 } from '@/components/editor/sticky-note-artwork'
 import { renderNodeChartSvg } from '@/lib/charts/chart-definition'
 import { SvgTableNode } from '@/components/editor/table-node-view'
+import { SvgFillRect, SvgFillDefinition, svgFillId } from '@/lib/fills'
 
 /**
  * Draws one continuity frame (ADR 0005): the frame's layers are world-space
@@ -54,7 +55,14 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
             ) : item.type === 'image' ? (
               <SvgImage node={item} />
             ) : item.type === 'sticky' ? (
-              <StickyNoteLayer item={item} x={x} y={y} width={width} height={height} />
+              <StickyNoteLayer
+                item={item}
+                x={x}
+                y={y}
+                width={width}
+                height={height}
+                fillKey={key}
+              />
             ) : item.type === 'table' ? (
               <SvgTableNode node={item} x={x} y={y} opacity={1} />
             ) : item.type === 'chart' ? (
@@ -92,6 +100,11 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
                 viewBox={shapeViewBox(item)}
                 preserveAspectRatio="none"
               >
+                {typeof item.fill === 'string' ? null : (
+                  <defs>
+                    <SvgFillDefinition fill={item.fill} id={svgFillId(key)} />
+                  </defs>
+                )}
                 <ShapeArtwork node={item} />
               </svg>
             )}
@@ -108,18 +121,21 @@ function StickyNoteLayer({
   y,
   width,
   height,
+  fillKey,
 }: {
   item: Extract<ContinuityFrame['layers'][number]['node'], { type: 'sticky' }>
   x: number
   y: number
   width: number
   height: number
+  fillKey: string
 }) {
   const insets = stickyNoteInsets(item.style)
   return (
     <>
       <StickyNoteArtwork
         fill={item.fill}
+        fillKey={fillKey}
         style={item.style}
         x={x}
         y={y}
@@ -163,8 +179,18 @@ export function ContinuityFrameView({
     <svg
       viewBox={`0 0 ${width} ${height}`}
       className={className}
-      style={{ background: frame.background }}
+      style={{ background: undefined }}
     >
+      {frame.backgroundLayers.map(({ fill, opacity }, index) => (
+        <SvgFillRect
+          key={`continuity-background-${index}`}
+          fill={fill}
+          id={`continuity-background-${index}`}
+          width={width}
+          height={height}
+          opacity={opacity}
+        />
+      ))}
       <ContinuityLayers frame={frame} />
     </svg>
   )

@@ -1,4 +1,5 @@
-import type { StickyNoteNode } from '@kofa/engine'
+import type { Fill, StickyNoteNode } from '@kofa/engine'
+import { SvgFillDefinition, svgFillId, svgFillValue } from '@/lib/fills'
 
 export function stickyNoteInsets(style: StickyNoteNode['style'] = 'plain') {
   return {
@@ -12,13 +13,17 @@ export function stickyNoteInsets(style: StickyNoteNode['style'] = 'plain') {
 /** Shared note body and decorations for canvas, SVG, thumbnails and exports. */
 export function StickyNoteArtwork({
   fill,
+  fillValue,
+  fillKey = 'sticky',
   style = 'plain',
   x = 0,
   y = 0,
   width,
   height,
 }: {
-  fill: string
+  fill: Fill
+  fillValue?: string
+  fillKey?: string
   style?: StickyNoteNode['style']
   x?: number
   y?: number
@@ -29,7 +34,18 @@ export function StickyNoteArtwork({
 
   return (
     <>
-      <rect x={x} y={y} width={width} height={height} fill={fill} />
+      {typeof fill === 'string' ? null : (
+        <defs>
+          <SvgFillDefinition fill={fill} id={svgFillId(fillKey)} />
+        </defs>
+      )}
+      <rect
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        fill={fillValue ?? svgFillValue(fill, svgFillId(fillKey))}
+      />
 
       {style === 'pinned' ? (
         <g aria-hidden="true">

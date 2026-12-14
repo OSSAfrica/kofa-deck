@@ -23,6 +23,7 @@ import {
 import { collectAssetIds } from '@kofa/persistence'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { useAssetUrls } from '@/lib/assets/asset-context'
+import { SvgFillRect } from '@/lib/fills'
 
 const HUD_IDLE_MS = 2200
 
@@ -443,11 +444,20 @@ export function Presenter({
           </clipPath>
         </defs>
         <g clipPath="url(#kofa-present-slide)">
-          <rect
-            width={width}
-            height={height}
-            fill={frame ? frame.background : slide.background}
-          />
+          {(
+            continuityFrame?.backgroundLayers ?? [
+              { fill: slide.background, opacity: 1 },
+            ]
+          ).map(({ fill, opacity }, index) => (
+            <SvgFillRect
+              key={`background-${index}`}
+              fill={fill}
+              id={`present-background-${index}`}
+              width={width}
+              height={height}
+              opacity={opacity}
+            />
+          ))}
           {slideFrame && transition?.kind === 'slide' ? (
             <>
               <SlideLayer
@@ -515,7 +525,12 @@ function SlideLayer({
       transform={`translate(${placement.x * width} ${placement.y * height})`}
       opacity={placement.opacity}
     >
-      <rect width={width} height={height} fill={slide.background} />
+      <SvgFillRect
+        fill={slide.background}
+        id={`present-slide-${slide.id}`}
+        width={width}
+        height={height}
+      />
       <SvgScene nodes={slide.root} />
     </g>
   )

@@ -1,6 +1,7 @@
 import {
   IMAGE_CROP_MAX_ZOOM,
   TABLE_LIMITS,
+  isValidSlideSize,
   type PresentationDocument,
 } from '@kofa/engine'
 import type { StorageAdapter } from './adapter.ts'
@@ -10,7 +11,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 13
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 14
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -130,6 +131,12 @@ export const presentationMigrations: readonly Migration[] = [
     from: 12,
     migrate: (document) => ({ ...document, schemaVersion: 13 }),
   },
+  {
+    // 13 → 14: structured gradient fills (ADR 0024). Existing solid colours
+    // remain valid strings and need no conversion.
+    from: 13,
+    migrate: (document) => ({ ...document, schemaVersion: 14 }),
+  },
 ]
 
 /** Deep enough for any real deck; stops hostile or corrupt input from exhausting the stack. */
@@ -218,7 +225,7 @@ function isValidSticky(value: Record<string, unknown>): boolean {
     (value.style === undefined ||
       ['plain', 'pinned', 'peeled', 'taped'].includes(value.style as string)) &&
     typeof value.text === 'string' &&
-    typeof value.fill === 'string' &&
+    isValidFill(value.fill) &&
     typeof value.textColor === 'string' &&
     isObject(value.typography) &&
     isValidParagraphs(value.paragraphs, value.text) &&
@@ -267,6 +274,38 @@ const CHART_LAYOUTS = new Set(['grouped', 'stacked'])
 const CHART_REVEALS = new Set(['staggered', 'none'])
 const CHART_VALUE_FORMATS = new Set(['none', 'number', 'currency', 'percentage'])
 const HEX_COLOR = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i
+
+function isValidFill(value: unknown): boolean {
+  if (typeof value === 'string') return value === 'transparent' || HEX_COLOR.test(value)
+  if (!isObject(value)) return false
+  if (
+    !['linear', 'radial'].includes(value.type as string) ||
+    typeof value.angle !== 'number' ||
+    !Number.isFinite(value.angle) ||
+    value.angle < 0 ||
+    value.angle >= 360 ||
+    !Array.isArray(value.stops) ||
+    value.stops.length < 2 ||
+    value.stops.length > 8
+  )
+    return false
+  let previous = -1
+  return value.stops.every((stop) => {
+    if (
+      !isObject(stop) ||
+      typeof stop.color !== 'string' ||
+      !HEX_COLOR.test(stop.color) ||
+      typeof stop.offset !== 'number' ||
+      !Number.isFinite(stop.offset) ||
+      stop.offset < previous ||
+      stop.offset < 0 ||
+      stop.offset > 100
+    )
+      return false
+    previous = stop.offset
+    return true
+  })
+}
 
 const TABLE_ALIGNS = new Set(['left', 'center', 'right'])
 const TABLE_VERTICAL_ALIGNS = new Set(['top', 'middle', 'bottom'])
@@ -442,7 +481,7 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
       )
     case 'shape':
       return (
-        typeof value.fill === 'string' &&
+        isValidFill(value.fill) &&
         (value.geometry === undefined ||
           SHAPE_GEOMETRIES.has(value.geometry as string)) &&
         isValidShapeStyle(value.style)
@@ -564,12 +603,15 @@ export function isPresentationDocument(
     document.schemaVersion === PRESENTATION_SCHEMA_VERSION &&
     typeof document.title === 'string' &&
     isObject(document.format) &&
+    document.format.type === 'fixed' &&
+    isValidSlideSize(document.format) &&
     isValidTransition(document.defaultTransition) &&
     Array.isArray(document.slides) &&
     document.slides.every((slide) => {
       if (
         !isObject(slide) ||
         typeof slide.id !== 'string' ||
+        !isValidFill(slide.background) ||
         !Array.isArray(slide.root)
       )
         return false

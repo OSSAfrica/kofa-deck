@@ -35,9 +35,17 @@ export type TextNode = BaseSceneNode & {
   paragraphs?: ParagraphRun[]
   shrinkToFit?: boolean
 }
+export type GradientStop = { color: string; offset: number }
+export type GradientFill = {
+  type: 'linear' | 'radial'
+  /** Clockwise degrees from left-to-right; ignored for radial fills. */
+  angle: number
+  stops: GradientStop[]
+}
+export type Fill = string | GradientFill
 export type ShapeNode = BaseSceneNode & {
   type: 'shape'
-  fill: string
+  fill: Fill
   geometry?: ShapeGeometry
   style?: ShapeStyle
 }
@@ -70,7 +78,7 @@ export type StickyNoteNode = BaseSceneNode & {
   /** Optional visual treatment; missing values use the original plain note. */
   style?: 'plain' | 'pinned' | 'peeled' | 'taped'
   text: string
-  fill: string
+  fill: Fill
   textColor: string
   typography: TextStyle
   runs?: TextRun[]
@@ -128,12 +136,12 @@ export type Slide = {
   id: string
   title: string
   root: SceneNode[]
-  background: string
+  background: Fill
   timeline: AnimationTimeline
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 13
+  schemaVersion: 14
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -142,7 +150,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 13,
+  schemaVersion: 14,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
@@ -342,3 +350,5 @@ export * from './table.ts'
 export * from './continuity-match.ts'
 export * from './image-crop.ts'
 export * from './rotation.ts'
+export * from './fill.ts'
+export * from './document-format.ts'
