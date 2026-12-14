@@ -372,6 +372,28 @@ function canHandleWorkspaceShortcut(event: KeyboardEvent, allowControls = false)
   )
 }
 
+const TEXT_INPUT_TYPES = new Set([
+  '',
+  'text',
+  'search',
+  'url',
+  'email',
+  'tel',
+  'password',
+])
+
+/**
+ * Undo and redo work from anywhere in the editor (the canvas, the toolbar,
+ * the panels) except while typing in a text field, which keeps its own undo.
+ */
+function canHandleHistoryShortcut(event: KeyboardEvent) {
+  const target = event.target
+  if (!(target instanceof HTMLElement)) return true
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return false
+  if (target instanceof HTMLInputElement) return !TEXT_INPUT_TYPES.has(target.type)
+  return true
+}
+
 export function WorkspaceEditor({
   document,
   setDocument,
@@ -1893,7 +1915,7 @@ export function WorkspaceEditor({
       {
         hotkey: 'Mod+Shift+Z',
         callback: (event) => {
-          if (!canHandleWorkspaceShortcut(event)) return
+          if (!canHandleHistoryShortcut(event)) return
           event.preventDefault()
           redo()
         },
@@ -1901,7 +1923,7 @@ export function WorkspaceEditor({
       {
         hotkey: 'Mod+Z',
         callback: (event) => {
-          if (!canHandleWorkspaceShortcut(event)) return
+          if (!canHandleHistoryShortcut(event)) return
           event.preventDefault()
           undo()
         },
@@ -1909,7 +1931,7 @@ export function WorkspaceEditor({
       {
         hotkey: 'Mod+Y',
         callback: (event) => {
-          if (!canHandleWorkspaceShortcut(event)) return
+          if (!canHandleHistoryShortcut(event)) return
           event.preventDefault()
           redo()
         },
