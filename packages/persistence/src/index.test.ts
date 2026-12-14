@@ -931,6 +931,15 @@ test('the validator enforces the ADR 0014 image rules', () => {
     ['missing alt text', image({ alt: undefined })],
     ['a zero natural width', image({ natural: { width: 0, height: 10 } })],
     ['no natural size', image({ natural: undefined })],
+    [
+      'a crop zoomed out past the frame',
+      image({ crop: { zoom: 0.5, x: 0.5, y: 0.5 } }),
+    ],
+    ['a crop zoomed in too far', image({ crop: { zoom: 9, x: 0.5, y: 0.5 } })],
+    [
+      'a crop centred outside the picture',
+      image({ crop: { zoom: 2, x: 1.2, y: 0.5 } }),
+    ],
   ]
   for (const [name, node] of cases) {
     assert.equal(isPresentationDocument(withImage(node)), false, name)
@@ -1119,4 +1128,19 @@ test('the validator accepts auto and manual matching, and nothing else', () => {
   assert.equal(isPresentationDocument(withMatch('auto')), true)
   assert.equal(isPresentationDocument(withMatch('manual')), true)
   assert.equal(isPresentationDocument(withMatch('magic')), false)
+})
+
+test('a cropped image round-trips, and a schema 12 deck opens at schema 13 unchanged', async () => {
+  const deck = withImage(image({ crop: { zoom: 2.5, x: 0.3, y: 0.7 } }))
+  assert.equal(isPresentationDocument(deck), true)
+  const store = createPresentationStore(createMemoryAdapter())
+  await store.save(deck)
+  assert.deepEqual((await store.load(rendererFixture.id))?.document, deck)
+
+  const adapter = createMemoryAdapter()
+  const v12 = { ...rendererFixture, schemaVersion: 12 } as unknown as VersionedDocument
+  await createDocumentStore({ adapter, migrate: createMigrator(12, [], 12) }).save(v12)
+  const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
+  assert.equal(loaded?.migrated, true)
+  assert.deepEqual(loaded?.document, rendererFixture)
 })

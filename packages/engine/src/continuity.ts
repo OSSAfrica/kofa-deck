@@ -9,6 +9,7 @@ import type {
 import { findNodeInDocument, flattenScene, type LeafNode } from './scene-graph.ts'
 import { evaluateAnimationTrack, type Easing } from './motion.ts'
 import { normalizeRuns, type TextRun } from './rich-text.ts'
+import { DEFAULT_IMAGE_CROP } from './image-crop.ts'
 import {
   autoMatchLeaves,
   type ContinuityMatchMode,
@@ -408,6 +409,27 @@ function mixNode(
   const base = t < 0.5 ? from : to
   // Images (ADR 0014) only move and resize; a node that changes kind swaps at the midpoint.
   if (from.type === 'image' || to.type === 'image' || base.type === 'image') {
+    // The same picture filling both frames pans and zooms its crop (ADR 0022).
+    if (
+      from.type === 'image' &&
+      to.type === 'image' &&
+      from.assetId === to.assetId &&
+      from.fit === 'cover' &&
+      to.fit === 'cover' &&
+      (from.crop || to.crop)
+    ) {
+      const a = from.crop ?? DEFAULT_IMAGE_CROP
+      const b = to.crop ?? DEFAULT_IMAGE_CROP
+      return {
+        ...(base as typeof from),
+        transform,
+        crop: {
+          zoom: lerp(a.zoom, b.zoom, t),
+          x: lerp(a.x, b.x, t),
+          y: lerp(a.y, b.y, t),
+        },
+      }
+    }
     return { ...base, transform }
   }
   // Charts are vector snapshots of their serializable data. Their frame can

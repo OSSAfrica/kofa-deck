@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import type { ImageNode, SceneNode } from '@kofa/engine'
+import { imageCropRect, type ImageNode, type SceneNode } from '@kofa/engine'
 import { SvgText } from '@/components/editor/text-renderers'
 import { ChartNodeView } from '@/components/editor/chart-node-view'
 import { SvgTableNode } from '@/components/editor/table-node-view'
@@ -296,6 +296,30 @@ export function SvgImage({ node }: { node: ImageNode }) {
   const label = node.alt
     ? { role: 'img', 'aria-label': node.alt }
     : { 'aria-hidden': true }
+  if (asset.state === 'ready' && node.fit === 'cover') {
+    // Fill: the whole picture at its crop (ADR 0022), clipped to the frame.
+    const rect = imageCropRect(node.natural, { width, height }, node.crop)
+    return (
+      <svg
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        overflow="hidden"
+        {...label}
+      >
+        <image
+          href={asset.url}
+          x={rect.x}
+          y={rect.y}
+          width={rect.width}
+          height={rect.height}
+          preserveAspectRatio="none"
+        />
+      </svg>
+    )
+  }
   if (asset.state === 'ready') {
     return (
       <image

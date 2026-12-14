@@ -97,6 +97,7 @@ import {
   type PresentationDocument,
   type ChartNode,
   type TableNode,
+  type ImageNode,
   createTableData,
   deleteTableColumn,
   deleteTableRow,
@@ -181,6 +182,7 @@ import { useAdvancedSection } from '@/state/advanced-sections'
 import { imageFilesFrom } from '@/lib/assets/ingest'
 import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
+import { ImageCropEditor } from './image-crop-editor'
 import { PanelSection } from './panels/panel-parts'
 import { TransitionControl } from './panels/transition-control'
 import {
@@ -545,6 +547,12 @@ export function WorkspaceEditor({
   )
   const catalogueFontLoads = useRef(new Set<string>())
   const [editingTextId, setEditingTextId] = useState<string | null>(null)
+  /** The Fill image whose picture is being positioned in its frame (ADR 0022). */
+  const [croppingImageId, setCroppingImageId] = useState<string | null>(null)
+  useEffect(() => {
+    if (croppingImageId && !selectedNodeIds.includes(croppingImageId))
+      setCroppingImageId(null)
+  }, [croppingImageId, selectedNodeIds])
   /** The table cell being edited in place (ADR 0020). */
   const [editingCell, setEditingCell] = useState<
     (TableCell & { nodeId: string }) | null
@@ -2473,6 +2481,32 @@ export function WorkspaceEditor({
     else commitDocument(apply)
   }
 
+  /**
+   * Opens crop mode on an image. Cropping needs the picture to fill its frame,
+   * so a Fit image switches to Fill first, in its own undo step.
+   */
+  const beginImageCrop = (nodeId: string) => {
+    const entry = findNode(slide.root, nodeId)
+    if (!entry || entry.node.type !== 'image' || isEffectivelyLocked(entry)) return
+    if (entry.node.fit !== 'cover') {
+      commitDocument((current) =>
+        updateNodeDeep(current, nodeId, (node) =>
+          node.type === 'image' ? { ...node, fit: 'cover' } : node,
+        ),
+      )
+    }
+    selectNode(nodeId)
+    editGroup.current = false
+    setCroppingImageId(nodeId)
+  }
+
+  const setImageCrop = (nodeId: string, crop: ImageNode['crop']) =>
+    commitEdit((current) =>
+      updateNodeDeep(current, nodeId, (node) =>
+        node.type === 'image' ? { ...node, fit: 'cover', crop } : node,
+      ),
+    )
+
   const handleTableStrip = (nodeId: string, action: TableStripAction) => {
     editGroup.current = false
     setEditingCell(null)
@@ -3167,6 +3201,8 @@ export function WorkspaceEditor({
                                             enterSelectedGroup(node.id)
                                           } else if (editableTextNode) {
                                             beginTextEditing(node.id)
+                                          } else if (node.type === 'image') {
+                                            beginImageCrop(node.id)
                                           } else if (node.type === 'table') {
                                             const rect =
                                               event.currentTarget.getBoundingClientRect()
@@ -3374,8 +3410,27 @@ export function WorkspaceEditor({
                                             }}
                                           />
                                         ) : null}
+                                        {node.type === 'image' &&
+                                        croppingImageId === node.id ? (
+                                          <ImageCropEditor
+                                            node={node}
+                                            canvasZoom={viewport.zoom}
+                                            onStart={() => {
+                                              editGroup.current = false
+                                            }}
+                                            onChange={(crop) =>
+                                              setImageCrop(node.id, crop)
+                                            }
+                                            onDone={() => {
+                                              editGroup.current = false
+                                              setCroppingImageId(null)
+                                              focusCanvasSoon()
+                                            }}
+                                          />
+                                        ) : null}
                                         {selected &&
                                           selectedNodeIds.length === 1 &&
+                                          croppingImageId !== node.id &&
                                           resizeHandlesFor(node).map(
                                             ({ edge, label, position }) => (
                                               <CanvasHandle
@@ -3637,6 +3692,11 @@ export function WorkspaceEditor({
                               }
                               onReplace={(files) => void replaceImageFiles(files)}
                               replaceMessage={replaceImageMessage}
+                              onAdjustCrop={() => beginImageCrop(selectedNode.id)}
+                              onResetCrop={() => {
+                                editGroup.current = false
+                                setImageCrop(selectedNode.id, undefined)
+                              }}
                               onArrange={arrangeSelectedNode}
                               onGroup={groupSelection}
                               canGroup={selectedNodeIds.length > 1}

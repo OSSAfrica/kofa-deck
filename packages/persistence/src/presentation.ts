@@ -1,4 +1,8 @@
-import { TABLE_LIMITS, type PresentationDocument } from '@kofa/engine'
+import {
+  IMAGE_CROP_MAX_ZOOM,
+  TABLE_LIMITS,
+  type PresentationDocument,
+} from '@kofa/engine'
 import type { StorageAdapter } from './adapter.ts'
 import { isAssetId } from './assets.ts'
 import type { VersionedDocument } from './envelope.ts'
@@ -6,7 +10,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 12
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 13
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -120,6 +124,12 @@ export const presentationMigrations: readonly Migration[] = [
       }
     },
   },
+  {
+    // 12 → 13: image crops (ADR 0022). The field is optional, so existing
+    // images are unchanged; the bump makes older builds refuse cropped images.
+    from: 12,
+    migrate: (document) => ({ ...document, schemaVersion: 13 }),
+  },
 ]
 
 /** Deep enough for any real deck; stops hostile or corrupt input from exhausting the stack. */
@@ -231,7 +241,24 @@ function isValidImage(value: Record<string, unknown>): boolean {
     typeof value.alt === 'string' &&
     isObject(natural) &&
     isPositive(natural.width) &&
-    isPositive(natural.height)
+    isPositive(natural.height) &&
+    isValidImageCrop(value.crop)
+  )
+}
+
+/** ADR 0022: zoom from 1 to 8; the centred point inside the picture. */
+function isValidImageCrop(crop: unknown): boolean {
+  if (crop === undefined) return true
+  const inUnit = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+  return (
+    isObject(crop) &&
+    typeof crop.zoom === 'number' &&
+    Number.isFinite(crop.zoom) &&
+    crop.zoom >= 1 &&
+    crop.zoom <= IMAGE_CROP_MAX_ZOOM &&
+    inUnit(crop.x) &&
+    inUnit(crop.y)
   )
 }
 

@@ -12,6 +12,7 @@ import {
   type RichTextLayout,
   type ImageNode,
   type SceneNode,
+  imageCropRect,
 } from '@kofa/engine'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeSvg, shadowFilter } from './shape-artwork'
@@ -478,7 +479,37 @@ function DomImage({ node }: { node: ImageNode }) {
         userSelect: 'none',
       }}
     >
-      {asset.state === 'ready' ? (
+      {asset.state === 'ready' && node.fit === 'cover' ? (
+        // Fill: the whole picture at its crop (ADR 0022), clipped to the frame.
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            overflow: 'hidden',
+            transform: scale === 1 ? undefined : `scale(${scale})`,
+            transformOrigin: 'center center',
+          }}
+        >
+          {(() => {
+            const rect = imageCropRect(node.natural, { width, height }, node.crop)
+            return (
+              <img
+                src={asset.url}
+                alt={node.alt}
+                draggable={false}
+                style={{
+                  position: 'absolute',
+                  left: rect.x,
+                  top: rect.y,
+                  width: rect.width,
+                  height: rect.height,
+                  maxWidth: 'none',
+                }}
+              />
+            )
+          })()}
+        </div>
+      ) : asset.state === 'ready' ? (
         <img
           src={asset.url}
           alt={node.alt}

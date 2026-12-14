@@ -1,4 +1,5 @@
 import type { ImageNode } from '@kofa/engine'
+import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
@@ -9,6 +10,7 @@ import {
 } from '@/components/ui/select'
 import { ImageInsertButton } from '@/components/workspace/image-insert-control'
 import { Field, InlineField, PanelSection } from './panel-parts'
+import { panelStyles } from './panel-styles'
 import { ArrangeControls, type ArrangePosition } from './shape-panel'
 import { Switch } from '@/components/ui/switch'
 
@@ -21,6 +23,8 @@ export function ImagePanel({
   onArrange,
   onGroup,
   canGroup = false,
+  onAdjustCrop,
+  onResetCrop,
 }: {
   node: ImageNode
   onUpdate: (patch: Partial<Pick<ImageNode, 'fit' | 'alt'>>) => void
@@ -30,6 +34,9 @@ export function ImagePanel({
   onArrange?: (position: ArrangePosition) => void
   onGroup?: () => void
   canGroup?: boolean
+  /** Opens crop mode on the canvas (ADR 0022). */
+  onAdjustCrop?: () => void
+  onResetCrop?: () => void
 }) {
   const decorative = node.alt.length === 0
 
@@ -63,6 +70,24 @@ export function ImagePanel({
           </SelectContent>
         </Select>
       </Field>
+
+      {onAdjustCrop ? (
+        <Field label="Crop">
+          <div className="flex items-center gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={onAdjustCrop}>
+              Adjust crop
+            </Button>
+            {node.fit === 'cover' && node.crop && onResetCrop ? (
+              <Button type="button" size="sm" variant="ghost" onClick={onResetCrop}>
+                Reset crop
+              </Button>
+            ) : null}
+          </div>
+          <p className={panelStyles.helper}>
+            Or double-click the image. Drag to choose what shows; zoom to show less.
+          </p>
+        </Field>
+      ) : null}
 
       <Field label="Description">
         <Textarea

@@ -2,6 +2,7 @@ import type { ParagraphRun, TextRun } from './rich-text.ts'
 import type { AnimationTimeline } from './motion.ts'
 import type { SlideTransition } from './slide-transitions.ts'
 import type { TableData } from './table.ts'
+import type { ImageCrop } from './image-crop.ts'
 import { updateNodeDeep } from './scene-graph.ts'
 
 export type Point = { x: number; y: number }
@@ -86,6 +87,8 @@ export type ImageNode = BaseSceneNode & {
   fit: 'cover' | 'contain'
   alt: string
   natural: Size
+  /** For `cover`: how the picture is zoomed and placed in its frame (ADR 0022). */
+  crop?: ImageCrop
 }
 export type ChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut'
 export type ChartLayout = 'grouped' | 'stacked'
@@ -130,7 +133,7 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 12
+  schemaVersion: 13
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -139,7 +142,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 12,
+  schemaVersion: 13,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
@@ -337,3 +340,4 @@ export * from './slide-transitions.ts'
 export * from './documents.ts'
 export * from './table.ts'
 export * from './continuity-match.ts'
+export * from './image-crop.ts'
