@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { rendererFixture, type PresentationDocument } from '@kofa/engine'
+import type { PresentationDocument } from '@kofa/engine'
 import { createMemoryAdapter, createPresentationStore } from '@kofa/persistence'
+import { showcaseDeck } from './showcase.ts'
 import {
   SAMPLE_DECK_ID,
   createDeck,
@@ -42,14 +43,15 @@ test('first run saves the sample deck once; an emptied library stays empty', asy
   assert.equal(sampleDeckFor(SAMPLE_DECK_ID, storage), undefined)
 })
 
-test('a library that already has decks is not seeded', async () => {
+test('an existing library gets the showcase once without replacing its decks', async () => {
   const store = newStore()
   const id = await createDeck(store, createId)
   const decks = await loadLibrary(store, memoryStorage())
   assert.deepEqual(
     decks.map((deck) => deck.id),
-    [id],
+    [SAMPLE_DECK_ID, id],
   )
+  assert.equal((await store.load(id))?.document.title, 'Untitled presentation')
 })
 
 test('decks list newest edit first, with titles and save times', async () => {
@@ -62,7 +64,7 @@ test('decks list newest edit first, with titles and save times', async () => {
     decks.map((deck) => [deck.id, deck.title]),
     [
       [blank, 'Untitled presentation'],
-      [SAMPLE_DECK_ID, 'Make ideas visible'],
+      [SAMPLE_DECK_ID, 'Good ideas, in motion'],
     ],
   )
   assert.ok(decks[0]!.savedAt! > decks[1]!.savedAt!)
@@ -79,7 +81,7 @@ test('rename, duplicate and delete', async () => {
   const copyId = await duplicateDeck(store, renamed!, createId)
   const copy = (await store.load(copyId))!.document
   assert.equal(copy.title, 'Q3 pitch copy')
-  assert.deepEqual(copy.slides, rendererFixture.slides)
+  assert.deepEqual(copy.slides, showcaseDeck.slides)
 
   await deleteDeck(store, SAMPLE_DECK_ID)
   assert.deepEqual(await store.list(), [copyId])
@@ -98,6 +100,6 @@ test('a rename made from a stale library is refused, not silently overwritten', 
 })
 
 test('only the sample deck is created when missing', () => {
-  assert.equal(sampleDeckFor(SAMPLE_DECK_ID)?.(), rendererFixture)
+  assert.equal(sampleDeckFor(SAMPLE_DECK_ID)?.(), showcaseDeck)
   assert.equal(sampleDeckFor('someone-else'), undefined)
 })

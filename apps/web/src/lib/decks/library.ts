@@ -1,11 +1,11 @@
 import {
   createBlankDocument,
   duplicateDocument,
-  rendererFixture,
   renameDocument,
   type PresentationDocument,
 } from '@kofa/engine'
 import type { DocumentStore } from '@kofa/persistence'
+import { showcaseDeck } from './showcase.ts'
 import { clearUnloadBackup } from '../persistence/unload-backup.ts'
 import { clearDeviceTransition } from '../presentation/transition-setting.ts'
 
@@ -15,19 +15,21 @@ import { clearDeviceTransition } from '../presentation/transition-setting.ts'
  */
 type Store = DocumentStore<PresentationDocument>
 
-/** The sample deck keeps the id it had when it was the only deck, so earlier edits survive. */
-export const SAMPLE_DECK_ID = rendererFixture.id
+/** The editable feature tour shown in the deck library. */
+export const SAMPLE_DECK_ID = showcaseDeck.id
 
-/** Set once the library has been seeded, so deleting every deck doesn't bring the sample back. */
+/** Marker for the original first-run sample behavior. */
 const SEEDED_KEY = 'kofa/library/seeded'
+/** Set once the showcase has been offered, so deleting it does not bring it back. */
+const SHOWCASE_SEEDED_KEY = 'kofa/library/showcase-seeded-v1'
 
-/** First-run fallback for the legacy editor route; a seeded missing deck was deliberately removed. */
+/** First-run fallback for a new showcase deck; deleted samples stay deleted. */
 export function sampleDeckFor(
   deckId: string,
   storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
 ): (() => PresentationDocument) | undefined {
-  return deckId === SAMPLE_DECK_ID && !readSeeded(storage)
-    ? () => rendererFixture
+  return deckId === SAMPLE_DECK_ID && !readShowcaseSeeded(storage)
+    ? () => showcaseDeck
     : undefined
 }
 
@@ -43,14 +45,6 @@ export type DeckSummary =
   /** Saved, but it can't be opened here (damaged, or from a newer app version). */
   | { id: string; state: 'unreadable'; title: string; reason: string }
 
-function readSeeded(storage: Pick<Storage, 'getItem'> | undefined) {
-  try {
-    return storage?.getItem(SEEDED_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
 function writeSeeded(storage: Pick<Storage, 'setItem'> | undefined) {
   try {
     storage?.setItem(SEEDED_KEY, '1')
@@ -59,17 +53,40 @@ function writeSeeded(storage: Pick<Storage, 'setItem'> | undefined) {
   }
 }
 
+function readShowcaseSeeded(storage: Pick<Storage, 'getItem'> | undefined) {
+  try {
+    return storage?.getItem(SHOWCASE_SEEDED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeShowcaseSeeded(storage: Pick<Storage, 'setItem'> | undefined) {
+  try {
+    storage?.setItem(SHOWCASE_SEEDED_KEY, '1')
+  } catch {
+    // The saved deck itself is authoritative if storage is unavailable.
+  }
+}
+
 /**
- * Every deck, newest edit first. On first run, with nothing saved, it saves
- * the sample deck so the library isn't empty.
+ * Every deck, newest edit first. The showcase is added once to existing and
+ * fresh libraries; later edits or deletion never get overwritten or restored.
  */
 export async function loadLibrary(
   store: Store,
   storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
 ): Promise<DeckSummary[]> {
   let ids = await store.list()
-  if (ids.length === 0 && !readSeeded(storage)) {
-    await store.save(rendererFixture, { expectedRevision: 0 }).catch(() => {})
+  if (!readShowcaseSeeded(storage)) {
+    if (ids.includes(SAMPLE_DECK_ID)) {
+      writeShowcaseSeeded(storage)
+    } else {
+      await store.save(showcaseDeck, { expectedRevision: 0 }).then(
+        () => writeShowcaseSeeded(storage),
+        () => {},
+      )
+    }
     ids = await store.list()
   }
   if (ids.length > 0) writeSeeded(storage)
