@@ -243,7 +243,7 @@ export function TransitionControl({
           <CollapsibleTrigger className="self-start text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
             {advanced ? advancedLabels.hide : advancedLabels.show}
           </CollapsibleTrigger>
-          <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-out data-[starting-style]:h-0 data-[ending-style]:h-0">
+          <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-[var(--ease-out)] data-[starting-style]:h-0 data-[ending-style]:h-0">
             <div className="pt-3">
               <DurationField
                 value={durationMs}
