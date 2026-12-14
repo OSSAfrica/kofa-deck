@@ -97,6 +97,8 @@ import {
   type TextRunStylePatch,
   setDeckTransition,
   setSlideTransition,
+  resolveTextStyle,
+  styleAt,
 } from '@kofa/engine'
 import { useMeasure } from '@uidotdev/usehooks'
 import {
@@ -280,6 +282,31 @@ const RESIZE_HANDLES = [
     position: 'top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize',
   },
 ] as const
+
+/**
+ * The in-place editor types in the text's own style at its first character,
+ * so editing shows the font, size and colour seen on the canvas. Styling the
+ * whole box stores runs over the text, not the base typography.
+ */
+const editorTextCss = (
+  node: Extract<SceneNode, { type: 'text' | 'sticky' }>,
+): React.CSSProperties => {
+  const style = resolveTextStyle(
+    node.typography,
+    node.type === 'sticky' ? node.textColor : node.fill,
+    styleAt(node.runs ?? [], 0),
+  )
+  return {
+    color: style.fill,
+    fontFamily: style.fontFamily,
+    fontSize: `${style.fontSize}px`,
+    fontWeight: style.fontWeight,
+    fontStyle: style.fontStyle,
+    textDecoration: style.underline ? 'underline' : 'none',
+    letterSpacing: `${style.letterSpacing}px`,
+    lineHeight: `${style.fontSize * style.lineHeight}px`,
+  }
+}
 
 const isLineNode = (node: SceneNode) =>
   node.type === 'shape' && node.geometry === 'line'
@@ -2379,18 +2406,10 @@ export function WorkspaceEditor({
                                           height: node.transform.height,
                                           transform: `rotate(${rotation}deg)`,
                                           transformOrigin: 'center center',
-                                          color:
-                                            node.type === 'sticky'
-                                              ? node.textColor
-                                              : node.fill,
                                           padding: node.type === 'sticky' ? 14 : 0,
                                           background: 'transparent',
                                           caretColor: 'var(--accent)',
-                                          fontFamily: node.typography.fontFamily,
-                                          fontSize: `${node.typography.fontSize}px`,
-                                          fontWeight: node.typography.fontWeight,
-                                          letterSpacing: `${node.typography.letterSpacing}px`,
-                                          lineHeight: `${node.typography.fontSize * node.typography.lineHeight}px`,
+                                          ...editorTextCss(node),
                                           textAlign: node.typography.textAlign,
                                         }}
                                         onPointerDown={(event) =>
