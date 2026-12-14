@@ -207,8 +207,8 @@ export function MediaPicker({
         <Gallery size={16} weight="Outline" />
         Media
       </DialogTrigger>
-      <DialogBackdrop className="fixed inset-0 z-[80] bg-black/25 backdrop-blur-[2px]" />
-      <DialogContent className="fixed left-1/2 top-1/2 z-[81] grid h-[min(780px,calc(100dvh-36px))] w-[min(1120px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl outline-none">
+      <DialogBackdrop className="kd-backdrop fixed inset-0 z-[80] bg-black/25 backdrop-blur-[2px]" />
+      <DialogContent className="kd-dialog fixed left-1/2 top-1/2 z-[81] grid h-[min(780px,calc(100dvh-36px))] w-[min(1120px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl outline-none">
         <DialogTitle className="sr-only">Media library</DialogTitle>
         <DialogDescription className="sr-only">
           Add images and stickers to this slide, or browse media integrations.

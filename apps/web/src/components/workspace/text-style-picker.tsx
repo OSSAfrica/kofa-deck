@@ -170,7 +170,7 @@ export function TextStylePicker({
         side="bottom"
         align="start"
         sideOffset={8}
-        className="z-50 w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-xl"
+        className="kd-pop z-50 w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-xl"
       >
         <PopoverTitle className="sr-only">Text styles</PopoverTitle>
         <div className="px-4 pb-2 pt-4 text-sm font-medium text-[var(--foreground-muted)]">

@@ -73,7 +73,7 @@ export function TablePicker({
         align="center"
         sideOffset={8}
         initialFocus="[data-current]"
-        className="z-50 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--foreground)] shadow-xl"
+        className="kd-pop z-50 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--foreground)] shadow-xl"
       >
         <PopoverTitle className="sr-only">Insert a table</PopoverTitle>
         <div

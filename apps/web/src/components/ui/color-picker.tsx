@@ -71,7 +71,7 @@ export function ColorPicker({
             side="bottom"
             align="start"
             sideOffset={8}
-            className="z-[100] w-60 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--foreground)] shadow-xl"
+            className="kd-pop z-[100] w-60 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--foreground)] shadow-xl"
           >
             {/* The gradients are background images, so they go on `background`,
                 not `background-color`. */}
@@ -121,7 +121,7 @@ export function ColorPicker({
                   value={color}
                   aria-label={color}
                   title={color}
-                  className="aspect-square w-full rounded-md border border-black/10 bg-[var(--color-picker-color)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-selected:ring-2 data-selected:ring-[var(--accent)] data-selected:ring-offset-2 data-selected:ring-offset-[var(--surface)]"
+                  className="aspect-square w-full rounded-md border border-black/10 bg-[var(--color-picker-color)] outline-none transition-[scale] duration-150 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:scale-105 focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-selected:ring-2 data-selected:ring-[var(--accent)] data-selected:ring-offset-2 data-selected:ring-offset-[var(--surface)]"
                 />
               ))}
             </ColorPickerSwatches>

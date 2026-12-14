@@ -67,7 +67,7 @@ export function CanvasZoomControl({
         {Math.round(viewport.zoom * 100)}%
         <ChevronRight size={11} weight="Outline" className="rotate-90" aria-hidden />
       </MenuTrigger>
-      <MenuContent className="z-50 min-w-48 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
+      <MenuContent className="kd-pop z-50 min-w-48 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
         <MenuItem value="fit" className={MENU_ITEM}>
           Fit slide
           <Shortcut hotkey={FIT} />

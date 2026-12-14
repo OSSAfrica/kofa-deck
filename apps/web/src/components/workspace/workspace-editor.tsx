@@ -974,6 +974,7 @@ export function WorkspaceEditor({
     commitDocument,
     selectNodes: (ids) => {
       selectNodes(ids)
+      settleIn(ids)
       focusCanvasSoon()
     },
   })
@@ -1270,6 +1271,23 @@ export function WorkspaceEditor({
       setActiveGroupPath,
       setDocument,
     ],
+  )
+  /**
+   * Elements inserted from the toolbar settle in (kd-appear), so the eye finds
+   * where they landed. Paste and duplicate are keyboard-fast and stay instant.
+   */
+  const [appearingIds, setAppearingIds] = useState<ReadonlySet<string>>(() => new Set())
+  const appearTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const settleIn = useCallback((ids: readonly string[]) => {
+    if (appearTimer.current) clearTimeout(appearTimer.current)
+    setAppearingIds(new Set(ids))
+    appearTimer.current = setTimeout(() => setAppearingIds(new Set()), 400)
+  }, [])
+  useEffect(
+    () => () => {
+      if (appearTimer.current) clearTimeout(appearTimer.current)
+    },
+    [],
   )
   const undo = useCallback(() => restoreHistory(undoHistory), [restoreHistory])
   const redo = useCallback(() => restoreHistory(redoHistory), [restoreHistory])
@@ -2369,6 +2387,7 @@ export function WorkspaceEditor({
       }
     })
     selectNode(id)
+    settleIn([id])
     focusCanvasSoon()
   }
 
@@ -2425,6 +2444,7 @@ export function WorkspaceEditor({
       }
     })
     selectNode(node.id)
+    settleIn([node.id])
     focusCanvasSoon()
   }
 
@@ -2465,6 +2485,7 @@ export function WorkspaceEditor({
       }
     })
     selectNode(node.id)
+    settleIn([node.id])
     focusCanvasSoon()
   }
 
@@ -2688,7 +2709,7 @@ export function WorkspaceEditor({
               side="bottom"
               align="center"
               sideOffset={8}
-              className="z-50 w-[min(560px,calc(100vw-24px))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-xl"
+              className="kd-pop z-50 w-[min(560px,calc(100vw-24px))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-xl"
             >
               <PopoverTitle className="sr-only">Add to slide</PopoverTitle>
               <div className="grid min-h-[330px] grid-cols-[142px_1fr]">
@@ -3161,6 +3182,7 @@ export function WorkspaceEditor({
                                         (previewFrame ?? draggedSlide ?? slide).root,
                                         editingTextId,
                                       )}
+                                      appearingIds={appearingIds}
                                       editingTableCell={(id) =>
                                         editingCell?.nodeId === id ? editingCell : null
                                       }
@@ -3595,7 +3617,7 @@ export function WorkspaceEditor({
                                   {positionAdvanced ? 'Hide' : 'Advanced'}
                                 </span>
                               </CollapsibleTrigger>
-                              <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-out data-[starting-style]:h-0 data-[ending-style]:h-0">
+                              <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-[var(--ease-out)] data-[starting-style]:h-0 data-[ending-style]:h-0">
                                 <div className="grid grid-cols-2 gap-3 pt-3">
                                   {(['x', 'y', 'width', 'height'] as const).map(
                                     (key) => (
@@ -4122,7 +4144,7 @@ export function WorkspaceEditor({
                                 onActivate={activateLayer}
                               />
                             </Tree>
-                            <MenuContent<LayerMenuPayload> className="z-50 min-w-52 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+                            <MenuContent<LayerMenuPayload> className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
                               {(state) => {
                                 const nodeId = state.payload?.nodeId
                                 const entry = nodeId

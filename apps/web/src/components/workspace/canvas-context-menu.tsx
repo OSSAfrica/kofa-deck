@@ -61,7 +61,7 @@ export function CanvasContextMenu({
 }) {
   const many = selectionCount > 1
   return (
-    <MenuContent className="z-50 min-w-52 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+    <MenuContent className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
       {selectionCount === 0 ? (
         <>
           <Item value="paste" icon={ClipboardText} shortcut="Mod+V">

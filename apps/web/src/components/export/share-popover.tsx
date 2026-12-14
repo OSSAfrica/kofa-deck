@@ -94,7 +94,7 @@ export function SharePopover({
           side="bottom"
           align="end"
           sideOffset={8}
-          className="z-50 w-[min(26rem,calc(100vw-2rem))] space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--foreground)] shadow-xl"
+          className="kd-pop z-50 w-[min(26rem,calc(100vw-2rem))] space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--foreground)] shadow-xl"
         >
           <div>
             <PopoverTitle className="text-sm font-semibold">Export</PopoverTitle>

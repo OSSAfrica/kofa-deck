@@ -278,10 +278,13 @@ export function DomText({ node }: { node: TextNode }) {
 export function DomScene({
   nodes,
   editingTableCell,
+  appearingIds,
 }: {
   nodes: readonly SceneNode[]
   /** The table cell being edited in place, if any, for a table node id. */
   editingTableCell?: (nodeId: string) => { row: number; column: number } | null
+  /** Nodes just inserted, which settle in (kd-appear) so the eye finds them. */
+  appearingIds?: ReadonlySet<string>
 }) {
   const ordered = nodes
     .map((node, index) => ({ node, index }))
@@ -293,6 +296,7 @@ export function DomScene({
     <>
       {ordered.map(({ node }) => {
         if (!node.visible) return null
+        const appear = appearingIds?.has(node.id) ? 'kd-appear' : undefined
         const { x, y, width, height, rotation, opacity, zIndex } = node.transform
         const scale = node.transform.scale ?? 1
         const style = {
@@ -320,7 +324,7 @@ export function DomScene({
         if (node.type === 'group') {
           return (
             <div key={node.id} aria-hidden="true" style={style}>
-              <div style={visualStyle}>
+              <div style={visualStyle} className={appear}>
                 <DomScene nodes={node.children} editingTableCell={editingTableCell} />
               </div>
             </div>
@@ -330,7 +334,7 @@ export function DomScene({
         if (node.type === 'text') {
           return (
             <div key={node.id} aria-hidden="true" style={style}>
-              <div style={visualStyle}>
+              <div style={visualStyle} className={appear}>
                 <DomText node={node} />
               </div>
             </div>
@@ -338,13 +342,13 @@ export function DomScene({
         }
 
         if (node.type === 'image') {
-          return <DomImage key={node.id} node={node} />
+          return <DomImage key={node.id} node={node} className={appear} />
         }
 
         if (node.type === 'chart') {
           return (
             <div key={node.id} aria-hidden="true" style={style}>
-              <div style={visualStyle}>
+              <div style={visualStyle} className={appear}>
                 <ChartNodeView node={node} />
               </div>
             </div>
@@ -352,13 +356,13 @@ export function DomScene({
         }
 
         if (node.type === 'sticky') {
-          return <DomSticky key={node.id} node={node} />
+          return <DomSticky key={node.id} node={node} className={appear} />
         }
 
         if (node.type === 'table') {
           return (
             <div key={node.id} style={style}>
-              <div style={visualStyle}>
+              <div style={visualStyle} className={appear}>
                 <TableNodeView node={node} editingCell={editingTableCell?.(node.id)} />
               </div>
             </div>
@@ -367,7 +371,7 @@ export function DomScene({
 
         return (
           <div key={node.id} aria-hidden="true" style={style}>
-            <div style={visualStyle}>
+            <div style={visualStyle} className={appear}>
               <ShapeSvg node={node} />
             </div>
           </div>
@@ -377,7 +381,13 @@ export function DomScene({
   )
 }
 
-function DomSticky({ node }: { node: Extract<SceneNode, { type: 'sticky' }> }) {
+function DomSticky({
+  node,
+  className,
+}: {
+  node: Extract<SceneNode, { type: 'sticky' }>
+  className?: string
+}) {
   const scale = node.transform.scale ?? 1
   const insets = stickyNoteInsets(node.style)
   const textNode: TextNode = {
@@ -398,6 +408,7 @@ function DomSticky({ node }: { node: Extract<SceneNode, { type: 'sticky' }> }) {
   }
   return (
     <div
+      className={className}
       aria-hidden="true"
       style={{
         position: 'absolute',
@@ -458,13 +469,14 @@ function DomSticky({ node }: { node: Extract<SceneNode, { type: 'sticky' }> }) {
   )
 }
 
-function DomImage({ node }: { node: ImageNode }) {
+function DomImage({ node, className }: { node: ImageNode; className?: string }) {
   const asset = useAssetUrl(node.assetId)
   const { x, y, width, height, rotation, opacity, zIndex } = node.transform
   const scale = node.transform.scale ?? 1
 
   return (
     <div
+      className={className}
       style={{
         position: 'absolute',
         left: x,

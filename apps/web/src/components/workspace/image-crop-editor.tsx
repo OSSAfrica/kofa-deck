@@ -168,7 +168,7 @@ export function ImageCropEditor({
             src={asset.url}
             alt=""
             draggable={false}
-            className="pointer-events-none size-full max-w-none select-none opacity-40"
+            className="kd-fade-in pointer-events-none size-full max-w-none select-none opacity-40"
           />
         ) : null}
       </div>
@@ -179,7 +179,7 @@ export function ImageCropEditor({
         style={{ outlineWidth: 2 * unit }}
       />
       <div
-        className="absolute left-1/2 flex items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[var(--foreground)] shadow-lg"
+        className="kd-fade-in absolute left-1/2 flex items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[var(--foreground)] shadow-lg"
         style={{
           top: `calc(100% + ${10 * unit}px)`,
           transform: `translateX(-50%) scale(${unit})`,

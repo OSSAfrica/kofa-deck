@@ -323,7 +323,7 @@ function DeckCard({
             </MenuTrigger>
           </div>
         </MenuContextTrigger>
-        <MenuContent className="z-50 min-w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
+        <MenuContent className="kd-pop z-50 min-w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
           <MenuItem value="open" className={MENU_ITEM}>
             Open
           </MenuItem>

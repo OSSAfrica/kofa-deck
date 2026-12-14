@@ -188,7 +188,7 @@ export function ContinuityPanel({
               ? 'Hide manual linking'
               : 'Link layers manually'}
         </CollapsibleTrigger>
-        <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-out data-[starting-style]:h-0 data-[ending-style]:h-0">
+        <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-[var(--ease-out)] data-[starting-style]:h-0 data-[ending-style]:h-0">
           <div className="space-y-2 pt-2">
             {node.continuityId ? (
               <>

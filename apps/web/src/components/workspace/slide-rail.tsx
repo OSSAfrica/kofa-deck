@@ -119,7 +119,7 @@ export const SlideRail = memo(function SlideRail({
             })
           }
         </SlideOrderRoot>
-        <MenuContent<SlideMenuPayload> className="z-50 min-w-52 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-sm text-[var(--foreground)] shadow-lg">
+        <MenuContent<SlideMenuPayload> className="kd-pop z-50 min-w-52 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-sm text-[var(--foreground)] shadow-lg">
           {(state) => (
             <>
               <MenuItem
