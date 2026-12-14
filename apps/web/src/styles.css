@@ -69,13 +69,155 @@ a:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+/*
+ * Micro-interactions. One set of curves and durations for the whole app:
+ * ease-out for things entering and leaving, ease-in-out for things moving on
+ * screen. Only opacity and transforms animate, so motion stays smooth while
+ * the page is busy.
+ */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 120ms;
+  --duration-pop: 160ms;
+  --duration-pop-exit: 110ms;
+  --duration-dialog: 220ms;
+}
+
+/* Popovers and menus grow out of the control that opened them. UI SDK marks
+   the entering and leaving frames with data-starting-style and
+   data-ending-style, and keeps the element until the exit finishes. */
+.kd-pop {
+  transform-origin: var(--transform-origin, center);
+  transition:
+    opacity var(--duration-pop) var(--ease-out),
+    scale var(--duration-pop) var(--ease-out);
+}
+.kd-pop[data-starting-style],
+.kd-pop[data-ending-style] {
+  opacity: 0;
+  scale: 0.96;
+}
+.kd-pop[data-ending-style] {
+  transition-duration: var(--duration-pop-exit);
+}
+
+/* Dialogs aren't anchored to a control, so they scale from their centre. */
+.kd-dialog {
+  transition:
+    opacity var(--duration-dialog) var(--ease-out),
+    scale var(--duration-dialog) var(--ease-out);
+}
+.kd-dialog[data-starting-style],
+.kd-dialog[data-ending-style] {
+  opacity: 0;
+  scale: 0.96;
+}
+.kd-dialog[data-ending-style] {
+  transition-duration: 150ms;
+}
+.kd-backdrop {
+  transition: opacity var(--duration-dialog) var(--ease-out);
+}
+.kd-backdrop[data-starting-style],
+.kd-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+/* Radix (Select, Tooltip) waits for animations, not transitions, before
+   unmounting, so these use keyframes. */
+@keyframes kd-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes kd-pop-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+.kd-radix-pop[data-state='open'],
+.kd-radix-pop[data-state='delayed-open'] {
+  animation: kd-pop-in var(--duration-pop) var(--ease-out);
+}
+.kd-radix-pop[data-state='closed'] {
+  animation: kd-pop-out var(--duration-pop-exit) var(--ease-out);
+}
+
+/* A press: the control gives a little under the pointer. */
+.kd-press {
+  transition-property: color, background-color, border-color, box-shadow, scale;
+  transition-duration: 150ms, 150ms, 150ms, 150ms, var(--duration-press);
+  transition-timing-function: ease, ease, ease, ease, var(--ease-out);
+}
+.kd-press:active:not(:disabled) {
+  scale: 0.97;
+}
+
+/* Something new on screen settles in, so the eye finds where it landed. */
+@keyframes kd-appear {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+.kd-appear {
+  animation: kd-appear 180ms var(--ease-out);
+}
+
+/* A fade from nothing to the element's own opacity. */
+@keyframes kd-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.kd-fade-in {
+  animation: kd-fade-in 150ms var(--ease-out);
+}
+
+/*
+ * Reduced motion means less motion, not none: the kd-* fades stay, with
+ * their scaling removed, and everything else loses its movement.
+ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
+  }
+  :where(*:not([class*='kd-'])),
+  :where(*:not([class*='kd-']))::before,
+  :where(*:not([class*='kd-']))::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+  .kd-pop[data-starting-style],
+  .kd-pop[data-ending-style],
+  .kd-dialog[data-starting-style],
+  .kd-dialog[data-ending-style] {
+    scale: 1;
+  }
+  .kd-press:active:not(:disabled) {
+    scale: 1;
+  }
+  @keyframes kd-pop-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes kd-pop-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes kd-appear {
+    from {
+      opacity: 0;
+    }
   }
 }
