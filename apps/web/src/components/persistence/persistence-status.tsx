@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNetworkState, useVisibilityChange } from '@uidotdev/usehooks'
 import {
   AlertTriangle,
@@ -48,6 +48,12 @@ const indicatorCopy: Record<SaveState['kind'], string> = {
 }
 
 function SaveIndicator({ state, offline }: { state: SaveState; offline: boolean }) {
+  const statusKey = `${state.kind}:${offline ? 'offline' : 'online'}`
+  const previousStatusKey = useRef(statusKey)
+  const statusChanged = previousStatusKey.current !== statusKey
+  useEffect(() => {
+    previousStatusKey.current = statusKey
+  }, [statusKey])
   const now = useNow(state.kind === 'saved' && state.savedAt ? 30_000 : null)
   const Icon =
     state.kind === 'saved'
@@ -81,14 +87,19 @@ function SaveIndicator({ state, offline }: { state: SaveState; offline: boolean 
           : 'border-[var(--border)] bg-[var(--surface)]/90 text-[var(--foreground-muted)]',
       )}
     >
-      <Icon size={13} weight={attention ? 'Filled' : 'Outline'} aria-hidden />
-      <span>{label}</span>
-      {offline ? (
-        <span className="flex items-center gap-1 border-l border-[var(--border)] pl-1.5 text-[var(--foreground-muted)]">
-          <WifiOff size={12} aria-hidden />
-          Offline
-        </span>
-      ) : null}
+      <span
+        key={statusKey}
+        className={cn('flex items-center gap-1.5', statusChanged && 'kd-fade-in')}
+      >
+        <Icon size={13} weight={attention ? 'Filled' : 'Outline'} aria-hidden />
+        <span>{label}</span>
+        {offline ? (
+          <span className="flex items-center gap-1 border-l border-[var(--border)] pl-1.5 text-[var(--foreground-muted)]">
+            <WifiOff size={12} aria-hidden />
+            Offline
+          </span>
+        ) : null}
+      </span>
     </div>
   )
 }

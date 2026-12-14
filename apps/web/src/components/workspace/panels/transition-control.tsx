@@ -94,8 +94,15 @@ export function TransitionControl({
       <div
         role="radiogroup"
         aria-label="Apply the transition to"
-        className="flex rounded-md border border-[var(--border)] p-0.5"
+        className="relative isolate flex rounded-md border border-[var(--border)] p-0.5"
       >
+        <span
+          aria-hidden="true"
+          className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 w-[calc((100%-4px)/2)] rounded bg-[var(--foreground)]"
+          style={{
+            transform: scope === 'deck' ? 'translateX(100%)' : 'translateX(0)',
+          }}
+        />
         {(
           [
             ['slide', 'This slide'],
@@ -109,9 +116,9 @@ export function TransitionControl({
             aria-checked={scope === value}
             onClick={() => setScope(value)}
             className={cn(
-              'flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+              'relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
               scope === value
-                ? 'bg-[var(--foreground)] text-[var(--background)]'
+                ? 'text-[var(--background)]'
                 : 'text-[var(--foreground-muted)] hover:text-[var(--foreground)]',
             )}
           >
@@ -195,8 +202,21 @@ export function TransitionControl({
           <div
             role="radiogroup"
             aria-label="Transition speed"
-            className="flex rounded-md border border-[var(--border)] p-0.5"
+            className="relative isolate flex rounded-md border border-[var(--border)] p-0.5"
           >
+            <span
+              aria-hidden="true"
+              className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 w-[calc((100%-4px)/3)] rounded bg-[var(--foreground)]"
+              style={{
+                visibility: speed ? 'visible' : 'hidden',
+                transform:
+                  speed === 'normal'
+                    ? 'translateX(100%)'
+                    : speed === 'fast'
+                      ? 'translateX(200%)'
+                      : 'translateX(0)',
+              }}
+            />
             {(Object.keys(SPEED_MS) as Speed[]).map((key) => (
               <button
                 key={key}
@@ -205,9 +225,9 @@ export function TransitionControl({
                 aria-checked={speed === key}
                 onClick={() => update({ durationMs: SPEED_MS[key] })}
                 className={cn(
-                  'flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                  'relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
                   speed === key
-                    ? 'bg-[var(--foreground)] text-[var(--background)]'
+                    ? 'text-[var(--background)]'
                     : 'text-[var(--foreground-muted)] hover:text-[var(--foreground)]',
                 )}
               >

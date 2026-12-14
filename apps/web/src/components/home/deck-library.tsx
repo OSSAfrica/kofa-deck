@@ -282,7 +282,7 @@ function DeckCard({
       <Menu onAction={(value) => onAction(String(value))}>
         <MenuContextTrigger
           render={
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 transition-colors hover:border-[var(--accent)] focus-within:border-[var(--accent)]" />
+            <div className="home-deck-card rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 hover:border-[var(--accent)] focus-within:border-[var(--accent)]" />
           }
         >
           <button

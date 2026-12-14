@@ -445,8 +445,21 @@ export function TextAlignmentControl({
         <div
           role="group"
           aria-label="Text alignment"
-          className="inline-flex rounded-md border border-[var(--border)] p-0.5"
+          className="relative isolate inline-flex rounded-md border border-[var(--border)] p-0.5"
         >
+          <span
+            aria-hidden="true"
+            className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 w-8 rounded bg-[var(--surface-muted)]"
+            style={{
+              visibility: value === 'mixed' ? 'hidden' : 'visible',
+              transform:
+                value === 'center'
+                  ? 'translateX(100%)'
+                  : value === 'right'
+                    ? 'translateX(200%)'
+                    : 'translateX(0)',
+            }}
+          />
           {(
             [
               ['left', 'Align left', TextalignLeft],
@@ -462,7 +475,7 @@ export function TextAlignmentControl({
                   size="icon"
                   aria-label={label}
                   aria-pressed={value !== 'mixed' && value === textAlign}
-                  className={`size-8 rounded ${value !== 'mixed' && value === textAlign ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : 'text-[var(--foreground-muted)]'}`}
+                  className={`relative z-10 size-8 rounded ${value !== 'mixed' && value === textAlign ? 'text-[var(--foreground)]' : 'text-[var(--foreground-muted)]'}`}
                   onMouseDown={onChangeStart}
                   onClick={() => onChange(textAlign)}
                 >

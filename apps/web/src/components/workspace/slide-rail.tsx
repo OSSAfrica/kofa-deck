@@ -1,4 +1,12 @@
-import { memo, useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { Copy, Plus, Trash } from 'reicon-react'
 import {
   createMenuController,
@@ -46,10 +54,46 @@ export const SlideRail = memo(function SlideRail({
   const remove = useStableCallback(onDeleteSlide)
   const reorder = useStableCallback(onReorderSlides)
   const [menu] = useState(() => createMenuController<SlideMenuPayload>())
+  const [appearingSlideIds, setAppearingSlideIds] = useState<Set<string>>(
+    () => new Set(),
+  )
+  const knownSlideIds = useRef(new Set(slides.map((slide) => slide.id)))
+  const appearanceTimers = useRef(new Map<string, number>())
   const helpId = useId()
   const slidesById = new Map(slides.map((slide) => [slide.id, slide]))
   const labels = Object.fromEntries(
     slides.map((slide, index) => [slide.id, `Slide ${index + 1}: ${slide.title}`]),
+  )
+
+  useLayoutEffect(() => {
+    const currentIds = new Set(slides.map((slide) => slide.id))
+    const addedIds = [...currentIds].filter((id) => !knownSlideIds.current.has(id))
+    knownSlideIds.current = currentIds
+    if (addedIds.length === 0) return
+
+    setAppearingSlideIds((current) => new Set([...current, ...addedIds]))
+    for (const id of addedIds) {
+      const previousTimer = appearanceTimers.current.get(id)
+      if (previousTimer !== undefined) window.clearTimeout(previousTimer)
+      appearanceTimers.current.set(
+        id,
+        window.setTimeout(() => {
+          appearanceTimers.current.delete(id)
+          setAppearingSlideIds((current) => {
+            const next = new Set(current)
+            next.delete(id)
+            return next
+          })
+        }, 220),
+      )
+    }
+  }, [slides])
+
+  useEffect(
+    () => () => {
+      for (const timer of appearanceTimers.current.values()) window.clearTimeout(timer)
+    },
+    [],
   )
 
   const reorderSlide = useCallback(
@@ -111,6 +155,7 @@ export const SlideRail = memo(function SlideRail({
                     slide={slide}
                     index={index}
                     selected={slide.id === selectedSlideId}
+                    animateIn={appearingSlideIds.has(slide.id)}
                     helpId={helpId}
                     onSelect={select}
                   />
@@ -175,12 +220,14 @@ const SlideRailItem = memo(function SlideRailItem({
   slide,
   index,
   selected,
+  animateIn,
   helpId,
   onSelect,
 }: {
   slide: Slide
   index: number
   selected: boolean
+  animateIn: boolean
   helpId: string
   onSelect: (id: string) => void
 }) {
@@ -197,7 +244,7 @@ const SlideRailItem = memo(function SlideRailItem({
         onClick={() => onSelect(slide.id)}
         className="block w-full cursor-inherit text-left"
       >
-        <SlideThumbnail slide={slide} />
+        <SlideThumbnail slide={slide} animateIn={animateIn} />
         <span className="mt-1.5 flex items-center gap-2 px-1 text-[10px]">
           <span className="font-mono text-[var(--foreground-faint)]">
             {String(index + 1).padStart(2, '0')}
@@ -212,14 +259,16 @@ const SlideRailItem = memo(function SlideRailItem({
 /** Re-renders only when its slide object changes; unchanged slides keep their identity. Draws groups recursively. */
 export const SlideThumbnail = memo(function SlideThumbnail({
   slide,
+  animateIn = false,
 }: {
   slide: Slide
+  animateIn?: boolean
 }) {
   return (
     <svg
       viewBox="0 0 960 540"
       aria-hidden="true"
-      className="block aspect-video w-full overflow-hidden rounded-sm border border-[var(--border)]"
+      className={`slide-thumbnail block aspect-video w-full overflow-hidden rounded-sm border border-[var(--border)] ${animateIn ? 'kd-appear' : ''}`}
       style={{ background: slide.background }}
     >
       <SvgScene nodes={slide.root} />

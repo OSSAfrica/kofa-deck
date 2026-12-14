@@ -168,6 +168,10 @@ a:focus-visible {
 .kd-appear {
   animation: kd-appear 180ms var(--ease-out);
 }
+.slide-thumbnail.kd-appear {
+  transform-box: border-box;
+  transform-origin: center;
+}
 
 /* A fade from nothing to the element's own opacity. */
 @keyframes kd-fade-in {
@@ -177,6 +181,32 @@ a:focus-visible {
 }
 .kd-fade-in {
   animation: kd-fade-in 150ms var(--ease-out);
+}
+
+/* Shared selected-state track for compact segmented controls. */
+.segmented-highlight {
+  transition: transform 200ms var(--ease-in-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segmented-highlight {
+    transition: none;
+  }
+}
+
+/* Home cards lift only for mouse-like pointers that can hover. */
+.home-deck-card {
+  transition:
+    transform 200ms var(--ease-out),
+    box-shadow 200ms var(--ease-out),
+    border-color 200ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .home-deck-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px -15px rgb(40 41 37 / 0.42);
+  }
 }
 
 /*

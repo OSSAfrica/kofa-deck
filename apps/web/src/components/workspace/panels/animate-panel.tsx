@@ -909,12 +909,23 @@ function Segmented<T extends string>({
   options: { value: T; label: string }[]
   onChange: (value: T) => void
 }) {
+  const selectedIndex = options.findIndex((option) => option.value === value)
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className="flex rounded-md border border-[var(--border)] bg-[var(--surface)] p-0.5"
+      className="relative isolate flex rounded-md border border-[var(--border)] bg-[var(--surface)] p-0.5"
     >
+      <span
+        aria-hidden="true"
+        className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 rounded bg-[var(--foreground)]"
+        style={{
+          width: `calc((100% - 4px) / ${options.length})`,
+          transform:
+            selectedIndex < 0 ? 'translateX(0)' : `translateX(${selectedIndex * 100}%)`,
+          visibility: selectedIndex < 0 ? 'hidden' : 'visible',
+        }}
+      />
       {options.map((option) => (
         <button
           key={option.value}
@@ -923,9 +934,9 @@ function Segmented<T extends string>({
           aria-checked={option.value === value}
           onClick={() => onChange(option.value)}
           className={cn(
-            'flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+            'relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
             option.value === value
-              ? 'bg-[var(--foreground)] text-[var(--background)]'
+              ? 'text-[var(--background)]'
               : 'text-[var(--foreground-muted)] hover:text-[var(--foreground)]',
           )}
         >
