@@ -328,10 +328,12 @@ const COLOR_FIELD = 'w-[9.5rem]'
 export function TextAlignmentControl({
   value,
   onChange,
+  onChangeStart,
   showLabel = true,
 }: {
-  value: 'left' | 'center' | 'right'
+  value: 'left' | 'center' | 'right' | 'mixed'
   onChange: (value: 'left' | 'center' | 'right') => void
+  onChangeStart?: () => void
   /** Off when the control sits in a row under its own field label. */
   showLabel?: boolean
 }) {
@@ -360,8 +362,9 @@ export function TextAlignmentControl({
                   variant="ghost"
                   size="icon"
                   aria-label={label}
-                  aria-pressed={value === textAlign}
-                  className={`size-8 rounded ${value === textAlign ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : 'text-[var(--foreground-muted)]'}`}
+                  aria-pressed={value !== 'mixed' && value === textAlign}
+                  className={`size-8 rounded ${value !== 'mixed' && value === textAlign ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : 'text-[var(--foreground-muted)]'}`}
+                  onMouseDown={onChangeStart}
                   onClick={() => onChange(textAlign)}
                 >
                   <Icon size={16} weight="Outline" />

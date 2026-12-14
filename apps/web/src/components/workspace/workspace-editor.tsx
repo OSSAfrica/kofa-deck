@@ -70,6 +70,7 @@ import {
   renameDocument,
   paragraphStyles,
   rendererFixture,
+  selectionBounds,
   resizeGroup,
   resizeNode,
   spliceRichText,
@@ -165,6 +166,13 @@ import {
   StickyNotePanel,
   TextAlignmentControl,
 } from './panels/shape-panel'
+import {
+  MultiSelectionPanel,
+  type SelectionAlignment,
+  type SelectionDistribution,
+  type TextSelectionStyle,
+} from './panels/selection-panel'
+import type { ShadowPreset } from './panels/panel-parts'
 import { panelStyles } from './panels/panel-styles'
 import { Field } from './panels/panel-parts'
 import { SlideRail } from './slide-rail'
@@ -429,6 +437,165 @@ export function WorkspaceEditor({
     ? findNode(slide.root, selectedNodeId)
     : undefined
   const selectedNode = selectedEntry?.node
+  const selectionEntries = selectedNodeIds
+    .map((id) => findNode(slide.root, id))
+    .filter((entry): entry is NonNullable<typeof entry> => !!entry)
+  const selectionNodes = selectionEntries.map((entry) => entry.node)
+  const isMultiSelection = selectionNodes.length > 1
+  const selectionParentIds = new Set(
+    selectionEntries.map((entry) => entry.parents.at(-1)?.id ?? null),
+  )
+  const canGroupSelection =
+    isMultiSelection &&
+    selectionParentIds.size === 1 &&
+    selectionEntries.every((entry) => !isEffectivelyLocked(entry))
+  const selectionTypes = new Set(selectionNodes.map((node) => node.type))
+  const selectionTitle = isMultiSelection
+    ? selectionTypes.size > 1
+      ? 'Mixed blocks'
+      : selectionNodes[0]?.type === 'text'
+        ? 'Text'
+        : selectionNodes[0]?.type === 'shape'
+          ? 'Shapes'
+          : selectionNodes[0]?.type === 'sticky'
+            ? 'Sticky notes'
+            : selectionNodes[0]?.type === 'image'
+              ? 'Images'
+              : 'Groups'
+    : selectedNode?.name
+  const selectionOpacityValue = selectionNodes[0]?.transform.opacity ?? 1
+  const selectionOpacityMixed = selectionNodes.some(
+    (node) => node.transform.opacity !== selectionOpacityValue,
+  )
+  const shadowValues = selectionNodes.map((node) =>
+    node.type === 'shape'
+      ? (node.style?.shadow ?? { preset: 'none' as const, strength: 35 })
+      : node.type === 'sticky'
+        ? (node.shadow ?? { preset: 'none' as const, strength: 35 })
+        : null,
+  )
+  const supportsSharedShadow =
+    isMultiSelection && shadowValues.every((value) => value !== null)
+  const firstShadow = shadowValues[0] ?? null
+  const selectionShadow =
+    supportsSharedShadow && firstShadow
+      ? {
+          preset: firstShadow.preset as ShadowPreset,
+          strength: firstShadow.strength,
+          mixed: shadowValues.some(
+            (value) =>
+              !value ||
+              value.preset !== firstShadow.preset ||
+              value.strength !== firstShadow.strength,
+          ),
+        }
+      : null
+  const allSelectedText =
+    isMultiSelection &&
+    selectionNodes.length === selectedNodeIds.length &&
+    selectionNodes.every((node): node is TextNode => node.type === 'text')
+  const selectedTextNodesForPanel = allSelectedText
+    ? (selectionNodes as TextNode[])
+    : []
+  const firstSelectedText = selectedTextNodesForPanel[0]
+  const readTextStyle = <K extends keyof TextSelectionStyle>(
+    key: K,
+  ): TextSelectionStyle[K] | 'mixed' => {
+    if (!firstSelectedText) return '' as TextSelectionStyle[K]
+    const values = selectedTextNodesForPanel.map((node) => {
+      if (key === 'textAlign') return node.typography.textAlign
+      if (key === 'fontSize') return node.typography.fontSize
+      if (key === 'fontWeight')
+        return rangeStyleValue(
+          node.text,
+          node.runs ?? [],
+          node.typography,
+          node.fill,
+          0,
+          node.text.length,
+          'fontWeight',
+        )
+      if (key === 'fontFamily')
+        return rangeStyleValue(
+          node.text,
+          node.runs ?? [],
+          node.typography,
+          node.fill,
+          0,
+          node.text.length,
+          'fontFamily',
+        )
+      if (key === 'fontStyle')
+        return rangeStyleValue(
+          node.text,
+          node.runs ?? [],
+          node.typography,
+          node.fill,
+          0,
+          node.text.length,
+          'fontStyle',
+        )
+      if (key === 'underline')
+        return rangeStyleValue(
+          node.text,
+          node.runs ?? [],
+          node.typography,
+          node.fill,
+          0,
+          node.text.length,
+          'underline',
+        )
+      return rangeStyleValue(
+        node.text,
+        node.runs ?? [],
+        node.typography,
+        node.fill,
+        0,
+        node.text.length,
+        'fill',
+      )
+    })
+    const first = values[0] as TextSelectionStyle[K]
+    return values.some((value) => value !== first) ? 'mixed' : first
+  }
+  const multiTextStyle: TextSelectionStyle | null = firstSelectedText
+    ? {
+        fontFamily:
+          readTextStyle('fontFamily') === 'mixed'
+            ? firstSelectedText.typography.fontFamily
+            : (readTextStyle('fontFamily') as string),
+        fontSize: firstSelectedText.typography.fontSize,
+        fontWeight:
+          typeof readTextStyle('fontWeight') === 'number'
+            ? (readTextStyle('fontWeight') as number)
+            : firstSelectedText.typography.fontWeight,
+        fontStyle: readTextStyle('fontStyle') === 'italic' ? 'italic' : 'normal',
+        underline: readTextStyle('underline') === true,
+        fill:
+          readTextStyle('fill') === 'mixed'
+            ? firstSelectedText.fill
+            : (readTextStyle('fill') as string),
+        textAlign: firstSelectedText.typography.textAlign,
+      }
+    : null
+  const mixedMultiTextStyle: Partial<Record<keyof TextSelectionStyle, boolean>> =
+    firstSelectedText
+      ? {
+          fontFamily: readTextStyle('fontFamily') === 'mixed',
+          fontSize: selectedTextNodesForPanel.some(
+            (node) =>
+              node.typography.fontSize !== firstSelectedText.typography.fontSize,
+          ),
+          fontWeight: readTextStyle('fontWeight') === 'mixed',
+          fontStyle: readTextStyle('fontStyle') === 'mixed',
+          underline: readTextStyle('underline') === 'mixed',
+          fill: readTextStyle('fill') === 'mixed',
+          textAlign: selectedTextNodesForPanel.some(
+            (node) =>
+              node.typography.textAlign !== firstSelectedText.typography.textAlign,
+          ),
+        }
+      : {}
   const canDeleteSelection = selectedNodeIds.some((id) => {
     const entry = findNode(slide.root, id)
     return !!entry && !isEffectivelyLocked(entry)
@@ -690,6 +857,54 @@ export function WorkspaceEditor({
     )
   }
 
+  const applyMultiTextStyle = (patch: Partial<TextSelectionStyle>) => {
+    if (selectedTextNodesForPanel.length < 2) return
+
+    const runPatch: TextRunStylePatch = {}
+    const typographyPatch: Partial<TextNode['typography']> = {}
+    if (patch.fontFamily !== undefined) {
+      runPatch.fontFamily = patch.fontFamily
+      typographyPatch.fontFamily = patch.fontFamily
+    }
+    if (patch.fontSize !== undefined) {
+      runPatch.fontSize = patch.fontSize
+      typographyPatch.fontSize = patch.fontSize
+    }
+    if (patch.fontWeight !== undefined) {
+      runPatch.fontWeight = patch.fontWeight
+      typographyPatch.fontWeight = patch.fontWeight
+    }
+    if (patch.fontStyle !== undefined) runPatch.fontStyle = patch.fontStyle
+    if (patch.underline !== undefined) runPatch.underline = patch.underline
+    if (patch.fill !== undefined) runPatch.fill = patch.fill
+    if (patch.textAlign !== undefined) typographyPatch.textAlign = patch.textAlign
+
+    commitEdit((current) => {
+      let updated = current
+      for (const { id } of selectedTextNodesForPanel) {
+        updated = updateTextNode(updated, id, (node) => {
+          if (node.type !== 'text') return node
+          const next: TextNode = {
+            ...node,
+            fill: patch.fill ?? node.fill,
+            typography: { ...node.typography, ...typographyPatch },
+          }
+          if (Object.keys(runPatch).length > 0 && node.text.length > 0) {
+            next.runs = applyRunStyle(
+              node.text,
+              node.runs ?? [],
+              0,
+              node.text.length,
+              runPatch,
+            )
+          }
+          return next
+        })
+      }
+      return updated
+    })
+  }
+
   const applyParagraphList = (list: ListKind) => {
     if (!selectedTextNode) return
 
@@ -912,24 +1127,222 @@ export function WorkspaceEditor({
     selectNode(id)
   }, [commitDocument, selectNode, selectedNodeIds, slide.id])
 
-  /** Restacks the selected element among its siblings: all the way, or one layer. */
+  /** Restacks every selected layer within its own group or the slide root. */
   const arrangeSelectedNode = useCallback(
     (position: ArrangePosition) => {
-      if (!selectedNode) return
-      const siblings = selectedEntry?.parents.at(-1)?.children ?? slide.root
-      const index = siblings.findIndex((node) => node.id === selectedNode.id)
-      const last = siblings.length - 1
-      const target =
-        position === 'front'
-          ? last
-          : position === 'back'
-            ? 0
-            : Math.min(last, Math.max(0, index + (position === 'forward' ? 1 : -1)))
-      if (index === -1 || target === index) return
-      commitDocument((current) => reorderNode(current, selectedNode.id, target))
+      if (selectedNodeIds.length === 0) return
+      commitDocument((current) => {
+        const currentSlide = current.slides.find((item) => item.id === slide.id)
+        if (!currentSlide) return current
+
+        const parentGroups = new Map<string | null, Set<string>>()
+        for (const id of selectedNodeIds) {
+          const entry = findNode(currentSlide.root, id)
+          if (!entry || isEffectivelyLocked(entry)) continue
+          const parentId = entry.parents.at(-1)?.id ?? null
+          const group = parentGroups.get(parentId) ?? new Set<string>()
+          group.add(id)
+          parentGroups.set(parentId, group)
+        }
+
+        let updated = current
+        for (const [parentId, selectedIds] of parentGroups) {
+          const root = updated.slides.find((item) => item.id === slide.id)!.root
+          const parent = parentId ? findNode(root, parentId)?.node : undefined
+          const siblings = parent?.type === 'group' ? parent.children : root
+          const order = paintOrdered(siblings).map((node) => node.id)
+          const selectedOrder = order.filter((id) => selectedIds.has(id))
+          let nextOrder = [...order]
+
+          if (position === 'front') {
+            nextOrder = [
+              ...order.filter((id) => !selectedIds.has(id)),
+              ...selectedOrder,
+            ]
+          } else if (position === 'back') {
+            nextOrder = [
+              ...selectedOrder,
+              ...order.filter((id) => !selectedIds.has(id)),
+            ]
+          } else if (position === 'forward') {
+            for (let index = nextOrder.length - 2; index >= 0; index -= 1) {
+              if (
+                selectedIds.has(nextOrder[index]!) &&
+                !selectedIds.has(nextOrder[index + 1]!)
+              ) {
+                ;[nextOrder[index], nextOrder[index + 1]] = [
+                  nextOrder[index + 1]!,
+                  nextOrder[index]!,
+                ]
+              }
+            }
+          } else {
+            for (let index = 1; index < nextOrder.length; index += 1) {
+              if (
+                selectedIds.has(nextOrder[index]!) &&
+                !selectedIds.has(nextOrder[index - 1]!)
+              ) {
+                ;[nextOrder[index - 1], nextOrder[index]] = [
+                  nextOrder[index]!,
+                  nextOrder[index - 1]!,
+                ]
+              }
+            }
+          }
+
+          nextOrder.forEach((id, index) => {
+            if (order[index] !== id) updated = reorderNode(updated, id, index)
+          })
+        }
+        return updated
+      })
     },
-    [commitDocument, selectedEntry, selectedNode, slide.root],
+    [commitDocument, selectedNodeIds, slide.id],
   )
+
+  const alignSelection = useCallback(
+    (alignment: SelectionAlignment) => {
+      const ids = selectionEntries
+        .filter((entry) => !isEffectivelyLocked(entry))
+        .map((entry) => entry.node.id)
+      if (ids.length < 2) return
+
+      commitDocument((current) => {
+        const currentSlide = current.slides.find((item) => item.id === slide.id)
+        if (!currentSlide) return current
+        const selection = selectionBounds(currentSlide.root, ids)
+        if (!selection) return current
+        let updated = current
+
+        for (const id of ids) {
+          const root = updated.slides.find((item) => item.id === slide.id)!.root
+          const entry = findNode(root, id)
+          if (!entry) continue
+          const bounds = worldBounds(entry)
+          const delta = {
+            x:
+              alignment === 'left'
+                ? selection.x - bounds.x
+                : alignment === 'horizontal-center'
+                  ? selection.x + selection.width / 2 - (bounds.x + bounds.width / 2)
+                  : alignment === 'right'
+                    ? selection.x + selection.width - (bounds.x + bounds.width)
+                    : 0,
+            y:
+              alignment === 'top'
+                ? selection.y - bounds.y
+                : alignment === 'vertical-center'
+                  ? selection.y + selection.height / 2 - (bounds.y + bounds.height / 2)
+                  : alignment === 'bottom'
+                    ? selection.y + selection.height - (bounds.y + bounds.height)
+                    : 0,
+          }
+          if (!delta.x && !delta.y) continue
+          const local = worldDeltaToParent(entry, delta)
+          updated = updateNodeDeep(updated, id, (node) => ({
+            ...node,
+            transform: {
+              ...node.transform,
+              x: node.transform.x + local.x,
+              y: node.transform.y + local.y,
+            },
+          }))
+        }
+        return updated
+      })
+    },
+    [commitDocument, selectionEntries, slide.id],
+  )
+
+  const distributeSelection = useCallback(
+    (axis: SelectionDistribution) => {
+      const entries = selectionEntries.filter((entry) => !isEffectivelyLocked(entry))
+      if (entries.length < 3) return
+      const positioned = entries
+        .map((entry) => ({ entry, bounds: worldBounds(entry) }))
+        .sort((a, b) =>
+          axis === 'horizontal' ? a.bounds.x - b.bounds.x : a.bounds.y - b.bounds.y,
+        )
+      const start =
+        axis === 'horizontal' ? positioned[0]!.bounds.x : positioned[0]!.bounds.y
+      const last = positioned.at(-1)!.bounds
+      const end = axis === 'horizontal' ? last.x + last.width : last.y + last.height
+      const totalSize = positioned.reduce(
+        (sum, item) =>
+          sum + (axis === 'horizontal' ? item.bounds.width : item.bounds.height),
+        0,
+      )
+      const gap = (end - start - totalSize) / (positioned.length - 1)
+      let cursor = start
+      const targets = positioned.map(({ entry, bounds }) => {
+        const size = axis === 'horizontal' ? bounds.width : bounds.height
+        const target = { id: entry.node.id, start: cursor }
+        cursor += size + gap
+        return target
+      })
+
+      commitDocument((current) => {
+        let updated = current
+        for (const target of targets) {
+          const root = updated.slides.find((item) => item.id === slide.id)?.root
+          if (!root) return current
+          const entry = findNode(root, target.id)
+          if (!entry) continue
+          const bounds = worldBounds(entry)
+          const currentStart = axis === 'horizontal' ? bounds.x : bounds.y
+          const delta =
+            axis === 'horizontal'
+              ? { x: target.start - currentStart, y: 0 }
+              : { x: 0, y: target.start - currentStart }
+          if (!delta.x && !delta.y) continue
+          const local = worldDeltaToParent(entry, delta)
+          updated = updateNodeDeep(updated, target.id, (node) => ({
+            ...node,
+            transform: {
+              ...node.transform,
+              x: node.transform.x + local.x,
+              y: node.transform.y + local.y,
+            },
+          }))
+        }
+        return updated
+      })
+    },
+    [commitDocument, selectionEntries, slide.id],
+  )
+
+  const updateSelectionOpacity = (opacity: number) => {
+    commitEdit((current) => {
+      let updated = current
+      for (const entry of selectionEntries) {
+        if (isEffectivelyLocked(entry)) continue
+        updated = updateNodeDeep(updated, entry.node.id, (node) => ({
+          ...node,
+          transform: { ...node.transform, opacity },
+        }))
+      }
+      return updated
+    })
+  }
+
+  const updateSelectionShadow = (shadow: {
+    preset: ShadowPreset
+    strength: number
+  }) => {
+    commitEdit((current) => {
+      let updated = current
+      for (const entry of selectionEntries) {
+        if (isEffectivelyLocked(entry)) continue
+        updated = updateNodeDeep(updated, entry.node.id, (node) => {
+          if (node.type === 'shape')
+            return { ...node, style: { ...node.style, shadow } }
+          if (node.type === 'sticky') return { ...node, shadow }
+          return node
+        })
+      }
+      return updated
+    })
+  }
 
   useHotkeys(
     ARRANGE_ACTIONS.map(({ position, hotkey }) => ({
@@ -2540,16 +2953,36 @@ export function WorkspaceEditor({
                     <h2 className="text-xs font-semibold">
                       {PANEL_TABS.find((tab) => tab.panel === activePanel)?.label}
                     </h2>
-                    {selectedNode ? (
+                    {selectionTitle ? (
                       <span className="ml-auto max-w-36 truncate text-xs text-[var(--foreground-muted)]">
-                        {selectedNode.name}
+                        {selectionTitle}
                       </span>
                     ) : null}
                   </div>
 
                   {activePanel === 'design' ? (
                     <div className={panelStyles.body}>
-                      {selectedNode ? (
+                      {isMultiSelection ? (
+                        <MultiSelectionPanel
+                          nodes={selectionNodes}
+                          canGroup={canGroupSelection}
+                          opacity={selectionOpacityValue}
+                          opacityMixed={selectionOpacityMixed}
+                          shadow={selectionShadow}
+                          textStyle={multiTextStyle}
+                          mixedText={mixedMultiTextStyle}
+                          onArrange={arrangeSelectedNode}
+                          onGroup={groupSelection}
+                          onAlign={alignSelection}
+                          onDistribute={distributeSelection}
+                          onOpacity={updateSelectionOpacity}
+                          onShadow={updateSelectionShadow}
+                          onEditStart={() => {
+                            editGroup.current = false
+                          }}
+                          onTextStyle={applyMultiTextStyle}
+                        />
+                      ) : selectedNode ? (
                         <>
                           <section
                             className="space-y-3"
@@ -3025,20 +3458,6 @@ export function WorkspaceEditor({
                             </section>
                           )}
                         </>
-                      ) : selectedNodeIds.length > 1 ? (
-                        <section aria-live="polite" className={panelStyles.section}>
-                          <h3 className={panelStyles.sectionTitle}>
-                            Multiple selection
-                          </h3>
-                          <p className={panelStyles.helper}>
-                            {selectedNodeIds.length} layers selected. Group them to move
-                            and resize them together.
-                          </p>
-                          <Button size="sm" onClick={groupSelection}>
-                            <Group size={14} weight="Outline" />
-                            Group selection
-                          </Button>
-                        </section>
                       ) : (
                         <section
                           className={panelStyles.section}

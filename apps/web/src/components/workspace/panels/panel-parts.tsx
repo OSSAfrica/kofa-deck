@@ -79,19 +79,23 @@ export function InlineField({
 export function OpacityField({
   label = 'Opacity',
   value,
+  mixed = false,
   onChange,
+  onChangeStart,
 }: {
   label?: string
   value: number
+  mixed?: boolean
   onChange: (value: number) => void
+  onChangeStart?: () => void
 }) {
   const percent = Math.round(value * 100)
-  const [draft, setDraft] = useState(String(percent))
-  useEffect(() => setDraft(String(percent)), [percent])
+  const [draft, setDraft] = useState(mixed ? '' : String(percent))
+  useEffect(() => setDraft(mixed ? '' : String(percent)), [mixed, percent])
   const commit = () => {
     const next = Number.parseFloat(draft)
     if (Number.isFinite(next)) onChange(Math.min(100, Math.max(0, next)) / 100)
-    else setDraft(String(percent))
+    else setDraft(mixed ? '' : String(percent))
   }
   return (
     <Field label={label}>
@@ -103,6 +107,8 @@ export function OpacityField({
           step={1}
           value={[percent]}
           onValueChange={([next]) => onChange(next! / 100)}
+          onPointerDown={onChangeStart}
+          onKeyDown={onChangeStart}
           className="flex-1"
         />
         <label className="relative w-[4.25rem] shrink-0">
@@ -110,6 +116,8 @@ export function OpacityField({
           <Input
             inputMode="numeric"
             value={draft}
+            placeholder={mixed ? 'Mixed' : undefined}
+            onFocus={onChangeStart}
             onChange={(event) => setDraft(event.currentTarget.value)}
             onBlur={commit}
             onKeyDown={(event) => {
@@ -137,26 +145,33 @@ const SHADOW_CARDS: { id: ShadowPreset; label: string; shadow: string }[] = [
 /** Shadow presets as cards that preview their own shadow, plus a strength slider. */
 export function ShadowField({
   preset,
+  mixed = false,
   strength,
   onChange,
+  onChangeStart,
 }: {
   preset: ShadowPreset
+  mixed?: boolean
   strength: number
   onChange: (shadow: { preset: ShadowPreset; strength: number }) => void
+  onChangeStart?: () => void
 }) {
   return (
-    <Field label="Shadow">
+    <Field label={mixed ? 'Shadow · mixed' : 'Shadow'}>
       <div role="radiogroup" aria-label="Shadow" className="grid grid-cols-4 gap-1.5">
         {SHADOW_CARDS.map(({ id, label, shadow }) => (
           <button
             key={id}
             type="button"
             role="radio"
-            aria-checked={preset === id}
-            onClick={() => onChange({ preset: id, strength })}
+            aria-checked={!mixed && preset === id}
+            onClick={() => {
+              onChangeStart?.()
+              onChange({ preset: id, strength })
+            }}
             className={cn(
               'flex flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
-              preset === id
+              !mixed && preset === id
                 ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_7%,transparent)] text-[var(--foreground)]'
                 : 'border-transparent text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)]',
             )}
@@ -174,7 +189,7 @@ export function ShadowField({
           </button>
         ))}
       </div>
-      {preset !== 'none' ? (
+      {mixed || preset !== 'none' ? (
         <div className="flex items-center gap-3 pt-1">
           <span className="w-14 shrink-0 text-[11px] text-[var(--foreground-muted)]">
             Strength
@@ -185,6 +200,8 @@ export function ShadowField({
             max={100}
             value={[strength]}
             onValueChange={([value]) => onChange({ preset, strength: value! })}
+            onPointerDown={onChangeStart}
+            onKeyDown={onChangeStart}
             className="flex-1"
           />
         </div>
