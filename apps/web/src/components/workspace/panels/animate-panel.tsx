@@ -12,6 +12,11 @@ import {
 } from 'reicon-react'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@ui-sdk/react/collapsible'
+import {
   animationOrder,
   animationPresetIds,
   animationPresetOf,
@@ -182,7 +187,7 @@ function ElementAnimation({
   onPlay: () => void
 }) {
   const animation = animationPresetOf(slide, node.id, phase)
-  const [advanced, , toggleAdvanced] = useAdvancedSection('animate.timing')
+  const [advanced, setAdvanced] = useAdvancedSection('animate.timing')
   const presets = phase === 'exit' ? exitPresetIds : animationPresetIds
   const instant = animation?.preset === 'instant' || animation?.preset === 'instant-out'
 
@@ -276,22 +281,21 @@ function ElementAnimation({
             </p>
           ) : null}
 
-          <button
-            type="button"
-            aria-expanded={advanced}
-            onClick={toggleAdvanced}
-            className="text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-          >
-            {advanced ? advancedLabels.hide : advancedLabels.show}
-          </button>
-          {advanced ? (
-            <AdvancedTiming
-              slide={slide}
-              nodeId={node.id}
-              phase={phase}
-              onUpdateSlide={onUpdateSlide}
-            />
-          ) : null}
+          <Collapsible open={advanced} onOpenChange={setAdvanced}>
+            <CollapsibleTrigger className="text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+              {advanced ? advancedLabels.hide : advancedLabels.show}
+            </CollapsibleTrigger>
+            <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-out data-[starting-style]:h-0 data-[ending-style]:h-0">
+              <div className="pt-3">
+                <AdvancedTiming
+                  slide={slide}
+                  nodeId={node.id}
+                  phase={phase}
+                  onUpdateSlide={onUpdateSlide}
+                />
+              </div>
+            </CollapsiblePanel>
+          </Collapsible>
         </div>
       ) : null}
     </div>

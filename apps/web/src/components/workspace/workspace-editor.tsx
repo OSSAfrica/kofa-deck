@@ -44,6 +44,11 @@ import {
   type TreeItemData,
 } from '@ui-sdk/react/tree'
 import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@ui-sdk/react/collapsible'
+import {
   applyRunStyle,
   applyParagraphStyle,
   bakeIntoParent,
@@ -415,8 +420,7 @@ export function WorkspaceEditor({
   const textEditorRef = useRef<HTMLTextAreaElement>(null)
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
   const [layerMenu] = useState(() => createMenuController<LayerMenuPayload>())
-  const [positionAdvanced, , togglePositionAdvanced] =
-    useAdvancedSection('design.position')
+  const [positionAdvanced, setPositionAdvanced] = useAdvancedSection('design.position')
   const [shapeFill, setShapeFill] = useState<string>(SHAPE_COLORS[1].value)
   const [shapeCategory, setShapeCategory] = useState<ShapeCategory>('Essential')
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
@@ -2957,55 +2961,62 @@ export function WorkspaceEditor({
                         />
                       ) : selectedNode ? (
                         <>
-                          <section
-                            className="space-y-3"
-                            aria-labelledby="geometry-heading"
+                          <Collapsible
+                            open={positionAdvanced}
+                            onOpenChange={setPositionAdvanced}
                           >
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              id="geometry-heading"
-                              aria-expanded={positionAdvanced}
-                              onClick={togglePositionAdvanced}
-                              className="h-auto w-full justify-between rounded-none px-0 py-0 text-left text-[13px] font-semibold text-[var(--foreground)] hover:bg-transparent"
+                            <section
+                              className="space-y-3"
+                              aria-labelledby="geometry-heading"
                             >
-                              <span>Position and size</span>
-                              <span className="text-[11px] font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)]">
-                                {positionAdvanced ? 'Hide' : 'Advanced'}
-                              </span>
-                            </Button>
-                            {positionAdvanced ? (
-                              <div className="mt-3 grid grid-cols-2 gap-3">
-                                {(['x', 'y', 'width', 'height'] as const).map((key) => (
-                                  <label
-                                    key={key}
-                                    className="space-y-1.5 text-xs capitalize text-[var(--foreground-muted)]"
-                                  >
-                                    <span>{key}</span>
-                                    <Input
-                                      type="number"
-                                      min={
-                                        key === 'width' || key === 'height'
-                                          ? 1
-                                          : undefined
-                                      }
-                                      value={Math.round(selectedNode.transform[key])}
-                                      onFocus={() => {
-                                        editGroup.current = false
-                                      }}
-                                      onBlur={() => {
-                                        editGroup.current = false
-                                      }}
-                                      onChange={(event) =>
-                                        updateGeometry(key, Number(event.target.value))
-                                      }
-                                    />
-                                  </label>
-                                ))}
-                              </div>
-                            ) : null}
-                          </section>
+                              <CollapsibleTrigger
+                                id="geometry-heading"
+                                className="flex h-auto w-full items-center justify-between rounded-none border-0 bg-transparent p-0 text-left text-[13px] font-semibold text-[var(--foreground)] hover:bg-transparent"
+                              >
+                                <span>Position and size</span>
+                                <span className="text-[11px] font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)]">
+                                  {positionAdvanced ? 'Hide' : 'Advanced'}
+                                </span>
+                              </CollapsibleTrigger>
+                              <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-out data-[starting-style]:h-0 data-[ending-style]:h-0">
+                                <div className="grid grid-cols-2 gap-3 pt-3">
+                                  {(['x', 'y', 'width', 'height'] as const).map(
+                                    (key) => (
+                                      <label
+                                        key={key}
+                                        className="space-y-1.5 text-xs capitalize text-[var(--foreground-muted)]"
+                                      >
+                                        <span>{key}</span>
+                                        <Input
+                                          type="number"
+                                          min={
+                                            key === 'width' || key === 'height'
+                                              ? 1
+                                              : undefined
+                                          }
+                                          value={Math.round(
+                                            selectedNode.transform[key],
+                                          )}
+                                          onFocus={() => {
+                                            editGroup.current = false
+                                          }}
+                                          onBlur={() => {
+                                            editGroup.current = false
+                                          }}
+                                          onChange={(event) =>
+                                            updateGeometry(
+                                              key,
+                                              Number(event.target.value),
+                                            )
+                                          }
+                                        />
+                                      </label>
+                                    ),
+                                  )}
+                                </div>
+                              </CollapsiblePanel>
+                            </section>
+                          </Collapsible>
 
                           {selectedNode.type === 'group' ? (
                             <PanelSection title="Group">
@@ -3444,7 +3455,7 @@ export function WorkspaceEditor({
                         </>
                       ) : (
                         <section
-                          className={panelStyles.section}
+                          className="space-y-3 pt-0"
                           aria-labelledby="background-heading"
                         >
                           <h3

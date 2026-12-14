@@ -1,6 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'reicon-react'
 import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@ui-sdk/react/collapsible'
+import {
   DEFAULT_TRANSITION_MS,
   slideTransitionTypes,
   transitionDirections,
@@ -58,7 +63,7 @@ export function TransitionControl({
   // A slide with no choice of its own follows All slides.
   const shown = chosen ?? (scope === 'slide' ? deckTransition : undefined)
   const setChosen = (transition: SlideTransition | null) => onChange(scope, transition)
-  const [advanced, , toggleAdvanced] = useAdvancedSection('transition.timing')
+  const [advanced, setAdvanced] = useAdvancedSection('transition.timing')
   const type: SlideTransitionType | 'auto' = chosen?.type ?? 'auto'
   const autoLabel = scope === 'slide' && deckTransition ? 'Same as all' : 'Automatic'
   const autoHint =
@@ -193,22 +198,19 @@ export function TransitionControl({
       ) : null}
 
       {type !== 'auto' && type !== 'none' ? (
-        <>
-          <button
-            type="button"
-            aria-expanded={advanced}
-            onClick={toggleAdvanced}
-            className="self-start text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-          >
+        <Collapsible open={advanced} onOpenChange={setAdvanced}>
+          <CollapsibleTrigger className="self-start text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
             {advanced ? advancedLabels.hide : advancedLabels.show}
-          </button>
-          {advanced ? (
-            <DurationField
-              value={durationMs}
-              onCommit={(ms) => update({ durationMs: ms })}
-            />
-          ) : null}
-        </>
+          </CollapsibleTrigger>
+          <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-out data-[starting-style]:h-0 data-[ending-style]:h-0">
+            <div className="pt-3">
+              <DurationField
+                value={durationMs}
+                onCommit={(ms) => update({ durationMs: ms })}
+              />
+            </div>
+          </CollapsiblePanel>
+        </Collapsible>
       ) : null}
     </div>
   )
