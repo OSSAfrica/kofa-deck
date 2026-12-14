@@ -82,7 +82,8 @@ function SaveIndicator({ state, offline }: { state: SaveState; offline: boolean 
             : undefined
       }
       className={cn(
-        'pointer-events-none fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium tabular-nums shadow-[0_1px_2px_rgb(40_41_37/0.06)] backdrop-blur-sm transition-colors',
+        // Sits above any panel docked at the bottom (--bottom-dock).
+        'pointer-events-none fixed bottom-[calc(0.75rem+var(--bottom-dock,0px))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium tabular-nums shadow-[0_1px_2px_rgb(40_41_37/0.06)] backdrop-blur-sm transition-colors',
         attention
           ? 'border-[var(--accent)]/30 bg-[var(--surface)] text-[var(--accent-strong)]'
           : 'border-[var(--border)] bg-[var(--surface)]/90 text-[var(--foreground-muted)]',

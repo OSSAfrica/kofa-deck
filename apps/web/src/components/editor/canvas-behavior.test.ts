@@ -384,7 +384,43 @@ test('the resize handle supports keyboard sizing', async () => {
   }
 })
 
-test('dragging the empty canvas pans the viewport', async () => {
+test('dragging the empty canvas draws a selection box instead of panning', async () => {
+  const cleanup = installDom()
+  const changes: { x: number; y: number; zoom: number }[] = []
+  const marquees: ({ width: number; height: number } | null)[] = []
+  const view = mount(
+    canvasPrimitive,
+    {
+      boxes: { title: { x: 100, y: 80, width: 200, height: 100 } },
+      selectedIds: [],
+      lockedIds: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+      onBoxesChange: () => {},
+      onSelectedIdsChange: () => {},
+      onViewportChange: (viewport) => changes.push(viewport),
+      onMarquee: (rect) => marquees.push(rect),
+    },
+    markup,
+  )
+
+  try {
+    await view.drag(view.part('world')!, { by: { x: 40, y: 25 } })
+    await view.settle()
+
+    assert.deepEqual(changes, [], 'the view does not move')
+    const last = marquees.findLast((rect) => rect !== null)
+    assert.deepEqual(last && { width: last.width, height: last.height }, {
+      width: 40,
+      height: 25,
+    })
+    assert.equal(marquees.at(-1), null, 'the box ends with the drag')
+  } finally {
+    view.unmount()
+    cleanup()
+  }
+})
+
+test('holding Space and dragging pans the viewport, as in Figma and Pitch', async () => {
   const cleanup = installDom()
   const changes: { x: number; y: number; zoom: number }[] = []
   const view = mount(
@@ -402,11 +438,15 @@ test('dragging the empty canvas pans the viewport', async () => {
   )
 
   try {
+    view
+      .part('frame')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
     await view.drag(view.part('world')!, { by: { x: 40, y: 25 } })
     await view.settle()
 
     assert.deepEqual(changes.at(-1), { x: 40, y: 25, zoom: 1 })
   } finally {
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }))
     view.unmount()
     cleanup()
   }

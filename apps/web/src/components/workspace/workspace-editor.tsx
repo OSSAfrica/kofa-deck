@@ -164,6 +164,7 @@ import {
   CanvasHandle,
   CanvasRoot,
   CanvasWorld,
+  CanvasMarquee,
 } from '@/components/editor/canvas-behavior'
 import { DomScene } from '@/components/editor/text-renderers'
 import { LinePreview, ShapeArtwork } from '@/components/editor/shape-artwork'
@@ -194,6 +195,7 @@ import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
 import { ImageCropEditor } from './image-crop-editor'
 import { RotateZones, RotatedResizeHandle } from './rotation-handles'
+import { TimelineScrubber } from './timeline-scrubber'
 import { PanelSection } from './panels/panel-parts'
 import { TransitionControl } from './panels/transition-control'
 import {
@@ -2683,6 +2685,41 @@ export function WorkspaceEditor({
     editGroup.current = false
   }
 
+  /**
+   * Marquee selection: elements at the current level (the slide, or the
+   * group being edited) that the box touches, except locked ones. With
+   * Shift, Command or Control the box adds to what was selected.
+   */
+  const marqueeBase = useRef<string[] | null>(null)
+  const handleMarquee = (
+    rect: { x: number; y: number; width: number; height: number } | null,
+    { additive }: { additive: boolean },
+  ) => {
+    if (!rect) {
+      marqueeBase.current = null
+      return
+    }
+    marqueeBase.current ??= additive ? selectedNodeIds : []
+    const hit = visibleEntries
+      .filter((entry) => {
+        if (entry.parents.at(-1)?.id !== activeGroupId) return false
+        if (isEffectivelyLocked(entry)) return false
+        const bounds = worldBounds(entry)
+        return (
+          bounds.x < rect.x + rect.width &&
+          bounds.x + bounds.width > rect.x &&
+          bounds.y < rect.y + rect.height &&
+          bounds.y + bounds.height > rect.y
+        )
+      })
+      .map((entry) => entry.node.id)
+    selectNodes([...new Set([...marqueeBase.current, ...hit])])
+  }
+  // The canvas keeps the callback it was first given, so it calls through a
+  // ref that always holds this render's handler, with current positions.
+  const marqueeHandler = useRef(handleMarquee)
+  marqueeHandler.current = handleMarquee
+
   const handleTableStrip = (nodeId: string, action: TableStripAction) => {
     editGroup.current = false
     setEditingCell(null)
@@ -3271,6 +3308,7 @@ export function WorkspaceEditor({
                     onBoxesChange={updateNodeBoxes}
                     onDraftChange={(draft) => setDragDraft(draft)}
                     page={page}
+                    onMarquee={(rect, details) => marqueeHandler.current(rect, details)}
                     onViewportChange={(next) => {
                       setFitMode(false)
                       setViewport(next)
@@ -3286,7 +3324,7 @@ export function WorkspaceEditor({
                             tabIndex={0}
                             render={
                               <CanvasFrame
-                                className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:-outline-offset-4"
+                                className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:-outline-offset-4 data-[panning]:!cursor-grab active:data-[panning]:!cursor-grabbing"
                                 onContextMenuCapture={handleCanvasContextMenu}
                                 onClick={(event) => {
                                   if (event.target === event.currentTarget)
@@ -3698,6 +3736,8 @@ export function WorkspaceEditor({
                                       ))}
                                     </svg>
                                   ) : null}
+                                  {/* The selection box, a hairline at any zoom. */}
+                                  <CanvasMarquee className="rounded-[2px] border-[length:calc(1px/var(--canvas-zoom,1))] border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" />
                                 </CanvasWorld>
                               </CanvasFrame>
                             }
@@ -3733,6 +3773,9 @@ export function WorkspaceEditor({
                       </div>
                     ) : null}
                   </CanvasRoot>
+                  {activePanel === 'animate' ? (
+                    <TimelineScrubber slide={slide} />
+                  ) : null}
                 </section>
               </ResizablePanel>
               <ResizableHandle

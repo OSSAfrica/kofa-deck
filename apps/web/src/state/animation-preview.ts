@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
-import { poseSlide, timelineEnd, type AnimationPhase, type Slide } from '@kofa/engine'
+import type { AnimationPhase, Slide } from '@kofa/engine'
+import { previewFrame, previewSchedule } from '../lib/motion/timeline.ts'
 
 /**
  * Plays animations on the editor canvas itself (ADR 0012), instead of in a
@@ -22,6 +23,13 @@ type AnimationPreviewState = {
   run: PreviewRun | null
   play: (slideId: string, nodeId?: string | null, phase?: AnimationPhase) => void
   stop: () => void
+  /**
+   * The timeline scrubber's playhead: while set, the canvas shows the slide
+   * at this moment of its preview timeline (milliseconds), paused.
+   */
+  scrub: { slideId: string; time: number } | null
+  setScrub: (slideId: string, time: number) => void
+  clearScrub: () => void
 }
 
 let nextToken = 1
@@ -29,14 +37,18 @@ let nextToken = 1
 export const useAnimationPreview = create<AnimationPreviewState>((set) => ({
   run: null,
   play: (slideId, nodeId = null, phase = 'enter') =>
-    set({ run: { slideId, nodeId, phase, token: nextToken++ } }),
+    set({ run: { slideId, nodeId, phase, token: nextToken++ }, scrub: null }),
   stop: () => set({ run: null }),
+  scrub: null,
+  // Scrubbing takes over from any running preview.
+  setScrub: (slideId, time) => set({ scrub: { slideId, time }, run: null }),
+  clearScrub: () => set({ scrub: null }),
 }))
 
-/** Pause between automatic clicks, and before the exits, when the whole slide plays. */
-const CLICK_GAP_MS = 350
 /** How long the last frame holds before the canvas goes back to editing. */
 const HOLD_MS = 400
+
+export { previewFrame, previewSchedule } from '../lib/motion/timeline.ts'
 
 /**
  * The slide to preview. For one element, its enter or exit tracks become
@@ -67,47 +79,16 @@ export function previewSlide(
 }
 
 /**
- * Clicks through every enter step automatically, one after another, then
- * plays the exits after a short pause, as Present will.
- */
-export function previewSchedule(slide: Slide) {
-  const clickTimes: number[] = []
-  const steps = new Set(
-    slide.timeline.tracks.flatMap((track) =>
-      (track.phase ?? 'enter') === 'enter' && track.trigger.type === 'on-click'
-        ? [track.trigger.sequence]
-        : [],
-    ),
-  ).size
-  for (let step = 0; step < steps; step += 1) {
-    clickTimes.push(timelineEnd(slide, { clickTimes }) + CLICK_GAP_MS)
-  }
-  const enterEnd = timelineEnd(slide, { clickTimes })
-  const exitDuration = timelineEnd(slide, { clickTimes: [] }, 'exit')
-  const exitStart = exitDuration > 0 ? enterEnd + CLICK_GAP_MS : enterEnd
-  return { clickTimes, enterEnd, exitStart, end: exitStart + exitDuration }
-}
-
-/** The frame at `time`: enter animations, then the exits over the settled slide. */
-export function previewFrame(
-  slide: Slide,
-  schedule: ReturnType<typeof previewSchedule>,
-  time: number,
-): Slide {
-  if (time < schedule.exitStart || schedule.end === schedule.enterEnd) {
-    return poseSlide(slide, Math.min(time, schedule.enterEnd), {
-      clickTimes: schedule.clickTimes,
-    })
-  }
-  return poseSlide(slide, time - schedule.exitStart, { clickTimes: [] }, 'exit')
-}
-
-/**
  * The posed slide to draw while a preview runs on `slide`, or null when the
  * canvas should draw the slide as authored. Under reduced motion it returns
  * null at once: the authored slide is already the end state.
  */
 export function useCanvasPreview(slide: Slide): Slide | null {
+  const scrub = useAnimationPreview((state) => state.scrub)
+  const scrubSchedule = useMemo(
+    () => (scrub && scrub.slideId === slide.id ? previewSchedule(slide) : null),
+    [scrub?.slideId, slide], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const run = useAnimationPreview((state) => state.run)
   const stop = useAnimationPreview((state) => state.stop)
   const active = run && run.slideId === slide.id ? run : null
@@ -153,6 +134,9 @@ export function useCanvasPreview(slide: Slide): Slide | null {
     if (run && run.slideId !== slide.id) stop()
   }, [run, slide.id, stop])
 
+  if (scrub && scrubSchedule && scrub.slideId === slide.id) {
+    return previewFrame(slide, scrubSchedule, Math.min(scrub.time, scrubSchedule.end))
+  }
   if (!target || !schedule || time === null) return null
   return previewFrame(target, schedule, time)
 }

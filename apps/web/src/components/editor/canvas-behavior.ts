@@ -72,8 +72,26 @@ type CanvasOptions = {
   ) => void
   /** The slide's size, for snapping to its edges and centre (ADR 0015). */
   page?: { width: number; height: number }
+  /**
+   * A selection box dragged across empty canvas, in world coordinates, on
+   * every move, then null when the drag ends. `additive` when Shift, Command
+   * or Control was held, to add to the selection.
+   */
+  onMarquee?: (rect: Box | null, details: { additive: boolean }) => void
 }
-type CanvasState = CanvasOptions & { draft: import('@ui-sdk/core').ResizeDraft | null }
+type CanvasState = CanvasOptions & {
+  draft: import('@ui-sdk/core').ResizeDraft | null
+  marquee: Box | null
+  /** True while Space is held: dragging pans, from anywhere. */
+  panning: boolean
+}
+
+/** How far a press must move before it becomes a selection box. */
+const MARQUEE_THRESHOLD = 3
+
+/** Elements where Space types or presses, so it isn't the pan key there. */
+const TAKES_SPACE =
+  'button, input, select, textarea, a[href], [contenteditable]:not([contenteditable="false"]), [role="button"], [role="switch"], [role="slider"], [role="textbox"], [role="combobox"], [role="menuitem"], [role="option"]'
 
 export const canvasPrimitive = definePrimitive({
   name: 'presentation-canvas',
@@ -87,10 +105,16 @@ export const canvasPrimitive = definePrimitive({
     onViewportChange: 'callback',
     onDraftChange: 'callback',
     page: 'value',
+    onMarquee: 'callback',
   },
-  state: (options: CanvasOptions): CanvasState => ({ ...options, draft: null }),
+  state: (options: CanvasOptions): CanvasState => ({
+    ...options,
+    draft: null,
+    marquee: null,
+    panning: false,
+  }),
   controlled: ['boxes', 'selectedIds', 'lockedIds', 'viewport'],
-  live: ['draft', 'viewport'],
+  live: ['draft', 'viewport', 'marquee', 'panning'],
   sync: (options: CanvasOptions) => ({
     boxes: options.boxes,
     selectedIds: options.selectedIds,
@@ -130,8 +154,88 @@ export const canvasPrimitive = definePrimitive({
       multiple: () => true,
     })
 
+    /**
+     * Starts a selection box from a press on empty canvas. A press that
+     * doesn't move stays a click, which clears the selection as before.
+     */
+    const startMarquee = (event: PointerEvent, el: Element) => {
+      if (event.button !== 0) return
+      const world = context.element('world')
+      if (!world) return
+      const toWorld = (clientX: number, clientY: number) => {
+        const box = world.getBoundingClientRect()
+        const zoom = context.store.get().viewport.zoom || 1
+        return { x: (clientX - box.left) / zoom, y: (clientY - box.top) / zoom }
+      }
+      const origin = toWorld(event.clientX, event.clientY)
+      const startX = event.clientX
+      const startY = event.clientY
+      const additive = event.shiftKey || event.metaKey || event.ctrlKey
+      let active = false
+      el.setPointerCapture?.(event.pointerId)
+      const move = (moveEvent: PointerEvent) => {
+        if (
+          !active &&
+          Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) <
+            MARQUEE_THRESHOLD
+        )
+          return
+        active = true
+        const point = toWorld(moveEvent.clientX, moveEvent.clientY)
+        const rect = {
+          x: Math.min(origin.x, point.x),
+          y: Math.min(origin.y, point.y),
+          width: Math.abs(point.x - origin.x),
+          height: Math.abs(point.y - origin.y),
+        }
+        context.store.set({ marquee: rect })
+        context.store.get().onMarquee?.(rect, { additive })
+      }
+      const end = () => {
+        el.removeEventListener('pointermove', move as EventListener)
+        el.removeEventListener('pointerup', end)
+        el.removeEventListener('pointercancel', end)
+        if (!active) return
+        context.store.set({ marquee: null })
+        context.store.get().onMarquee?.(null, { additive })
+        // The release would also click the empty canvas and clear the
+        // selection just made; swallow that one click.
+        const swallow = (clickEvent: Event) => {
+          clickEvent.stopPropagation()
+          clickEvent.preventDefault()
+        }
+        window.addEventListener('click', swallow, { capture: true, once: true })
+        setTimeout(() => window.removeEventListener('click', swallow, true), 0)
+      }
+      el.addEventListener('pointermove', move as EventListener)
+      el.addEventListener('pointerup', end)
+      el.addEventListener('pointercancel', end)
+    }
+
+    /** Space held, or the middle button, pans from anywhere, as in Figma and Pitch. */
+    const pansFrom = (event: PointerEvent) =>
+      event.button === 1 || (context.store.get().panning && event.button === 0)
+
+    /** Holds Space for panning until it is released or the window loses focus. */
+    const holdSpace = () => {
+      context.store.set({ panning: true })
+      const release = (keyEvent: KeyboardEvent) => {
+        if (keyEvent.key === ' ') stop()
+      }
+      const stop = () => {
+        context.store.set({ panning: false })
+        window.removeEventListener('keyup', release)
+        window.removeEventListener('blur', stop)
+      }
+      window.addEventListener('keyup', release)
+      window.addEventListener('blur', stop)
+    }
+
     return {
       selection,
+      startMarquee,
+      pansFrom,
+      holdSpace,
       resize: createResize(context, {
         boxes: (state) => state.boxes,
         draft: 'draft',
@@ -183,15 +287,36 @@ export const canvasPrimitive = definePrimitive({
       attrs: () => ({
         tabindex: '0',
         'aria-label':
-          'Presentation canvas. Drag empty space to pan and use Control or Command with the wheel to zoom.',
+          'Presentation canvas. Drag empty space to select, scroll or hold Space and drag to pan, and use Control or Command with the wheel to zoom.',
         style: css({ position: 'relative', overflow: 'clip', 'touch-action': 'none' }),
       }),
+      live: live((state) => ({ 'data-panning': state.panning ? '' : undefined })),
       on: {
         wheel: (event, { api }) => api.viewport.wheel(event),
         pointerdown: (event, { el, api }) => {
-          if (event.target === el) api.viewport.pointerdown(event)
+          // Space or the middle button pans from anywhere, items included.
+          if (api.pansFrom(event)) {
+            event.stopPropagation()
+            api.viewport.pointerdown(event)
+            return
+          }
+          if (event.target === el) api.startMarquee(event, el)
         },
-        keydown: (event, { api }) => api.viewport.keydown(event),
+        keydown: (event, { api }) => {
+          if (
+            event.key === ' ' &&
+            !event.repeat &&
+            !event.altKey &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !(event.target as Element).closest(TAKES_SPACE)
+          ) {
+            event.preventDefault()
+            api.holdSpace()
+            return
+          }
+          api.viewport.keydown(event)
+        },
       },
     }),
     world: slot({
@@ -199,9 +324,17 @@ export const canvasPrimitive = definePrimitive({
       live: live((state, { api }) => ({ style: api.viewport.style(state) })),
       on: {
         pointerdown: (event, { el, api }) => {
-          if (event.target === el) api.viewport.pointerdown(event)
+          if (event.target === el) api.startMarquee(event, el)
         },
       },
+    }),
+    marquee: slot({
+      attrs: () => ({ 'aria-hidden': 'true' }),
+      live: live((state) => ({
+        style: state.marquee
+          ? `position:absolute;left:${state.marquee.x}px;top:${state.marquee.y}px;width:${state.marquee.width}px;height:${state.marquee.height}px;pointer-events:none;z-index:50`
+          : 'display:none',
+      })),
     }),
     box: slot<{ id: string }>({
       props: { id: 'string' },
@@ -214,6 +347,8 @@ export const canvasPrimitive = definePrimitive({
       })),
       on: {
         pointerdown: (event, { el, api, props }) => {
+          // Space or the middle button pans instead; the canvas frame handles it.
+          if (api.pansFrom(event)) return
           const details = { reason: 'item-press' as const, event }
           if (event.shiftKey) {
             api.selection.extend(props.id, {
@@ -250,12 +385,14 @@ export const {
   Root: CanvasRoot,
   Frame: CanvasFrame,
   World: CanvasWorld,
+  Marquee: CanvasMarquee,
   Box: CanvasBox,
   Handle: CanvasHandle,
 } = createParts(canvasPrimitive, {
   root: 'div',
   frame: 'div',
   world: 'div',
+  marquee: 'div',
   box: 'div',
   handle: 'button',
 })
