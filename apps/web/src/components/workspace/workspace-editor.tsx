@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   Bold,
+  Chart as ChartIcon,
   ChevronRight,
   Copy,
   DocumentCopy,
@@ -93,6 +94,8 @@ import {
   type HistoryCommitOptions,
   type FontDefinition,
   type PresentationDocument,
+  type ChartNode,
+  type ChartType,
   type SceneNode,
   type TextNode,
   type ShapeGeometry,
@@ -189,6 +192,9 @@ import {
   useImageReplacement,
 } from './image-insert-control'
 import { MediaPicker } from './media-picker'
+import { ChartPicker } from './chart-picker'
+import { ChartPanel } from './panels/chart-panel'
+import { ChartDataPanel } from './panels/chart-data-panel'
 import {
   TextStylePicker,
   TEXT_PRESET_STYLE,
@@ -523,6 +529,7 @@ export function WorkspaceEditor({
   const [shapeFill, setShapeFill] = useState<string>(SHAPE_COLORS[1].value)
   const [shapeCategory, setShapeCategory] = useState<ShapeCategory>('Essential')
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
+  const [chartDataOpen, setChartDataOpen] = useState(false)
   const [continuityTargetId, setContinuityTargetId] = useState('')
   useEffect(() => setContinuityTargetId(''), [selectedNodeId, selectedSlideId])
   useEffect(() => setTitleDraft(document.title), [document.title])
@@ -541,6 +548,9 @@ export function WorkspaceEditor({
     ? findNode(slide.root, selectedNodeId)
     : undefined
   const selectedNode = selectedEntry?.node
+  useEffect(() => {
+    setChartDataOpen(selectedNode?.type === 'chart')
+  }, [selectedNodeId, selectedSlideId])
   const selectionEntries = selectedNodeIds
     .map((id) => findNode(slide.root, id))
     .filter((entry): entry is NonNullable<typeof entry> => !!entry)
@@ -2338,6 +2348,55 @@ export function WorkspaceEditor({
     focusCanvasSoon()
   }
 
+  const addChart = (chart: {
+    chartType: ChartType
+    title: string
+    categoryLabel: string
+    valueLabel: string
+    categories: string[]
+    series: ChartNode['series']
+  }) => {
+    const node: ChartNode = {
+      id: crypto.randomUUID(),
+      type: 'chart',
+      name: chart.title || 'Chart',
+      visible: true,
+      locked: false,
+      chartType: chart.chartType,
+      title: chart.title,
+      categoryLabel: chart.categoryLabel,
+      valueLabel: chart.valueLabel,
+      categories: chart.categories,
+      series: chart.series,
+      transform: {
+        x: 150,
+        y: 110,
+        width: 560,
+        height: 330,
+        rotation: 0,
+        opacity: 1,
+        zIndex: nodes.length,
+      },
+    }
+    commitDocument((current) => {
+      if (activeGroupId) {
+        return updateNodeDeep(current, activeGroupId, (group) =>
+          group.type === 'group'
+            ? normalizeGroup({ ...group, children: [...group.children, node] })
+            : group,
+        )
+      }
+      return {
+        ...current,
+        slides: current.slides.map((item) =>
+          item.id === slide.id ? { ...item, root: [...item.root, node] } : item,
+        ),
+      }
+    })
+    selectNode(node.id)
+    focusCanvasSoon()
+  }
+
   const updateGeometry = (key: 'x' | 'y' | 'width' | 'height', value: number) => {
     if (!selectedNode || !Number.isFinite(value)) return
 
@@ -2787,6 +2846,7 @@ export function WorkspaceEditor({
               </div>
             </PopoverContent>
           </Popover>
+          <ChartPicker onSelect={addChart} />
         </nav>
 
         <div className="flex min-w-0 items-center justify-end gap-1">
@@ -2852,285 +2912,306 @@ export function WorkspaceEditor({
             minSize="360px"
             className="flex min-h-0 min-w-0 flex-col"
           >
-            <section
-              className="flex min-h-0 min-w-0 flex-1 flex-col"
-              aria-label="Slide editor"
-            >
-              <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
-                <span className="text-xs font-medium">{slide.title}</span>
-                {activeGroupPath.length > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-[10px]"
-                    onClick={exitGroup}
-                  >
-                    Exit group
-                    <span className="ml-1 text-[var(--foreground-faint)]">Esc</span>
-                  </Button>
-                )}
-                <span className="text-[10px] text-[var(--foreground-faint)]">
-                  {document.format.width} × {document.format.height}
-                </span>
-                <span className="ml-auto">
-                  <CanvasZoomControl
-                    viewport={viewport}
-                    stage={stage}
-                    page={page}
-                    onChange={(next, { fit }) => {
-                      setFitMode(fit)
-                      setViewport(next)
-                    }}
-                  />
-                </span>
-              </div>
-
-              <CanvasRoot
-                className="presentation-canvas flex min-h-0 flex-1 flex-col"
-                boxes={boxes}
-                selectedIds={selectedNodeIds}
-                lockedIds={lockedIds}
-                onSelectedIdsChange={selectNodes}
-                viewport={viewport}
-                onBoxesChange={updateNodeBoxes}
-                onDraftChange={(draft) => setDragDraft(draft)}
-                page={page}
-                onViewportChange={(next) => {
-                  setFitMode(false)
-                  setViewport(next)
-                }}
+            <div className="flex min-h-0 flex-1 flex-col">
+              <section
+                className="flex min-h-0 min-w-0 flex-1 flex-col"
+                aria-label="Slide editor"
               >
-                <div
-                  ref={stageRef}
-                  className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]"
+                <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
+                  <span className="text-xs font-medium">{slide.title}</span>
+                  {activeGroupPath.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-[10px]"
+                      onClick={exitGroup}
+                    >
+                      Exit group
+                      <span className="ml-1 text-[var(--foreground-faint)]">Esc</span>
+                    </Button>
+                  )}
+                  <span className="text-[10px] text-[var(--foreground-faint)]">
+                    {document.format.width} × {document.format.height}
+                  </span>
+                  <span className="ml-auto">
+                    <CanvasZoomControl
+                      viewport={viewport}
+                      stage={stage}
+                      page={page}
+                      onChange={(next, { fit }) => {
+                        setFitMode(fit)
+                        setViewport(next)
+                      }}
+                    />
+                  </span>
+                </div>
+
+                <CanvasRoot
+                  className="presentation-canvas flex min-h-0 flex-1 flex-col"
+                  boxes={boxes}
+                  selectedIds={selectedNodeIds}
+                  lockedIds={lockedIds}
+                  onSelectedIdsChange={selectNodes}
+                  viewport={viewport}
+                  onBoxesChange={updateNodeBoxes}
+                  onDraftChange={(draft) => setDragDraft(draft)}
+                  page={page}
+                  onViewportChange={(next) => {
+                    setFitMode(false)
+                    setViewport(next)
+                  }}
                 >
-                  <div className="absolute inset-0">
-                    <Menu onAction={handleCanvasMenuAction}>
-                      <MenuContextTrigger
-                        tabIndex={0}
-                        render={
-                          <CanvasFrame
-                            className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:-outline-offset-4"
-                            onContextMenuCapture={handleCanvasContextMenu}
-                            onClick={(event) => {
-                              if (event.target === event.currentTarget) selectNode(null)
-                            }}
-                          >
-                            <CanvasWorld
-                              className="h-[540px] w-[960px] origin-top-left"
-                              onDragOver={(event) => {
-                                if (!event.dataTransfer.types.includes('Files')) return
-                                event.preventDefault()
-                                event.dataTransfer.dropEffect = 'copy'
-                              }}
-                              onDrop={(event) => {
-                                if (!event.dataTransfer.types.includes('Files')) return
-                                event.preventDefault()
-                                const files = imageFilesFrom(event.dataTransfer)
-                                if (files.length === 0) return
-                                const rect = event.currentTarget.getBoundingClientRect()
-                                if (!rect.width || !rect.height) return
-                                const point = {
-                                  x:
-                                    ((event.clientX - rect.left) / rect.width) *
-                                    document.format.width,
-                                  y:
-                                    ((event.clientY - rect.top) / rect.height) *
-                                    document.format.height,
-                                }
-                                void importFiles(files, point)
-                              }}
+                  <div
+                    ref={stageRef}
+                    className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]"
+                  >
+                    <div className="absolute inset-0">
+                      <Menu onAction={handleCanvasMenuAction}>
+                        <MenuContextTrigger
+                          tabIndex={0}
+                          render={
+                            <CanvasFrame
+                              className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:-outline-offset-4"
+                              onContextMenuCapture={handleCanvasContextMenu}
                               onClick={(event) => {
                                 if (event.target === event.currentTarget)
                                   selectNode(null)
                               }}
                             >
-                              {/* The slide itself: a page on the stage that scales with zoom. */}
-                              <div
-                                aria-hidden
-                                className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/5"
-                                style={{ background: slide.background }}
-                              />
-                              <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] overflow-hidden">
-                                <DomScene
-                                  nodes={hideNode(
-                                    (previewFrame ?? draggedSlide ?? slide).root,
-                                    editingTextId,
-                                  )}
-                                />
-                              </div>
-                              {visibleEntries.map((entry) => {
-                                const node = entry.node
-                                const editableTextNode = isEditableTextNode(node)
-                                const selected = selectedNodeIds.includes(node.id)
-                                const locked = isEffectivelyLocked(entry)
-                                const bounds = boxes[node.id]!
-                                const rotation = [
-                                  ...entry.parents.map(
-                                    (parent) => parent.transform.rotation,
-                                  ),
-                                  node.transform.rotation,
-                                ].reduce((total, value) => total + value, 0)
-
-                                return (
-                                  <CanvasBox
-                                    key={node.id}
-                                    id={node.id}
-                                    style={{
-                                      zIndex: node.transform.zIndex,
-                                      background: 'transparent',
-                                    }}
-                                    className={cn(
-                                      selected
-                                        ? 'cursor-move outline outline-1 outline-[var(--accent)]'
-                                        : 'cursor-default',
-                                      // Outlines and handles step aside while an animation previews.
-                                      previewFrame && 'invisible',
-                                    )}
-                                    onDoubleClick={(event) => {
-                                      if (locked) return
-                                      event.stopPropagation()
-                                      if (node.type === 'group') {
-                                        enterSelectedGroup(node.id)
-                                      } else if (editableTextNode) {
-                                        beginTextEditing(node.id)
-                                      }
-                                    }}
-                                  >
-                                    <div className="h-full w-full bg-transparent" />
-                                    {editingTextId === node.id && editableTextNode ? (
-                                      <Textarea
-                                        ref={textEditorRef}
-                                        aria-label={`Edit ${node.name}`}
-                                        className="absolute z-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none outline-1 outline-offset-2 outline-dashed outline-[var(--accent)] focus-visible:ring-0"
-                                        wrap={node.typography.wrap ? 'soft' : 'off'}
-                                        value={node.text}
-                                        style={{
-                                          left:
-                                            (bounds.width - node.transform.width) / 2,
-                                          top:
-                                            (bounds.height - node.transform.height) / 2,
-                                          width: node.transform.width,
-                                          height: node.transform.height,
-                                          transform: `rotate(${rotation}deg)`,
-                                          transformOrigin: 'center center',
-                                          padding: node.type === 'sticky' ? 14 : 0,
-                                          background: 'transparent',
-                                          caretColor: 'var(--accent)',
-                                          ...editorTextCss(node),
-                                          textAlign: node.typography.textAlign,
-                                        }}
-                                        onPointerDown={(event) =>
-                                          event.stopPropagation()
-                                        }
-                                        onContextMenu={(event) =>
-                                          event.stopPropagation()
-                                        }
-                                        onFocus={() => {
-                                          editGroup.current = false
-                                        }}
-                                        onBlur={() => {
-                                          editGroup.current = false
-                                          setEditingTextId(null)
-                                        }}
-                                        onChange={(event) =>
-                                          updateSelectedText(
-                                            event.currentTarget.value,
-                                            event.currentTarget.selectionStart,
-                                            event.currentTarget.selectionEnd,
-                                          )
-                                        }
-                                        onSelect={(event) =>
-                                          recordTextSelection(
-                                            node.id,
-                                            event.currentTarget.selectionStart,
-                                            event.currentTarget.selectionEnd,
-                                          )
-                                        }
-                                        onKeyDown={(event) => {
-                                          handleTextKeyDown(event, node)
-                                          if (event.defaultPrevented) return
-
-                                          if (
-                                            event.key === 'Escape' ||
-                                            ((event.metaKey || event.ctrlKey) &&
-                                              event.key === 'Enter')
-                                          ) {
-                                            event.preventDefault()
-                                            event.stopPropagation()
-                                            setEditingTextId(null)
-                                            editGroup.current = false
-                                          }
-                                        }}
-                                      />
-                                    ) : null}
-                                    {selected &&
-                                      selectedNodeIds.length === 1 &&
-                                      resizeHandlesFor(node).map(
-                                        ({ edge, label, position }) => (
-                                          <CanvasHandle
-                                            key={edge}
-                                            id={`${node.id}-${edge}`}
-                                            targetId={node.id}
-                                            edge={edge}
-                                            aria-label={`Resize ${node.name} from the ${label}`}
-                                            title="Hold Shift to keep proportions. Hold Option, Control or Command to resize from the center."
-                                            tabIndex={locked ? -1 : 0}
-                                            onPointerDown={(event) =>
-                                              event.stopPropagation()
-                                            }
-                                            className={
-                                              isLineNode(node)
-                                                ? `absolute z-10 size-3.5 rounded-full border-2 border-[var(--accent)] bg-white shadow ${position}`
-                                                : `absolute z-10 size-3 rounded-sm border border-white bg-[var(--accent)] shadow ${position}`
-                                            }
-                                          />
-                                        ),
-                                      )}
-                                  </CanvasBox>
-                                )
-                              })}
-                              {dragDraft && dragDraft.guides.length > 0 ? (
-                                <svg
+                              <CanvasWorld
+                                className="h-[540px] w-[960px] origin-top-left"
+                                onDragOver={(event) => {
+                                  if (!event.dataTransfer.types.includes('Files'))
+                                    return
+                                  event.preventDefault()
+                                  event.dataTransfer.dropEffect = 'copy'
+                                }}
+                                onDrop={(event) => {
+                                  if (!event.dataTransfer.types.includes('Files'))
+                                    return
+                                  event.preventDefault()
+                                  const files = imageFilesFrom(event.dataTransfer)
+                                  if (files.length === 0) return
+                                  const rect =
+                                    event.currentTarget.getBoundingClientRect()
+                                  if (!rect.width || !rect.height) return
+                                  const point = {
+                                    x:
+                                      ((event.clientX - rect.left) / rect.width) *
+                                      document.format.width,
+                                    y:
+                                      ((event.clientY - rect.top) / rect.height) *
+                                      document.format.height,
+                                  }
+                                  void importFiles(files, point)
+                                }}
+                                onClick={(event) => {
+                                  if (event.target === event.currentTarget)
+                                    selectNode(null)
+                                }}
+                              >
+                                {/* The slide itself: a page on the stage that scales with zoom. */}
+                                <div
                                   aria-hidden
-                                  className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] overflow-visible"
-                                  viewBox={`0 0 ${document.format.width} ${document.format.height}`}
-                                >
-                                  {dragDraft.guides.map((guide) => (
-                                    <line
-                                      key={`${guide.x1}:${guide.y1}:${guide.x2}:${guide.y2}`}
-                                      {...guide}
-                                      stroke="var(--guide)"
-                                      strokeWidth={1}
-                                      vectorEffect="non-scaling-stroke"
-                                      shapeRendering="crispEdges"
-                                    />
-                                  ))}
-                                </svg>
-                              ) : null}
-                            </CanvasWorld>
-                          </CanvasFrame>
-                        }
-                      />
-                      <CanvasContextMenu
-                        selectionCount={selectedNodeIds.length}
-                        canEditText={
-                          isEditableTextNode(selectedNode) &&
-                          !!selectedEntry &&
-                          !isEffectivelyLocked(selectedEntry)
-                        }
-                        canGroup={selectedNodeIds.length >= 2}
-                        canUngroup={
-                          selectedNodeIds.length === 1 && selectedNode?.type === 'group'
-                        }
-                        canDelete={canDeleteSelection}
-                        canArrange={selectedNodeIds.length === 1}
-                      />
-                    </Menu>
+                                  className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/5"
+                                  style={{ background: slide.background }}
+                                />
+                                <div className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] overflow-hidden">
+                                  <DomScene
+                                    nodes={hideNode(
+                                      (previewFrame ?? draggedSlide ?? slide).root,
+                                      editingTextId,
+                                    )}
+                                  />
+                                </div>
+                                {visibleEntries.map((entry) => {
+                                  const node = entry.node
+                                  const editableTextNode = isEditableTextNode(node)
+                                  const selected = selectedNodeIds.includes(node.id)
+                                  const locked = isEffectivelyLocked(entry)
+                                  const bounds = boxes[node.id]!
+                                  const rotation = [
+                                    ...entry.parents.map(
+                                      (parent) => parent.transform.rotation,
+                                    ),
+                                    node.transform.rotation,
+                                  ].reduce((total, value) => total + value, 0)
+
+                                  return (
+                                    <CanvasBox
+                                      key={node.id}
+                                      id={node.id}
+                                      style={{
+                                        zIndex: node.transform.zIndex,
+                                        background: 'transparent',
+                                      }}
+                                      className={cn(
+                                        selected
+                                          ? 'cursor-move outline outline-1 outline-[var(--accent)]'
+                                          : 'cursor-default',
+                                        // Outlines and handles step aside while an animation previews.
+                                        previewFrame && 'invisible',
+                                      )}
+                                      onDoubleClick={(event) => {
+                                        if (locked) return
+                                        event.stopPropagation()
+                                        if (node.type === 'group') {
+                                          enterSelectedGroup(node.id)
+                                        } else if (editableTextNode) {
+                                          beginTextEditing(node.id)
+                                        }
+                                      }}
+                                    >
+                                      <div className="h-full w-full bg-transparent" />
+                                      {editingTextId === node.id && editableTextNode ? (
+                                        <Textarea
+                                          ref={textEditorRef}
+                                          aria-label={`Edit ${node.name}`}
+                                          className="absolute z-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none outline-1 outline-offset-2 outline-dashed outline-[var(--accent)] focus-visible:ring-0"
+                                          wrap={node.typography.wrap ? 'soft' : 'off'}
+                                          value={node.text}
+                                          style={{
+                                            left:
+                                              (bounds.width - node.transform.width) / 2,
+                                            top:
+                                              (bounds.height - node.transform.height) /
+                                              2,
+                                            width: node.transform.width,
+                                            height: node.transform.height,
+                                            transform: `rotate(${rotation}deg)`,
+                                            transformOrigin: 'center center',
+                                            padding: node.type === 'sticky' ? 14 : 0,
+                                            background: 'transparent',
+                                            caretColor: 'var(--accent)',
+                                            ...editorTextCss(node),
+                                            textAlign: node.typography.textAlign,
+                                          }}
+                                          onPointerDown={(event) =>
+                                            event.stopPropagation()
+                                          }
+                                          onContextMenu={(event) =>
+                                            event.stopPropagation()
+                                          }
+                                          onFocus={() => {
+                                            editGroup.current = false
+                                          }}
+                                          onBlur={() => {
+                                            editGroup.current = false
+                                            setEditingTextId(null)
+                                          }}
+                                          onChange={(event) =>
+                                            updateSelectedText(
+                                              event.currentTarget.value,
+                                              event.currentTarget.selectionStart,
+                                              event.currentTarget.selectionEnd,
+                                            )
+                                          }
+                                          onSelect={(event) =>
+                                            recordTextSelection(
+                                              node.id,
+                                              event.currentTarget.selectionStart,
+                                              event.currentTarget.selectionEnd,
+                                            )
+                                          }
+                                          onKeyDown={(event) => {
+                                            handleTextKeyDown(event, node)
+                                            if (event.defaultPrevented) return
+
+                                            if (
+                                              event.key === 'Escape' ||
+                                              ((event.metaKey || event.ctrlKey) &&
+                                                event.key === 'Enter')
+                                            ) {
+                                              event.preventDefault()
+                                              event.stopPropagation()
+                                              setEditingTextId(null)
+                                              editGroup.current = false
+                                            }
+                                          }}
+                                        />
+                                      ) : null}
+                                      {selected &&
+                                        selectedNodeIds.length === 1 &&
+                                        resizeHandlesFor(node).map(
+                                          ({ edge, label, position }) => (
+                                            <CanvasHandle
+                                              key={edge}
+                                              id={`${node.id}-${edge}`}
+                                              targetId={node.id}
+                                              edge={edge}
+                                              aria-label={`Resize ${node.name} from the ${label}`}
+                                              title="Hold Shift to keep proportions. Hold Option, Control or Command to resize from the center."
+                                              tabIndex={locked ? -1 : 0}
+                                              onPointerDown={(event) =>
+                                                event.stopPropagation()
+                                              }
+                                              className={
+                                                isLineNode(node)
+                                                  ? `absolute z-10 size-3.5 rounded-full border-2 border-[var(--accent)] bg-white shadow ${position}`
+                                                  : `absolute z-10 size-3 rounded-sm border border-white bg-[var(--accent)] shadow ${position}`
+                                              }
+                                            />
+                                          ),
+                                        )}
+                                    </CanvasBox>
+                                  )
+                                })}
+                                {dragDraft && dragDraft.guides.length > 0 ? (
+                                  <svg
+                                    aria-hidden
+                                    className="pointer-events-none absolute left-0 top-0 h-[540px] w-[960px] overflow-visible"
+                                    viewBox={`0 0 ${document.format.width} ${document.format.height}`}
+                                  >
+                                    {dragDraft.guides.map((guide) => (
+                                      <line
+                                        key={`${guide.x1}:${guide.y1}:${guide.x2}:${guide.y2}`}
+                                        {...guide}
+                                        stroke="var(--guide)"
+                                        strokeWidth={1}
+                                        vectorEffect="non-scaling-stroke"
+                                        shapeRendering="crispEdges"
+                                      />
+                                    ))}
+                                  </svg>
+                                ) : null}
+                              </CanvasWorld>
+                            </CanvasFrame>
+                          }
+                        />
+                        <CanvasContextMenu
+                          selectionCount={selectedNodeIds.length}
+                          canEditText={
+                            isEditableTextNode(selectedNode) &&
+                            !!selectedEntry &&
+                            !isEffectivelyLocked(selectedEntry)
+                          }
+                          canGroup={selectedNodeIds.length >= 2}
+                          canUngroup={
+                            selectedNodeIds.length === 1 &&
+                            selectedNode?.type === 'group'
+                          }
+                          canDelete={canDeleteSelection}
+                          canArrange={selectedNodeIds.length === 1}
+                        />
+                      </Menu>
+                    </div>
                   </div>
-                </div>
-              </CanvasRoot>
-            </section>
+                </CanvasRoot>
+              </section>
+              {selectedNode?.type === 'chart' && chartDataOpen ? (
+                <ChartDataPanel
+                  node={selectedNode}
+                  onChange={(nextNode) =>
+                    commitEdit((current) =>
+                      updateNodeDeep(current, selectedNode.id, (node) =>
+                        node.type === 'chart' ? nextNode : node,
+                      ),
+                    )
+                  }
+                  onClose={() => setChartDataOpen(false)}
+                />
+              ) : null}
+            </div>
           </ResizablePanel>
 
           {activePanel ? (
@@ -3245,6 +3326,23 @@ export function WorkspaceEditor({
                                 onUngroup={ungroupSelection}
                               />
                             </PanelSection>
+                          ) : null}
+
+                          {selectedNode.type === 'chart' ? (
+                            <ChartPanel
+                              node={selectedNode}
+                              onEditData={() => setChartDataOpen(true)}
+                              onArrange={arrangeSelectedNode}
+                              onGroup={groupSelection}
+                              canGroup={selectedNodeIds.length > 1}
+                              onChange={(nextNode) =>
+                                commitEdit((current) =>
+                                  updateNodeDeep(current, selectedNode.id, (node) =>
+                                    node.type === 'chart' ? nextNode : node,
+                                  ),
+                                )
+                              }
+                            />
                           ) : null}
 
                           {selectedNode.type === 'image' ? (
@@ -4118,7 +4216,9 @@ function LayerTreeItems(props: LayerTreeItemsProps) {
               ? TextTool
               : node.type === 'image'
                 ? Gallery
-                : Shapes3
+                : node.type === 'chart'
+                  ? ChartIcon
+                  : Shapes3
 
           return (
             <MenuContextTrigger

@@ -1,0 +1,295 @@
+import {
+  areaY,
+  barX,
+  barY,
+  colorLegend,
+  colorLegendItems,
+  createChartScene,
+  defineChart,
+  group,
+  lineY,
+  renderChartSvg,
+} from '@tanstack/charts'
+import type { ChartValue, StaticChartDefinition } from '@tanstack/charts'
+import { scaleBand } from '@tanstack/charts/scales/band'
+import { scaleLinear } from '@tanstack/charts/scales/linear'
+import { scalePoint } from '@tanstack/charts/scales/point'
+import { scaleOrdinal } from '@tanstack/charts/scales/ordinal'
+import type { ChartNode, ChartSeries } from '@kofa/engine'
+
+export type ChartRow = {
+  category: string
+  series: string
+  value: number
+  color: string
+}
+
+export const DEFAULT_CHART_SERIES: ChartSeries[] = [
+  { id: 'revenue', name: 'Revenue', color: '#6a50ff', values: [32, 54, 44, 72] },
+  { id: 'profit', name: 'Profit', color: '#ffb35b', values: [14, 28, 20, 45] },
+]
+
+export const DEFAULT_CHART_CATEGORIES = ['Q1', 'Q2', 'Q3', 'Q4']
+
+export function chartRows(node: ChartNode): ChartRow[] {
+  return node.categories.flatMap((category, index) =>
+    node.series.map((series) => ({
+      category,
+      series: series.id,
+      value: series.values[index] ?? 0,
+      color: series.color,
+    })),
+  )
+}
+
+function numberFormat(node: ChartNode) {
+  const format = node.valueFormat ?? 'none'
+  if (format === 'currency') {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 2,
+    }).format
+  }
+  if (format === 'percentage') {
+    return new Intl.NumberFormat('en-US', {
+      style: 'percent',
+      maximumFractionDigits: 1,
+    }).format
+  }
+  if (format === 'number') {
+    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format
+  }
+  return (value: number) => String(value)
+}
+
+function chartColor(node: ChartNode) {
+  return {
+    scale: scaleOrdinal<string, string>(
+      node.series.map((series) => series.id),
+      node.series.map((series) => series.color),
+    ),
+    legend: colorLegend({
+      label: 'Series',
+      placement: 'bottom',
+      items: colorLegendItems<string>({
+        label: {
+          format: (id) => node.series.find((series) => series.id === id)?.name ?? id,
+        },
+      }),
+    }),
+  }
+}
+
+export function defineColumnChart(node: ChartNode) {
+  const rows = chartRows(node)
+  const format = numberFormat(node)
+  return defineChart({
+    title: node.title,
+    marks: [
+      barY(rows, {
+        x: 'category',
+        y: 'value',
+        z: 'series',
+        color: 'series',
+        layout: group({ padding: 0.12 }),
+        radius: 3,
+      }),
+    ],
+    scales: {
+      x: {
+        scale: () => scaleBand<string>().domain(node.categories).padding(0.2),
+        axis: { label: node.categoryLabel },
+      },
+      y: {
+        scale: scaleLinear,
+        nice: true,
+        grid: true,
+        axis: { label: node.valueLabel, ticks: { format } },
+      },
+    },
+    color: chartColor(node),
+  })
+}
+
+export function defineBarChart(node: ChartNode) {
+  const rows = chartRows(node)
+  const format = numberFormat(node)
+  return defineChart({
+    title: node.title,
+    marks: [
+      barX(rows, {
+        x: 'value',
+        y: 'category',
+        z: 'series',
+        color: 'series',
+        layout: group({ padding: 0.12 }),
+        radius: 3,
+      }),
+    ],
+    scales: {
+      x: {
+        scale: scaleLinear,
+        nice: true,
+        grid: true,
+        axis: { label: node.valueLabel, ticks: { format } },
+      },
+      y: {
+        scale: () => scaleBand<string>().domain(node.categories).padding(0.2),
+        axis: { label: node.categoryLabel },
+      },
+    },
+    color: chartColor(node),
+  })
+}
+
+export function defineLineChart(node: ChartNode) {
+  const rows = chartRows(node)
+  const format = numberFormat(node)
+  return defineChart({
+    title: node.title,
+    marks: [
+      lineY(rows, {
+        x: 'category',
+        y: 'value',
+        z: 'series',
+        color: 'series',
+        strokeWidth: 3,
+        points: true,
+      }),
+    ],
+    scales: {
+      x: {
+        scale: () => scalePoint<string>().domain(node.categories).padding(0.15),
+        axis: { label: node.categoryLabel },
+      },
+      y: {
+        scale: scaleLinear,
+        nice: true,
+        grid: true,
+        axis: { label: node.valueLabel, ticks: { format } },
+      },
+    },
+    color: chartColor(node),
+  })
+}
+
+export function defineAreaChart(node: ChartNode) {
+  const rows = chartRows(node)
+  const format = numberFormat(node)
+  return defineChart({
+    title: node.title,
+    marks: [
+      areaY(rows, {
+        x: 'category',
+        y: 'value',
+        z: 'series',
+        color: 'series',
+        fillOpacity: 0.42,
+      }),
+    ],
+    scales: {
+      x: {
+        scale: () => scalePoint<string>().domain(node.categories).padding(0.15),
+        axis: { label: node.categoryLabel },
+      },
+      y: {
+        scale: scaleLinear,
+        nice: true,
+        grid: true,
+        axis: { label: node.valueLabel, ticks: { format } },
+      },
+    },
+    color: chartColor(node),
+  })
+}
+
+export function renderNodeChartSvg(
+  node: ChartNode,
+  width = node.transform.width,
+  height = node.transform.height,
+) {
+  const exportDefinition = <TX extends ChartValue, TY extends ChartValue>(
+    definition: StaticChartDefinition<ChartRow, TX, TY>,
+  ) =>
+    renderChartSvg(createChartScene(definition, { width, height }), {
+      ariaLabel: node.title || 'Chart',
+      idPrefix: `kofa-chart-${node.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
+    })
+  if (node.chartType === 'column') return exportDefinition(defineColumnChart(node))
+  if (node.chartType === 'bar') return exportDefinition(defineBarChart(node))
+  if (node.chartType === 'line') return exportDefinition(defineLineChart(node))
+  return exportDefinition(defineAreaChart(node))
+}
+
+/** Parse a simple spreadsheet CSV, including quoted cells and escaped quotes. */
+export function parseChartCsv(
+  source: string,
+  title: string,
+): Pick<ChartNode, 'title' | 'categories' | 'series'> {
+  if (source.length > 1_000_000) throw new Error('CSV files must be smaller than 1 MB.')
+  source = source.replace(/^\uFEFF/, '')
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ''
+  let quoted = false
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index]
+    if (char === '"' && quoted && source[index + 1] === '"') {
+      cell += '"'
+      index++
+    } else if (char === '"') {
+      quoted = !quoted
+    } else if (char === ',' && !quoted) {
+      row.push(cell.trim())
+      cell = ''
+    } else if ((char === '\n' || char === '\r') && !quoted) {
+      if (char === '\r' && source[index + 1] === '\n') index++
+      row.push(cell.trim())
+      if (row.some(Boolean)) rows.push(row)
+      row = []
+      cell = ''
+    } else {
+      cell += char
+    }
+  }
+  row.push(cell.trim())
+  if (row.some(Boolean)) rows.push(row)
+  if (quoted || rows.length < 2 || rows[0].length < 2) {
+    throw new Error(
+      'Use a CSV with a header row, category names and at least one numeric column.',
+    )
+  }
+
+  const headers = rows[0]
+  const data = rows.slice(1).filter((item) => item[0])
+  if (data.length === 0) throw new Error('Add at least one data row below the header.')
+  if (data.some((item) => item.length !== headers.length)) {
+    throw new Error('Each CSV row must have the same number of columns as the header.')
+  }
+  const categories = data.map((item) => item[0])
+  if (categories.length > 100 || new Set(categories).size !== categories.length) {
+    throw new Error('CSV charts need up to 100 rows with unique category names.')
+  }
+  const series = headers.slice(1).map((name, column) => {
+    if (data.some((item) => !item[column + 1]?.trim())) {
+      throw new Error(
+        `The “${name || `Column ${column + 2}`}” column has an empty value.`,
+      )
+    }
+    const values = data.map((item) => Number(item[column + 1]))
+    if (values.some((value) => !Number.isFinite(value))) {
+      throw new Error(
+        `The “${name || `Column ${column + 2}`}” column must contain only numbers.`,
+      )
+    }
+    return {
+      id: `series-${column + 1}`,
+      name: name || `Series ${column + 1}`,
+      color: DEFAULT_CHART_SERIES[column % DEFAULT_CHART_SERIES.length].color,
+      values,
+    }
+  })
+  if (series.length > 8) throw new Error('Charts support up to 8 data series.')
+  return { title: title.replace(/\.csv$/i, '') || 'Imported chart', categories, series }
+}

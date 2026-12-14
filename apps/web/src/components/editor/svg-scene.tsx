@@ -4,6 +4,7 @@ import { SvgText } from '@/components/editor/text-renderers'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeArtwork, shadowFilter, shapeViewBox } from './shape-artwork'
 import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
+import { renderNodeChartSvg } from '@/lib/charts/chart-definition'
 
 /**
  * Recursive SVG rendering of scene nodes (ADR 0008). Groups become nested
@@ -108,6 +109,47 @@ export const SvgSceneNode = memo(function SvgSceneNode({
       >
         <SvgImage node={node} />
       </g>
+    )
+  }
+
+  if (node.type === 'chart') {
+    return (
+      <svg
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        overflow="hidden"
+        opacity={opacity}
+        transform={rotate}
+        onClick={
+          onSelectNode
+            ? (event) => {
+                event.stopPropagation()
+                onSelectNode(node.id)
+              }
+            : undefined
+        }
+        className={onSelectNode ? 'cursor-pointer' : undefined}
+      >
+        <text
+          x={12}
+          y={19}
+          fontFamily="Instrument Sans, sans-serif"
+          fontSize={14}
+          fontWeight={600}
+          fill="#282925"
+        >
+          {node.title}
+        </text>
+        <g
+          transform="translate(0 26)"
+          dangerouslySetInnerHTML={{
+            __html: renderNodeChartSvg(node, width, Math.max(40, height - 26)),
+          }}
+        />
+      </svg>
     )
   }
 

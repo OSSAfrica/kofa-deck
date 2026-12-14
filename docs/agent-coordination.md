@@ -25,6 +25,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0011: Codex and Claude Code, lists and per-slide transitions (schema 4)
 - 0012: Claude Code and Codex, simple-by-default editor (draft)
 - 0017: Codex, shape library and properties (accepted)
+- 0018: Codex, editable charts (accepted)
 
 ## Recently completed
 
@@ -563,3 +564,4 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-14: **Buttons preview sizing:** the Buttons category uses wider preview cards, larger shape drawings and 12 px captions; other catalog categories retain their compact grid.
 - 2026-12-14: **Media picker first slice (Codex):** replaced the toolbar's direct image upload with a UI SDK dialog modeled on the Pitch references. Images and Stickers browse the local IndexedDB asset store; uploads are saved to a device-local media library, and selecting a card inserts it into the current slide. Stickers accept static images and preserve GIF, APNG and WebP bytes so browser renderers can animate them. The daily asset sweep now retains items referenced by the library. Videos and remote providers (Unsplash, Giphy, icon sets and Brandfetch) are visibly marked as coming later; no provider APIs are connected yet. Oxfmt, web typecheck and production build pass; Chrome DevTools was unavailable for a visual pass.
 - 2026-12-14: **Text style picker (Codex):** the Text insert toolbar opens styled choices for Title, Headline, Subheadline, Normal text, Small text, Bullet list and Number list. Choosing one inserts a text node with the matching typography; list choices use engine paragraph markers.
+- 2026-12-14: **ADR 0018 implemented: editable charts.** The engine stores chart type, title, categories and series data; TanStack Charts renders live editor charts, while static SVG artwork covers thumbnails, Present and PDF. Schema 8 validates chart data. The insert gallery includes column, horizontal bar, line and area previews plus CSV import; the Design panel edits chart labels/type; selecting a chart opens a bottom data dock with editable categories, series, colors, number formatting and CSV replacement. Remote providers remain future integrations. Oxfmt, web typecheck and production build pass; tests were not run.

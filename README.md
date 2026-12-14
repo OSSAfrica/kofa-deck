@@ -14,6 +14,7 @@ Kofa Deck aims for the creative polish of Pitch, the precision of Figma and the 
 - **Editor** (`/deck/<id>`):
   - slides you can drag to reorder;
   - text with mixed styles and lists, a catalog of filled and outlined shapes, lines and sticky notes, plus images (upload, paste or drag in; stored on your device, shrunk automatically and available offline);
+  - editable column, bar, line and area charts, with sample data or CSV import;
   - live moving and resizing, and Pitch-style zoom (Fit slide, zoom in and out, 50/100/200%);
   - nested groups, undo and redo, and a right-click menu;
   - Design, Layers, Animate and Transition panels on resizable sidebars. Each is simple by default, with exact controls behind an Advanced switch.
@@ -61,7 +62,7 @@ Offline support registers only in production builds, so try it with `build` and 
 A pnpm workspace (no Turborepo):
 
 - **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage. It covers:
-  - the versioned document model (schema 7: nested groups, styled text and lists, shapes and sticky notes, images, animation timelines and per-slide transitions);
+  - the versioned document model (schema 8: nested groups, styled text and lists, shapes and sticky notes, images, editable charts, animation timelines and per-slide transitions);
   - editing commands and undo history;
   - text layout;
   - the scene graph (world and local space, group and ungroup, hit-testing);
@@ -92,10 +93,11 @@ Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 | [0015](docs/adr/0015-alignment-guides-and-snapping.md)    | Alignment guides and snapping                 | Accepted |
 | [0016](docs/adr/0016-pdf-export.md)                       | PDF and image export                          | Accepted |
 | [0017](docs/adr/0017-shape-library-and-properties.md)     | Shape library and sticky-note properties      | Accepted |
+| [0018](docs/adr/0018-editable-charts.md)                  | Editable charts                               | Accepted |
 
 ## Roadmap
 
-Next up: custom cursors and the first chart and data-visualization tools. Later: video and other media, PowerPoint export, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
+Next up: custom cursors, more chart types and data connections. Later: video and other media, PowerPoint export, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
 
 ## Contributing
 

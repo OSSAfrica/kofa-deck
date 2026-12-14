@@ -16,6 +16,7 @@ import {
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeSvg, shadowFilter } from './shape-artwork'
 import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
+import { ChartNodeView } from './chart-node-view'
 
 type TextLayoutResult =
   | { kind: 'plain'; layout: TextLayout; fontSize: number }
@@ -329,6 +330,16 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
 
         if (node.type === 'image') {
           return <DomImage key={node.id} node={node} />
+        }
+
+        if (node.type === 'chart') {
+          return (
+            <div key={node.id} aria-hidden="true" style={style}>
+              <div style={visualStyle}>
+                <ChartNodeView node={node} />
+              </div>
+            </div>
+          )
         }
 
         if (node.type === 'sticky') {

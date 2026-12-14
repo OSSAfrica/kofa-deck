@@ -17,6 +17,7 @@ import {
   StickyNoteArtwork,
   stickyNoteInsets,
 } from '@/components/editor/sticky-note-artwork'
+import { renderNodeChartSvg } from '@/lib/charts/chart-definition'
 
 /**
  * Draws one continuity frame (ADR 0005): the frame's layers are world-space
@@ -28,9 +29,16 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
     <>
       {frame.layers.map(({ key, node: item }) => {
         const { x, y, width, height, rotation, opacity } = item.transform
-        const transform = rotation
-          ? `rotate(${rotation} ${x + width / 2} ${y + height / 2})`
-          : undefined
+        const transformParts: string[] = []
+        if (rotation)
+          transformParts.push(`rotate(${rotation} ${x + width / 2} ${y + height / 2})`)
+        const scale = item.transform.scale ?? 1
+        if (scale !== 1) {
+          transformParts.push(
+            `translate(${x + width / 2} ${y + height / 2}) scale(${scale}) translate(${-x - width / 2} ${-y - height / 2})`,
+          )
+        }
+        const transform = transformParts.length ? transformParts.join(' ') : undefined
         return (
           <g
             key={key}
@@ -46,6 +54,32 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
               <SvgImage node={item} />
             ) : item.type === 'sticky' ? (
               <StickyNoteLayer item={item} x={x} y={y} width={width} height={height} />
+            ) : item.type === 'chart' ? (
+              <svg
+                x={x}
+                y={y}
+                width={width}
+                height={height}
+                viewBox={`0 0 ${width} ${height}`}
+                overflow="hidden"
+              >
+                <text
+                  x={12}
+                  y={19}
+                  fontFamily="Instrument Sans, sans-serif"
+                  fontSize={14}
+                  fontWeight={600}
+                  fill="#282925"
+                >
+                  {item.title}
+                </text>
+                <g
+                  transform="translate(0 26)"
+                  dangerouslySetInnerHTML={{
+                    __html: renderNodeChartSvg(item, width, Math.max(40, height - 26)),
+                  }}
+                />
+              </svg>
             ) : (
               <svg
                 x={x}

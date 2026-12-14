@@ -379,6 +379,11 @@ function mixNode(
   if (from.type === 'image' || to.type === 'image' || base.type === 'image') {
     return { ...base, transform }
   }
+  // Charts are vector snapshots of their serializable data. Their frame can
+  // move continuously; changed chart content crossfades as a whole.
+  if (from.type === 'chart' || to.type === 'chart' || base.type === 'chart') {
+    return { ...base, transform }
+  }
   const fill = mixColor(from.fill, to.fill, t) ?? base.fill
   if (from.type === 'sticky' && to.type === 'sticky') {
     const note = t < 0.5 ? from : to
@@ -453,6 +458,20 @@ function nonInterpolable(
     return differs
   }
   if (from.type === 'image' || to.type === 'image') return differs
+  if (from.type === 'chart' && to.type === 'chart') {
+    if (
+      from.chartType !== to.chartType ||
+      from.title !== to.title ||
+      from.categoryLabel !== to.categoryLabel ||
+      from.valueLabel !== to.valueLabel ||
+      JSON.stringify(from.categories) !== JSON.stringify(to.categories) ||
+      JSON.stringify(from.series) !== JSON.stringify(to.series)
+    ) {
+      differs.push('chartData')
+    }
+    return differs
+  }
+  if (from.type === 'chart' || to.type === 'chart') return differs
   if (mixColor(from.fill, to.fill, 0) === undefined && from.fill !== to.fill)
     differs.push('fill')
   if (from.type === 'text' && to.type === 'text') {

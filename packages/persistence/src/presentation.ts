@@ -6,7 +6,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 7
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 8
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -64,6 +64,11 @@ export const presentationMigrations: readonly Migration[] = [
     // 6 → 7: add button and process shapes to the catalog (ADR 0017).
     from: 6,
     migrate: (document) => ({ ...document, schemaVersion: 7 }),
+  },
+  {
+    // 7 → 8: editable chart nodes (ADR 0018). Existing content is unchanged.
+    from: 7,
+    migrate: (document) => ({ ...document, schemaVersion: 8 }),
   },
 ]
 
@@ -180,6 +185,50 @@ function isValidImage(value: Record<string, unknown>): boolean {
   )
 }
 
+const CHART_TYPES = new Set(['column', 'bar', 'line', 'area'])
+const CHART_VALUE_FORMATS = new Set(['none', 'number', 'currency', 'percentage'])
+const HEX_COLOR = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i
+
+function isValidChart(value: Record<string, unknown>): boolean {
+  if (
+    !CHART_TYPES.has(value.chartType as string) ||
+    typeof value.title !== 'string' ||
+    typeof value.categoryLabel !== 'string' ||
+    typeof value.valueLabel !== 'string' ||
+    (value.valueFormat !== undefined &&
+      !CHART_VALUE_FORMATS.has(value.valueFormat as string)) ||
+    !Array.isArray(value.categories) ||
+    value.categories.length < 1 ||
+    value.categories.length > 100 ||
+    value.categories.some((category) => typeof category !== 'string') ||
+    new Set(value.categories).size !== value.categories.length ||
+    !Array.isArray(value.series) ||
+    value.series.length < 1 ||
+    value.series.length > 8
+  )
+    return false
+
+  const categories = value.categories as unknown[]
+  const seriesIds = new Set<string>()
+  return value.series.every((series) => {
+    if (
+      !isObject(series) ||
+      typeof series.id !== 'string' ||
+      series.id.length === 0 ||
+      seriesIds.has(series.id) ||
+      typeof series.name !== 'string' ||
+      typeof series.color !== 'string' ||
+      !HEX_COLOR.test(series.color) ||
+      !Array.isArray(series.values) ||
+      series.values.length !== categories.length ||
+      series.values.some((number) => !Number.isFinite(number))
+    )
+      return false
+    seriesIds.add(series.id)
+    return true
+  })
+}
+
 const LIST_KINDS = new Set(['bullet', 'number'])
 const MAX_LIST_LEVEL = 4
 
@@ -247,6 +296,8 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
       return isValidSticky(value)
     case 'image':
       return isValidImage(value)
+    case 'chart':
+      return isValidChart(value)
     case 'group':
       return (
         depth < MAX_GROUP_DEPTH &&

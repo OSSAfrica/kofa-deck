@@ -86,7 +86,31 @@ export type ImageNode = BaseSceneNode & {
   alt: string
   natural: Size
 }
-export type SceneNode = TextNode | ShapeNode | StickyNoteNode | GroupNode | ImageNode
+export type ChartType = 'column' | 'bar' | 'line' | 'area'
+export type ChartValueFormat = 'none' | 'number' | 'currency' | 'percentage'
+export type ChartSeries = {
+  id: string
+  name: string
+  color: string
+  values: number[]
+}
+export type ChartNode = BaseSceneNode & {
+  type: 'chart'
+  chartType: ChartType
+  title: string
+  categoryLabel: string
+  valueLabel: string
+  valueFormat?: ChartValueFormat
+  categories: string[]
+  series: ChartSeries[]
+}
+export type SceneNode =
+  | TextNode
+  | ShapeNode
+  | StickyNoteNode
+  | GroupNode
+  | ImageNode
+  | ChartNode
 export type Slide = {
   id: string
   title: string
@@ -96,7 +120,7 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 7
+  schemaVersion: 8
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -105,7 +129,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 7,
+  schemaVersion: 8,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
