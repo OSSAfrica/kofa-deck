@@ -26,6 +26,7 @@ export const ACCEPTED_IMAGE_TYPES = [
   'image/webp',
   'image/avif',
   'image/gif',
+  'image/apng',
 ] as const
 /** For `<input type="file" accept>`. */
 export const IMAGE_ACCEPT = ACCEPTED_IMAGE_TYPES.join(',')
@@ -101,6 +102,7 @@ function hasTransparency(
 export async function ingestImage(
   file: Blob,
   store: AssetStore,
+  options: { preserveAnimation?: boolean; name?: string } = {},
 ): Promise<IngestedImage> {
   if (
     !ACCEPTED_IMAGE_TYPES.includes(file.type as (typeof ACCEPTED_IMAGE_TYPES)[number])
@@ -117,10 +119,24 @@ export async function ingestImage(
   try {
     const size = targetSize(bitmap.width, bitmap.height)
     const resized = size.width !== bitmap.width || size.height !== bitmap.height
+    const info = {
+      mime: file.type,
+      ...size,
+      ...(options.name ? { name: options.name } : {}),
+    }
+
+    if (
+      options.preserveAnimation &&
+      ['image/gif', 'image/apng', 'image/webp'].includes(file.type)
+    ) {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const stored = await store.put(bytes, info)
+      return { ...stored, mime: file.type, natural: size }
+    }
 
     if (canKeepAsIs(file, resized)) {
       const bytes = new Uint8Array(await file.arrayBuffer())
-      const stored = await store.put(bytes, { mime: file.type, ...size })
+      const stored = await store.put(bytes, info)
       return { ...stored, mime: file.type, natural: size }
     }
 
@@ -146,7 +162,7 @@ export async function ingestImage(
     }
     if (!blob) throw new ImageIngestError()
     const bytes = new Uint8Array(await blob.arrayBuffer())
-    const stored = await store.put(bytes, { mime: blob.type, ...size })
+    const stored = await store.put(bytes, { ...info, mime: blob.type })
     return { ...stored, mime: blob.type, natural: size }
   } finally {
     bitmap.close()

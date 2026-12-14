@@ -2,6 +2,7 @@ import { collectAssetIds, sweepAssets } from '@kofa/persistence'
 import { getPresentationStore } from '../persistence/presentation-storage.ts'
 import { unloadBackupDocuments } from '../persistence/unload-backup.ts'
 import { getAssetStore } from './asset-storage.ts'
+import { mediaLibraryAssetIds } from './media-library.ts'
 
 const LAST_SWEEP_KEY = 'kofa/assets/last-sweep'
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -15,7 +16,9 @@ export async function sweepUnusedImages({ force = false } = {}): Promise<void> {
   try {
     const last = Number(globalThis.localStorage?.getItem(LAST_SWEEP_KEY) ?? 0)
     if (!force && Date.now() - last < DAY_MS) return
-    const extraReferences = new Set<string>()
+    const libraryAssetIds = mediaLibraryAssetIds()
+    if (!libraryAssetIds) return
+    const extraReferences = new Set<string>(libraryAssetIds)
     for (const document of unloadBackupDocuments())
       collectAssetIds(document, extraReferences)
     const [assets, documents] = await Promise.all([

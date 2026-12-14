@@ -185,10 +185,10 @@ import { SlideRail } from './slide-rail'
 import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
 import {
   clipboardImageFiles,
-  ImageInsertButton,
   useImageInsertion,
   useImageReplacement,
 } from './image-insert-control'
+import { MediaPicker } from './media-picker'
 import {
   Popover,
   PopoverContent,
@@ -919,7 +919,7 @@ export function WorkspaceEditor({
     )
   }, [])
 
-  const { importFiles, message: imageImportMessage } = useImageInsertion({
+  const { importFiles, insertAsset } = useImageInsertion({
     documentRef,
     slideId: slide.id,
     activeGroupId,
@@ -930,6 +930,16 @@ export function WorkspaceEditor({
       focusCanvasSoon()
     },
   })
+
+  const imageNames = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const item of document.slides) {
+      for (const { node } of walkNodes(item.root)) {
+        if (node.type === 'image') names.set(node.assetId, node.name)
+      }
+    }
+    return names
+  }, [document.slides])
 
   const { importFiles: replaceImageFiles, message: replaceImageMessage } =
     useImageReplacement({
@@ -2446,9 +2456,14 @@ export function WorkspaceEditor({
             <TextTool size={16} weight="Outline" />
             Text
           </Button>
-          <ImageInsertButton
-            onFiles={(files) => void importFiles(files)}
-            message={imageImportMessage}
+          <MediaPicker
+            onSelectAsset={(asset) =>
+              insertAsset({
+                ...asset,
+                natural: { width: asset.width, height: asset.height },
+              })
+            }
+            imageNames={imageNames}
           />
           <Popover open={shapePickerOpen} onOpenChange={setShapePickerOpen}>
             <PopoverTrigger

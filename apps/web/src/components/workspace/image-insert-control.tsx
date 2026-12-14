@@ -22,6 +22,8 @@ import { createPlacedImageNode } from '@/lib/assets/image-placement'
 import { Button } from '@/components/ui/button'
 
 export type ImageDropPoint = { x: number; y: number }
+export type ImportedImage = { fileName: string; image: IngestedImage }
+export type ImageImportOptions = { preserveAnimation?: boolean }
 
 /** Clipboard implementations expose image files either in `files` or `items`. */
 export function clipboardImageFiles(data: DataTransfer | null): File[] {
@@ -52,10 +54,7 @@ export function useImageInsertion({
   selectNodes: (ids: string[]) => void
 }) {
   const onImages = useCallback(
-    (
-      imported: { file: File; image: IngestedImage }[],
-      point: ImageDropPoint | null,
-    ) => {
+    (imported: ImportedImage[], point: ImageDropPoint | null) => {
       const current = documentRef.current
       const currentSlide = current.slides.find((item) => item.id === slideId)
       if (!currentSlide) return
@@ -74,9 +73,9 @@ export function useImageInsertion({
           (highest, node) => Math.max(highest, node.transform.zIndex),
           -1,
         ) + 1
-      const imageNodes = imported.map(({ file, image }, index) =>
+      const imageNodes = imported.map(({ fileName, image }, index) =>
         createPlacedImageNode({
-          fileName: file.name,
+          fileName,
           image,
           id: crypto.randomUUID(),
           slideSize,
@@ -106,7 +105,32 @@ export function useImageInsertion({
     },
     [activeGroupId, commitDocument, documentRef, selectNodes, slideId, slideSize],
   )
-  return useImageImporter(onImages)
+  const importer = useImageImporter(onImages)
+  const insertAsset = useCallback(
+    (asset: {
+      assetId: string
+      mime: string
+      natural: { width: number; height: number }
+      name?: string
+    }) => {
+      onImages(
+        [
+          {
+            fileName: asset.name ?? 'Image',
+            image: {
+              assetId: asset.assetId,
+              mime: asset.mime,
+              natural: asset.natural,
+              created: false,
+            },
+          },
+        ],
+        null,
+      )
+    },
+    [onImages],
+  )
+  return { ...importer, insertAsset }
 }
 
 /** Replaces one image's asset while preserving its authored box and styling. */
@@ -122,7 +146,7 @@ export function useImageReplacement({
   ) => boolean
 }) {
   const onImages = useCallback(
-    (images: { file: File; image: IngestedImage }[]) => {
+    (images: ImportedImage[]) => {
       const replacement = images[0]?.image
       if (!nodeId || !replacement) return
 
@@ -151,10 +175,7 @@ export function useImageReplacement({
 
 /** Imports selected, pasted or dropped image files into the local asset store. */
 export function useImageImporter(
-  onImages: (
-    images: { file: File; image: IngestedImage }[],
-    point: ImageDropPoint | null,
-  ) => void,
+  onImages: (images: ImportedImage[], point: ImageDropPoint | null) => void,
   successVerb = 'Added',
 ) {
   const [message, setMessage] = useState('')
@@ -166,12 +187,16 @@ export function useImageImporter(
   }, [message])
 
   const importFiles = useCallback(
-    async (files: readonly File[], point: ImageDropPoint | null = null) => {
+    async (
+      files: readonly File[],
+      point: ImageDropPoint | null = null,
+      options: ImageImportOptions = {},
+    ) => {
       const images = files.filter((file) => file.type.startsWith('image/'))
       if (images.length === 0) return
 
       setMessage('')
-      const imported: { file: File; image: IngestedImage }[] = []
+      const imported: ImportedImage[] = []
       let failed = 0
       let store: Awaited<ReturnType<typeof getAssetStore>>
       try {
@@ -183,8 +208,8 @@ export function useImageImporter(
 
       for (const file of images) {
         try {
-          const image = await ingestImage(file, store)
-          imported.push({ file, image })
+          const image = await ingestImage(file, store, { ...options, name: file.name })
+          imported.push({ fileName: file.name, image })
         } catch (error) {
           failed += 1
           if (!(error instanceof ImageIngestError)) {

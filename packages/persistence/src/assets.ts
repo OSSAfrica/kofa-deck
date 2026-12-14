@@ -12,6 +12,7 @@ export type StoredAsset = {
   mime: string
   width: number
   height: number
+  name?: string
   /** ISO time the asset was first stored, for the sweep's grace period. */
   createdAt: string
 }
@@ -67,7 +68,7 @@ export function createAssetStore(
     /** Stores the bytes unless they are already stored; returns their id either way. */
     async put(
       bytes: Uint8Array,
-      info: { mime: string; width: number; height: number },
+      info: { mime: string; width: number; height: number; name?: string },
     ): Promise<{ assetId: string; created: boolean }> {
       const assetId = await assetIdOf(bytes)
       if (await adapter.get(assetId)) return { assetId, created: false }
