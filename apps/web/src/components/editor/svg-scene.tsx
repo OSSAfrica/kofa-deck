@@ -2,7 +2,7 @@ import { memo } from 'react'
 import type { ImageNode, SceneNode } from '@kofa/engine'
 import { SvgText } from '@/components/editor/text-renderers'
 import { useAssetUrl } from '@/lib/assets/asset-context'
-import { ShapeArtwork, shadowFilter } from './shape-artwork'
+import { ShapeArtwork, shadowFilter, shapeViewBox } from './shape-artwork'
 
 /**
  * Recursive SVG rendering of scene nodes (ADR 0008). Groups become nested
@@ -150,7 +150,7 @@ export const SvgSceneNode = memo(function SvgSceneNode({
       y={y}
       width={width}
       height={height}
-      viewBox="0 0 100 100"
+      viewBox={shapeViewBox(node)}
       preserveAspectRatio="none"
       overflow="visible"
       opacity={opacity}

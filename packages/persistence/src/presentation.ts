@@ -100,6 +100,7 @@ const SHAPE_GEOMETRIES = new Set([
   'line',
 ])
 const LINE_MARKERS = new Set(['none', 'arrow', 'circle', 'bar'])
+const STROKE_STYLES = new Set(['solid', 'dashed', 'dotted'])
 const SHADOW_PRESETS = new Set(['none', 'soft', 'regular', 'retro'])
 
 function isValidShapeStyle(value: unknown): boolean {
@@ -113,7 +114,7 @@ function isValidShapeStyle(value: unknown): boolean {
     (!isObject(stroke) ||
       typeof stroke.color !== 'string' ||
       !isPositive(stroke.width) ||
-      !new Set(['solid', 'dashed']).has(stroke.style as string))
+      !STROKE_STYLES.has(stroke.style as string))
   )
     return false
   if (

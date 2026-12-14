@@ -62,7 +62,7 @@ export function ShapePanel({
     <PanelSection title={line ? 'Line' : 'Shape'}>
       <ArrangeControls onArrange={onArrange} onGroup={onGroup} canGroup={canGroup} />
 
-      <InlineField label={line ? 'Color' : 'Fill'}>
+      <InlineField label={line ? 'Line color' : 'Fill'}>
         <ColorPicker
           className={COLOR_FIELD}
           label={line ? 'Line color' : 'Shape fill color'}
@@ -97,54 +97,7 @@ export function ShapePanel({
       ) : null}
 
       {line ? (
-        <>
-          <div className="grid grid-cols-2 gap-2">
-            {(['start', 'end'] as const).map((end) => (
-              <Field key={end} label={end === 'start' ? 'Start' : 'End'}>
-                <Select
-                  value={node.style?.line?.[end] ?? 'none'}
-                  onValueChange={(value) =>
-                    value &&
-                    updateStyle({
-                      ...node.style,
-                      line: {
-                        start: node.style?.line?.start ?? 'none',
-                        end: node.style?.line?.end ?? 'none',
-                        [end]: value as 'none' | 'arrow' | 'circle' | 'bar',
-                      },
-                    })
-                  }
-                >
-                  <SelectTrigger aria-label={`${end} marker`} className="h-8 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">None</SelectItem>
-                    <SelectItem value="arrow">Arrow</SelectItem>
-                    <SelectItem value="circle">Circle</SelectItem>
-                    <SelectItem value="bar">Bar</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-            ))}
-          </div>
-          <InlineField label="Dashed line">
-            <Switch
-              aria-label="Dashed line"
-              checked={stroke?.style === 'dashed'}
-              onCheckedChange={(checked) =>
-                updateStyle({
-                  ...node.style,
-                  stroke: {
-                    color: stroke?.color ?? '#3f4350',
-                    width: stroke?.width ?? 3,
-                    style: checked ? 'dashed' : 'solid',
-                  },
-                })
-              }
-            />
-          </InlineField>
-        </>
+        <LineFields node={node} onStyle={updateStyle} />
       ) : (
         <>
           <InlineField label="Border">
@@ -495,4 +448,180 @@ export function ArrangeControls({
 
 function colorValue(value: string, fallback: string) {
   return /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(value) ? value : fallback
+}
+
+type LineStyle = NonNullable<ShapeNode['style']>
+type LineEnd = NonNullable<LineStyle['line']>['start']
+type StrokeKind = NonNullable<LineStyle['stroke']>['style']
+
+const LINE_ENDS: { value: LineEnd; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'arrow', label: 'Arrow' },
+  { value: 'circle', label: 'Circle' },
+  { value: 'bar', label: 'Bar' },
+]
+
+const STROKE_KINDS: { value: StrokeKind; label: string }[] = [
+  { value: 'solid', label: 'Solid' },
+  { value: 'dashed', label: 'Dashed' },
+  { value: 'dotted', label: 'Dotted' },
+]
+
+/** A small picture of a line end, pointing the way that end faces. */
+function LineEndGlyph({ kind, side }: { kind: LineEnd; side: 'start' | 'end' }) {
+  const flip = side === 'start' ? 'scale(-1 1) translate(-28 0)' : undefined
+  return (
+    <svg
+      width="28"
+      height="12"
+      viewBox="0 0 28 12"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <g
+        transform={flip}
+        stroke="currentColor"
+        fill="currentColor"
+        strokeLinecap="round"
+      >
+        <line
+          x1="2"
+          y1="6"
+          x2={kind === 'arrow' ? 20 : kind === 'circle' ? 20 : 25}
+          y2="6"
+          strokeWidth="1.5"
+        />
+        {kind === 'arrow' ? (
+          <polygon points="26,6 19,2.5 19,9.5" strokeWidth="1" strokeLinejoin="round" />
+        ) : null}
+        {kind === 'circle' ? <circle cx="23" cy="6" r="3" stroke="none" /> : null}
+        {kind === 'bar' ? (
+          <line x1="25" y1="1.5" x2="25" y2="10.5" strokeWidth="1.5" />
+        ) : null}
+      </g>
+    </svg>
+  )
+}
+
+function StrokeGlyph({ kind }: { kind: StrokeKind }) {
+  return (
+    <svg
+      width="28"
+      height="12"
+      viewBox="0 0 28 12"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <line
+        x1="3"
+        y1="6"
+        x2="25"
+        y2="6"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeDasharray={
+          kind === 'dashed' ? '6 4' : kind === 'dotted' ? '0 4' : undefined
+        }
+      />
+    </svg>
+  )
+}
+
+/** Width, line style and arrowheads, as in Pitch. */
+function LineFields({
+  node,
+  onStyle,
+}: {
+  node: ShapeNode
+  onStyle: (style: LineStyle) => void
+}) {
+  const stroke = {
+    color: node.style?.stroke?.color ?? '#3f4350',
+    width: node.style?.stroke?.width ?? 3,
+    style: node.style?.stroke?.style ?? 'solid',
+  }
+  const ends = {
+    start: node.style?.line?.start ?? 'none',
+    end: node.style?.line?.end ?? 'none',
+  }
+  const setStroke = (patch: Partial<typeof stroke>) =>
+    onStyle({ ...node.style, stroke: { ...stroke, ...patch } })
+
+  return (
+    <>
+      <InlineField label="Width">
+        <Input
+          type="number"
+          min={1}
+          max={40}
+          step={1}
+          aria-label="Line width"
+          value={stroke.width}
+          onChange={(event) => {
+            const value = Number(event.currentTarget.value)
+            if (Number.isFinite(value) && value > 0)
+              setStroke({ width: Math.min(40, value) })
+          }}
+          className="h-8 w-20 text-right text-xs tabular-nums"
+        />
+      </InlineField>
+
+      <InlineField label="Line style">
+        <Select
+          value={stroke.style}
+          onValueChange={(value) => value && setStroke({ style: value as StrokeKind })}
+        >
+          <SelectTrigger aria-label="Line style" className="h-8 w-[7.5rem] text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STROKE_KINDS.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                <span className="flex items-center gap-2">
+                  <StrokeGlyph kind={value} />
+                  {label}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </InlineField>
+
+      <InlineField label="Arrowheads">
+        <div className="flex gap-1.5">
+          {(['start', 'end'] as const).map((side) => (
+            <Select
+              key={side}
+              value={ends[side]}
+              onValueChange={(value) =>
+                value &&
+                onStyle({ ...node.style, line: { ...ends, [side]: value as LineEnd } })
+              }
+            >
+              <SelectTrigger
+                aria-label={side === 'start' ? 'Start arrowhead' : 'End arrowhead'}
+                className="h-8 w-[4.25rem] gap-1 px-2 text-xs"
+              >
+                <LineEndGlyph kind={ends[side]} side={side} />
+                <span className="sr-only">
+                  <SelectValue />
+                </span>
+              </SelectTrigger>
+              <SelectContent>
+                {LINE_ENDS.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    <span className="flex items-center gap-2">
+                      <LineEndGlyph kind={value} side={side} />
+                      {label}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ))}
+        </div>
+      </InlineField>
+    </>
+  )
 }

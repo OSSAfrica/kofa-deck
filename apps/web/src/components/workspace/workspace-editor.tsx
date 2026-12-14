@@ -133,7 +133,7 @@ import {
   CanvasWorld,
 } from '@/components/editor/canvas-behavior'
 import { DomScene } from '@/components/editor/text-renderers'
-import { ShapeArtwork } from '@/components/editor/shape-artwork'
+import { LinePreview, ShapeArtwork } from '@/components/editor/shape-artwork'
 import { detectPlatform, useHotkeys } from '@tanstack/react-hotkeys'
 import { fitViewport } from '@/lib/canvas/zoom'
 import { cn } from '@/lib/utils'
@@ -280,6 +280,26 @@ const RESIZE_HANDLES = [
     position: 'top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize',
   },
 ] as const
+
+const isLineNode = (node: SceneNode) =>
+  node.type === 'shape' && node.geometry === 'line'
+
+/** A line only gets longer or shorter, from a round handle at each end, as in Pitch. */
+const LINE_HANDLES = [
+  {
+    edge: 'w',
+    label: 'start',
+    position: 'top-1/2 -left-1.75 -translate-y-1/2 cursor-ew-resize',
+  },
+  {
+    edge: 'e',
+    label: 'end',
+    position: 'top-1/2 -right-1.75 -translate-y-1/2 cursor-ew-resize',
+  },
+] as const
+
+const resizeHandlesFor = (node: SceneNode) =>
+  isLineNode(node) ? LINE_HANDLES : RESIZE_HANDLES
 
 /** A hairline between panes that shows the accent while hovered or dragged. */
 const RESIZE_HANDLE =
@@ -1606,7 +1626,7 @@ export function WorkspaceEditor({
       shape?: ShapePreset
       fill?: string
       outline?: boolean
-      dashed?: boolean
+      lineStyle?: 'solid' | 'dashed' | 'dotted'
       startMarker?: 'none' | 'arrow' | 'circle' | 'bar'
       endMarker?: 'none' | 'arrow' | 'circle' | 'bar'
     } = {},
@@ -1712,9 +1732,7 @@ export function WorkspaceEditor({
                       stroke: {
                         color: options.fill ?? '#3f4350',
                         width: 3,
-                        style: options.dashed
-                          ? ('dashed' as const)
-                          : ('solid' as const),
+                        style: options.lineStyle ?? 'solid',
                       },
                       line: {
                         start: options.startMarker ?? 'none',
@@ -2007,39 +2025,46 @@ export function WorkspaceEditor({
                         Lines and arrows
                       </p>
                       <div className="grid grid-cols-3 gap-2">
-                        {[
-                          { label: 'Line', start: 'none', end: 'none', dashed: false },
-                          {
-                            label: 'Arrow',
-                            start: 'none',
-                            end: 'arrow',
-                            dashed: false,
-                          },
-                          {
-                            label: 'Double arrow',
-                            start: 'arrow',
-                            end: 'arrow',
-                            dashed: false,
-                          },
-                          {
-                            label: 'Dashed line',
-                            start: 'none',
-                            end: 'none',
-                            dashed: true,
-                          },
-                          {
-                            label: 'Dotted arrow',
-                            start: 'none',
-                            end: 'arrow',
-                            dashed: true,
-                          },
-                          {
-                            label: 'Circle end',
-                            start: 'circle',
-                            end: 'arrow',
-                            dashed: false,
-                          },
-                        ].map((line) => (
+                        {(
+                          [
+                            {
+                              label: 'Line',
+                              start: 'none',
+                              end: 'none',
+                              style: 'solid',
+                            },
+                            {
+                              label: 'Arrow',
+                              start: 'none',
+                              end: 'arrow',
+                              style: 'solid',
+                            },
+                            {
+                              label: 'Double arrow',
+                              start: 'arrow',
+                              end: 'arrow',
+                              style: 'solid',
+                            },
+                            {
+                              label: 'Dashed line',
+                              start: 'none',
+                              end: 'none',
+                              style: 'dashed',
+                            },
+                            {
+                              label: 'Dotted arrow',
+                              start: 'none',
+                              end: 'arrow',
+                              style: 'dotted',
+                            },
+                            {
+                              label: 'Circle end',
+                              start: 'circle',
+                              end: 'arrow',
+                              style: 'solid',
+                            },
+                          ] as const
+                        ).map((line) => (
                           <Button
                             key={line.label}
                             type="button"
@@ -2049,15 +2074,17 @@ export function WorkspaceEditor({
                               addNode('shape', {
                                 shape: 'line',
                                 fill: '#3f4350',
-                                dashed: line.dashed,
-                                startMarker: line.start as 'none' | 'arrow' | 'circle',
-                                endMarker: line.end as 'none' | 'arrow' | 'circle',
+                                lineStyle: line.style,
+                                startMarker: line.start,
+                                endMarker: line.end,
                               })
                               setShapePickerOpen(false)
                             }}
                           >
-                            <span
-                              className={`h-0 w-10 border-t-2 ${line.dashed ? 'border-dashed' : ''}`}
+                            <LinePreview
+                              start={line.start}
+                              end={line.end}
+                              lineStyle={line.style}
                             />
                             {line.label}
                           </Button>
@@ -2412,7 +2439,7 @@ export function WorkspaceEditor({
                                     ) : null}
                                     {selected &&
                                       selectedNodeIds.length === 1 &&
-                                      RESIZE_HANDLES.map(
+                                      resizeHandlesFor(node).map(
                                         ({ edge, label, position }) => (
                                           <CanvasHandle
                                             key={edge}
@@ -2425,7 +2452,11 @@ export function WorkspaceEditor({
                                             onPointerDown={(event) =>
                                               event.stopPropagation()
                                             }
-                                            className={`absolute z-10 size-3 rounded-sm border border-white bg-[var(--accent)] shadow ${position}`}
+                                            className={
+                                              isLineNode(node)
+                                                ? `absolute z-10 size-3.5 rounded-full border-2 border-[var(--accent)] bg-white shadow ${position}`
+                                                : `absolute z-10 size-3 rounded-sm border border-white bg-[var(--accent)] shadow ${position}`
+                                            }
                                           />
                                         ),
                                       )}

@@ -49,7 +49,7 @@ export type ShapeGeometry =
   | 'line'
 export type ShapeStyle = {
   borderRadius?: string
-  stroke?: { color: string; width: number; style: 'solid' | 'dashed' }
+  stroke?: { color: string; width: number; style: 'solid' | 'dashed' | 'dotted' }
   line?: {
     start: 'none' | 'arrow' | 'circle' | 'bar'
     end: 'none' | 'arrow' | 'circle' | 'bar'

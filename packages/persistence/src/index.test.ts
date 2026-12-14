@@ -898,3 +898,32 @@ test('the validator enforces the ADR 0014 image rules', () => {
     assert.equal(isPresentationDocument(withImage(node)), false, name)
   }
 })
+
+test('a line accepts solid, dashed and dotted strokes, and nothing else', () => {
+  const line = (style: string) => ({
+    id: `line-${style}`,
+    type: 'shape',
+    name: 'Line',
+    visible: true,
+    locked: false,
+    transform: {
+      x: 10,
+      y: 10,
+      width: 200,
+      height: 24,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 9,
+    },
+    geometry: 'line',
+    fill: 'transparent',
+    style: {
+      stroke: { color: '#3f4350', width: 3, style },
+      line: { start: 'none', end: 'arrow' },
+    },
+  })
+  for (const style of ['solid', 'dashed', 'dotted']) {
+    assert.equal(isPresentationDocument(withImage(line(style))), true, style)
+  }
+  assert.equal(isPresentationDocument(withImage(line('wavy'))), false, 'wavy')
+})

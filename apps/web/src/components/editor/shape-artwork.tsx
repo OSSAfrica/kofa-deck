@@ -15,7 +15,7 @@ export function ShapeArtwork({ node }: { node: ShapeNode }) {
   const stroke = node.style?.stroke
   const strokeColor = stroke?.color ?? (fill === 'none' ? '#3f4350' : 'none')
   const strokeWidth = stroke?.width ?? (fill === 'none' ? 3 : 0)
-  const dash = stroke?.style === 'dashed' ? '8 6' : undefined
+  const dash = dashArray(stroke?.style, strokeWidth || 3)
   const filter = shadowFilter(node.style?.shadow)
   const box = node.transform
   const authoredRadius = node.style?.borderRadius
@@ -53,58 +53,19 @@ export function ShapeArtwork({ node }: { node: ShapeNode }) {
       }).join(' ')
       return <polygon points={points} {...common} />
     }
-    case 'line': {
-      const markerId = (kind: string) =>
-        `shape-${node.id}-${kind}`.replace(/[^\w-]/g, '')
-      const marker = (kind: string) => {
-        if (kind === 'none') return undefined
-        const id = markerId(kind)
-        return (
-          <marker
-            id={id}
-            key={id}
-            markerWidth="8"
-            markerHeight="8"
-            refX={kind === 'arrow' ? 7 : 4}
-            refY="4"
-            orient="auto-start-reverse"
-            markerUnits="strokeWidth"
-          >
-            {kind === 'arrow' ? (
-              <path d="M0 0 L8 4 L0 8 Z" fill={strokeColor} />
-            ) : kind === 'circle' ? (
-              <circle cx="4" cy="4" r="3" fill={strokeColor} />
-            ) : (
-              <path d="M4 0 V8" stroke={strokeColor} strokeWidth="1.5" />
-            )}
-          </marker>
-        )
-      }
-      const start = node.style?.line?.start ?? 'none'
-      const end = node.style?.line?.end ?? 'none'
+    case 'line':
       return (
-        <>
-          <defs>
-            {marker(start)}
-            {marker(end)}
-          </defs>
-          <line
-            x1="4"
-            y1="50"
-            x2="96"
-            y2="50"
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth={strokeWidth || 3}
-            strokeDasharray={dash}
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-            markerStart={start === 'none' ? undefined : `url(#${markerId(start)})`}
-            markerEnd={end === 'none' ? undefined : `url(#${markerId(end)})`}
-          />
-        </>
+        <LineArtwork
+          width={box.width}
+          height={box.height}
+          color={stroke?.color ?? '#3f4350'}
+          strokeWidth={stroke?.width ?? 3}
+          lineStyle={stroke?.style ?? 'solid'}
+          start={node.style?.line?.start ?? 'none'}
+          end={node.style?.line?.end ?? 'none'}
+          filter={filter}
+        />
       )
-    }
     case 'rounded-rectangle':
       return <rect x="3" y="3" width="94" height="94" rx={cornerRadius} {...common} />
     case 'rectangle':
@@ -117,13 +78,159 @@ export function ShapeSvg({ node }: { node: ShapeNode }) {
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 100 100"
+      viewBox={shapeViewBox(node)}
       width="100%"
       height="100%"
       preserveAspectRatio="none"
       overflow="visible"
     >
       <ShapeArtwork node={node} />
+    </svg>
+  )
+}
+
+type LineMarker = NonNullable<ShapeStyle['line']>['start']
+type StrokeStyle = NonNullable<ShapeStyle['stroke']>['style']
+
+/**
+ * The coordinate space a shape is drawn in. Most shapes stretch a 100 × 100
+ * drawing to their box. A line is drawn at its real size instead, so making it
+ * longer never stretches its stroke or its arrowheads.
+ */
+export function shapeViewBox(node: ShapeNode) {
+  if (node.geometry !== 'line') return '0 0 100 100'
+  const { width, height } = node.transform
+  return `0 0 ${Math.max(1, width)} ${Math.max(1, height)}`
+}
+
+function dashArray(style: StrokeStyle | undefined, width: number) {
+  if (style === 'dashed') return `${width * 3} ${width * 2}`
+  // Zero-length dashes with round caps draw as dots.
+  if (style === 'dotted') return `0 ${width * 2}`
+  return undefined
+}
+
+/** How far an end's head reaches along the line, so the stroke stops under it. */
+function markerSize(kind: LineMarker, width: number) {
+  if (kind === 'none') return 0
+  return Math.max(8, width * 3.5)
+}
+
+/**
+ * A horizontal line across its box, in real pixels, with its heads drawn as
+ * shapes at each end. Heads grow with the stroke width, never with the length.
+ */
+function LineArtwork({
+  width,
+  height,
+  color,
+  strokeWidth,
+  lineStyle,
+  start,
+  end,
+  filter,
+}: {
+  width: number
+  height: number
+  color: string
+  strokeWidth: number
+  lineStyle: StrokeStyle
+  start: LineMarker
+  end: LineMarker
+  filter?: string
+}) {
+  const y = height / 2
+  const inset = strokeWidth / 2
+  const left = inset
+  const right = Math.max(left, width - inset)
+  const startSize = markerSize(start, strokeWidth)
+  const endSize = markerSize(end, strokeWidth)
+  // An arrow's stroke stops inside its head, so the round cap can't poke past the tip.
+  const lineStart = start === 'arrow' ? left + startSize * 0.6 : left
+  const lineEnd = end === 'arrow' ? right - endSize * 0.6 : right
+
+  const head = (kind: LineMarker, x: number, direction: 1 | -1, size: number) => {
+    if (kind === 'none') return null
+    if (kind === 'arrow') {
+      const back = x - direction * size
+      const half = size * 0.5
+      return (
+        <polygon
+          points={`${x},${y} ${back},${y - half} ${back},${y + half}`}
+          fill={color}
+          stroke={color}
+          strokeWidth={Math.max(1, strokeWidth * 0.4)}
+          strokeLinejoin="round"
+        />
+      )
+    }
+    if (kind === 'circle') {
+      const r = size * 0.36
+      return <circle cx={x - direction * r} cy={y} r={r} fill={color} />
+    }
+    const half = size * 0.5
+    return (
+      <line
+        x1={x}
+        y1={y - half}
+        x2={x}
+        y2={y + half}
+        stroke={color}
+        strokeWidth={Math.max(1.5, strokeWidth)}
+        strokeLinecap="round"
+      />
+    )
+  }
+
+  return (
+    <g style={filter ? { filter } : undefined}>
+      <line
+        x1={lineStart}
+        y1={y}
+        x2={lineEnd}
+        y2={y}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeDasharray={dashArray(lineStyle, strokeWidth)}
+        strokeLinecap="round"
+      />
+      {head(start, left, -1, startSize)}
+      {head(end, right, 1, endSize)}
+    </g>
+  )
+}
+
+/** A small drawing of a line style, for pickers. */
+export function LinePreview({
+  start,
+  end,
+  lineStyle,
+  width = 44,
+}: {
+  start: LineMarker
+  end: LineMarker
+  lineStyle: StrokeStyle
+  width?: number
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={width}
+      height="14"
+      viewBox={`0 0 ${width} 14`}
+      overflow="visible"
+      className="text-[var(--foreground)]"
+    >
+      <LineArtwork
+        width={width}
+        height={14}
+        color="currentColor"
+        strokeWidth={2}
+        lineStyle={lineStyle}
+        start={start}
+        end={end}
+      />
     </svg>
   )
 }

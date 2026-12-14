@@ -8,7 +8,11 @@ import {
 } from '@kofa/engine'
 import { SvgImage } from '@/components/editor/svg-scene'
 import { SvgText } from '@/components/editor/text-renderers'
-import { ShapeArtwork, shadowFilter } from '@/components/editor/shape-artwork'
+import {
+  ShapeArtwork,
+  shadowFilter,
+  shapeViewBox,
+} from '@/components/editor/shape-artwork'
 
 /**
  * Draws one continuity frame (ADR 0005): the frame's layers are world-space
@@ -60,7 +64,7 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
                 y={y}
                 width={width}
                 height={height}
-                viewBox="0 0 100 100"
+                viewBox={shapeViewBox(item)}
                 preserveAspectRatio="none"
               >
                 <ShapeArtwork node={item} />
