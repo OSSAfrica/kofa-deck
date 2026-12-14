@@ -46,6 +46,13 @@ export type ShapeGeometry =
   | 'triangle'
   | 'diamond'
   | 'star'
+  | 'pill'
+  | 'tag'
+  | 'right-arrow'
+  | 'chevron'
+  | 'hexagon'
+  | 'parallelogram'
+  | 'trapezoid'
   | 'line'
 export type ShapeStyle = {
   borderRadius?: string
@@ -89,7 +96,7 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 6
+  schemaVersion: 7
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -98,7 +105,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 6,
+  schemaVersion: 7,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },

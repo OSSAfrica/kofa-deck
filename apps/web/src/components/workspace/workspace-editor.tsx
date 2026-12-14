@@ -205,6 +205,22 @@ const SHAPE_OPTIONS = [
   { kind: 'star', label: 'Star' },
 ] as const
 
+const BUTTON_SHAPES = [
+  { kind: 'rectangle', label: 'Button' },
+  { kind: 'pill', label: 'Pill button' },
+  { kind: 'tag', label: 'Label tab' },
+] as const satisfies readonly { kind: ShapeGeometry; label: string }[]
+
+const PROCESS_SHAPES = [
+  { kind: 'right-arrow', label: 'Arrow' },
+  { kind: 'chevron', label: 'Chevron' },
+  { kind: 'hexagon', label: 'Hexagon' },
+  { kind: 'parallelogram', label: 'Parallelogram' },
+  { kind: 'trapezoid', label: 'Trapezoid' },
+] as const satisfies readonly { kind: ShapeGeometry; label: string }[]
+
+const ALL_SHAPE_OPTIONS = [...SHAPE_OPTIONS, ...BUTTON_SHAPES, ...PROCESS_SHAPES]
+
 const SHAPE_COLORS = [
   { name: 'Terracotta', value: '#c66a4e' },
   { name: 'Sand', value: '#d5a17f' },
@@ -247,8 +263,45 @@ function ShapePreview({ geometry, fill }: { geometry: ShapeGeometry; fill: strin
   )
 }
 
+function ShapeCatalogGrid({
+  options,
+  fill,
+  outlined,
+  columns = 6,
+  onAdd,
+}: {
+  options: readonly { kind: ShapeGeometry; label: string }[]
+  fill: string
+  outlined: boolean
+  columns?: 5 | 6
+  onAdd: (geometry: ShapeGeometry, outline: boolean, label: string) => void
+}) {
+  return (
+    <div className={`grid ${columns === 5 ? 'grid-cols-5' : 'grid-cols-6'} gap-1`}>
+      {options.map(({ kind, label }) => (
+        <Button
+          key={kind}
+          type="button"
+          variant="ghost"
+          className="h-16 flex-col gap-1 px-1 text-[9px]"
+          aria-label={`Add ${outlined ? 'outlined ' : ''}${label}`}
+          onClick={() => onAdd(kind, outlined, label)}
+        >
+          <ShapePreview geometry={kind} fill={outlined ? 'transparent' : fill} />
+          {label}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 type ShapePreset = ShapeGeometry
-type ShapeCategory = 'Essential' | 'Lines' | 'Sticky notes'
+type ShapeCategory =
+  | 'Essential'
+  | 'Lines'
+  | 'Sticky notes'
+  | 'Buttons and labels'
+  | 'Process'
 
 /** The right-hand rail: clicking the open tab hides its panel. */
 const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] = [
@@ -2091,6 +2144,7 @@ export function WorkspaceEditor({
     type: 'text' | 'shape' | 'sticky',
     options: {
       shape?: ShapePreset
+      name?: string
       fill?: string
       outline?: boolean
       lineStyle?: 'solid' | 'dashed' | 'dotted'
@@ -2099,6 +2153,22 @@ export function WorkspaceEditor({
     } = {},
   ) => {
     const id = crypto.randomUUID()
+    const shapeSize =
+      options.shape === 'line'
+        ? { width: 220, height: 24 }
+        : options.shape === 'ellipse'
+          ? { width: 160, height: 160 }
+          : options.shape === 'pill' || options.shape === 'tag'
+            ? { width: 220, height: 80 }
+            : options.shape === 'rectangle' && options.name === 'Button'
+              ? { width: 220, height: 76 }
+              : options.shape === 'right-arrow' ||
+                  options.shape === 'chevron' ||
+                  options.shape === 'hexagon' ||
+                  options.shape === 'parallelogram' ||
+                  options.shape === 'trapezoid'
+                ? { width: 200, height: 120 }
+                : { width: 240, height: 140 }
     const node: SceneNode =
       type === 'text'
         ? {
@@ -2166,8 +2236,10 @@ export function WorkspaceEditor({
               name:
                 options.shape === 'line'
                   ? 'Line'
-                  : (SHAPE_OPTIONS.find((option) => option.kind === options.shape)
-                      ?.label ?? 'Rectangle'),
+                  : (options.name ??
+                    ALL_SHAPE_OPTIONS.find((option) => option.kind === options.shape)
+                      ?.label ??
+                    'Rectangle'),
               fill: options.outline
                 ? 'transparent'
                 : (options.fill ?? SHAPE_COLORS[1].value),
@@ -2177,18 +2249,8 @@ export function WorkspaceEditor({
               transform: {
                 x: 150,
                 y: 160,
-                width:
-                  options.shape === 'line'
-                    ? 220
-                    : options.shape === 'ellipse'
-                      ? 160
-                      : 240,
-                height:
-                  options.shape === 'line'
-                    ? 24
-                    : options.shape === 'ellipse'
-                      ? 160
-                      : 140,
+                width: shapeSize.width,
+                height: shapeSize.height,
                 rotation: 0,
                 opacity: 1,
                 zIndex: nodes.length,
@@ -2396,12 +2458,20 @@ export function WorkspaceEditor({
               <PopoverTitle className="sr-only">Add to slide</PopoverTitle>
               <div className="grid min-h-[330px] grid-cols-[142px_1fr]">
                 <div className="space-y-1 border-r border-[var(--border)] p-3">
-                  {(['Essential', 'Lines', 'Sticky notes'] as const).map((category) => (
+                  {(
+                    [
+                      'Essential',
+                      'Lines',
+                      'Sticky notes',
+                      'Buttons and labels',
+                      'Process',
+                    ] as const
+                  ).map((category) => (
                     <Button
                       key={category}
                       type="button"
                       variant={shapeCategory === category ? 'default' : 'ghost'}
-                      className="h-9 w-full justify-start px-3 text-xs"
+                      className="h-auto min-h-9 w-full justify-start whitespace-normal px-3 py-2 text-left text-xs leading-tight"
                       aria-pressed={shapeCategory === category}
                       onClick={() => setShapeCategory(category)}
                     >
@@ -2416,53 +2486,49 @@ export function WorkspaceEditor({
                       <p className="text-xs font-medium text-[var(--foreground-muted)]">
                         Filled shapes
                       </p>
-                      <div className="grid grid-cols-6 gap-1">
-                        {SHAPE_OPTIONS.map(({ kind, label }) => (
-                          <Button
-                            key={kind}
-                            type="button"
-                            variant="ghost"
-                            className="h-16 flex-col gap-1 px-1 text-[9px]"
-                            aria-label={`Add ${label}`}
-                            onClick={() => {
-                              addNode('shape', { shape: kind, fill: shapeFill })
-                              setShapePickerOpen(false)
-                            }}
-                          >
-                            <ShapePreview geometry={kind} fill={shapeFill} />
-                            {kind === 'rounded-rectangle'
+                      <ShapeCatalogGrid
+                        options={SHAPE_OPTIONS.map((option) => ({
+                          ...option,
+                          label:
+                            option.kind === 'rounded-rectangle'
                               ? 'Rounded'
-                              : label.replace('Circle / oval', 'Circle')}
-                          </Button>
-                        ))}
-                      </div>
+                              : option.label.replace('Circle / oval', 'Circle'),
+                        }))}
+                        fill={shapeFill}
+                        outlined={false}
+                        onAdd={(kind, outline, name) => {
+                          addNode('shape', {
+                            shape: kind,
+                            name,
+                            fill: shapeFill,
+                            outline,
+                          })
+                          setShapePickerOpen(false)
+                        }}
+                      />
                       <p className="pt-1 text-xs font-medium text-[var(--foreground-muted)]">
                         Outline
                       </p>
-                      <div className="grid grid-cols-6 gap-1">
-                        {SHAPE_OPTIONS.map(({ kind, label }) => (
-                          <Button
-                            key={kind}
-                            type="button"
-                            variant="ghost"
-                            className="h-16 flex-col gap-1 px-1 text-[9px]"
-                            aria-label={`Add outlined ${label}`}
-                            onClick={() => {
-                              addNode('shape', {
-                                shape: kind,
-                                fill: shapeFill,
-                                outline: true,
-                              })
-                              setShapePickerOpen(false)
-                            }}
-                          >
-                            <ShapePreview geometry={kind} fill="transparent" />
-                            {kind === 'rounded-rectangle'
+                      <ShapeCatalogGrid
+                        options={SHAPE_OPTIONS.map((option) => ({
+                          ...option,
+                          label:
+                            option.kind === 'rounded-rectangle'
                               ? 'Rounded'
-                              : label.replace('Circle / oval', 'Circle')}
-                          </Button>
-                        ))}
-                      </div>
+                              : option.label.replace('Circle / oval', 'Circle'),
+                        }))}
+                        fill={shapeFill}
+                        outlined
+                        onAdd={(kind, _outline, name) => {
+                          addNode('shape', {
+                            shape: kind,
+                            name,
+                            fill: shapeFill,
+                            outline: true,
+                          })
+                          setShapePickerOpen(false)
+                        }}
+                      />
                       <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
                         <span className="text-xs text-[var(--foreground-muted)]">
                           Color
@@ -2483,6 +2549,85 @@ export function WorkspaceEditor({
                           ))}
                         </div>
                       </div>
+                    </>
+                  ) : null}
+
+                  {shapeCategory === 'Buttons and labels' ? (
+                    <>
+                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                        Button and label shapes
+                      </p>
+                      <p className="text-[10px] text-[var(--foreground-muted)]">
+                        Add text separately, then group it with the shape.
+                      </p>
+                      <ShapeCatalogGrid
+                        options={BUTTON_SHAPES}
+                        fill={shapeFill}
+                        outlined={false}
+                        columns={5}
+                        onAdd={(kind, outline, name) => {
+                          addNode('shape', {
+                            shape: kind,
+                            name,
+                            fill: shapeFill,
+                            outline,
+                          })
+                          setShapePickerOpen(false)
+                        }}
+                      />
+                      <p className="pt-1 text-xs font-medium text-[var(--foreground-muted)]">
+                        Outline
+                      </p>
+                      <ShapeCatalogGrid
+                        options={BUTTON_SHAPES}
+                        fill={shapeFill}
+                        outlined
+                        columns={5}
+                        onAdd={(kind, _outline, name) => {
+                          addNode('shape', {
+                            shape: kind,
+                            name,
+                            fill: shapeFill,
+                            outline: true,
+                          })
+                          setShapePickerOpen(false)
+                        }}
+                      />
+                    </>
+                  ) : null}
+
+                  {shapeCategory === 'Process' ? (
+                    <>
+                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                        Process shapes
+                      </p>
+                      <ShapeCatalogGrid
+                        options={PROCESS_SHAPES}
+                        fill={shapeFill}
+                        outlined={false}
+                        columns={5}
+                        onAdd={(kind, outline) => {
+                          addNode('shape', { shape: kind, fill: shapeFill, outline })
+                          setShapePickerOpen(false)
+                        }}
+                      />
+                      <p className="pt-1 text-xs font-medium text-[var(--foreground-muted)]">
+                        Outline
+                      </p>
+                      <ShapeCatalogGrid
+                        options={PROCESS_SHAPES}
+                        fill={shapeFill}
+                        outlined
+                        columns={5}
+                        onAdd={(kind) => {
+                          addNode('shape', {
+                            shape: kind,
+                            fill: shapeFill,
+                            outline: true,
+                          })
+                          setShapePickerOpen(false)
+                        }}
+                      />
                     </>
                   ) : null}
 

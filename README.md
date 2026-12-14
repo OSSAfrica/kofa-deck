@@ -61,7 +61,7 @@ Offline support registers only in production builds, so try it with `build` and 
 A pnpm workspace (no Turborepo):
 
 - **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage. It covers:
-  - the versioned document model (schema 6: nested groups, styled text and lists, shapes and sticky notes, images, animation timelines and per-slide transitions);
+  - the versioned document model (schema 7: nested groups, styled text and lists, shapes and sticky notes, images, animation timelines and per-slide transitions);
   - editing commands and undo history;
   - text layout;
   - the scene graph (world and local space, group and ungroup, hit-testing);
@@ -95,7 +95,7 @@ Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 
 ## Roadmap
 
-Next up: editing shortcuts (nudge, copy, paste, duplicate) and custom cursors. Later: video and other media, PowerPoint export, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
+Next up: custom cursors and the first chart and data-visualization tools. Later: video and other media, PowerPoint export, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. The full product direction is in [`IDEA.MD`](IDEA.MD), and the phased plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
 
 ## Contributing
 

@@ -66,8 +66,11 @@ and [`docs/agent-coordination.md`](docs/agent-coordination.md).
 
 ## Next
 
-- Images: upload, paste and drag-and-drop, stored on the device for offline use (ADR 0014, to be drafted).
-- Custom cursors, as part of the visual identity.
+- **Custom cursors**, as part of the visual identity, while preserving the default pointer when nothing is selected.
+- **Charts and data visualization**, starting with a small set of editable chart types and local data; IDEA.MD marks charts and diagrams as P0.
+- **Timeline scrubbing**, so animation can be inspected and adjusted without repeatedly entering Present mode.
+
+Recently completed after the first product slice: nested groups, image insertion and offline asset storage, the shape and sticky-note library, PDF and image export, canvas snapping, editor copy/paste/duplicate and nudge shortcuts, context menus, and multi-selection alignment.
 
 ## Deferred
 
@@ -75,5 +78,5 @@ and [`docs/agent-coordination.md`](docs/agent-coordination.md).
 - Mobile companion.
 - Cloud accounts, hosted sync and multiplayer.
 - AI generation and provider configuration.
-- PowerPoint and PDF export.
+- PowerPoint export.
 - TanStack Oracle until the core editor and playback flows stabilize.

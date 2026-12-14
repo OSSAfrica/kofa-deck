@@ -6,7 +6,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 6
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 7
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -60,6 +60,11 @@ export const presentationMigrations: readonly Migration[] = [
     from: 5,
     migrate: (document) => ({ ...document, schemaVersion: 6 }),
   },
+  {
+    // 6 → 7: add button and process shapes to the catalog (ADR 0017).
+    from: 6,
+    migrate: (document) => ({ ...document, schemaVersion: 7 }),
+  },
 ]
 
 /** Deep enough for any real deck; stops hostile or corrupt input from exhausting the stack. */
@@ -97,6 +102,13 @@ const SHAPE_GEOMETRIES = new Set([
   'triangle',
   'diamond',
   'star',
+  'pill',
+  'tag',
+  'right-arrow',
+  'chevron',
+  'hexagon',
+  'parallelogram',
+  'trapezoid',
   'line',
 ])
 const LINE_MARKERS = new Set(['none', 'arrow', 'circle', 'bar'])

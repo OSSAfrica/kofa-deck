@@ -7,6 +7,7 @@ import {
   exitPresetIds,
   rendererFixture,
   type PresentationDocument,
+  type ShapeNode,
 } from '@kofa/engine'
 import {
   FutureSchemaError,
@@ -851,14 +852,51 @@ const withImage = (node: Record<string, unknown>) =>
     ],
   }) as unknown as PresentationDocument
 
-test('a schema 4 deck opens at schema 5 with its content unchanged', async () => {
+test('a schema 4 deck opens at the current schema with its content unchanged', async () => {
   const adapter = createMemoryAdapter()
   const v4 = { ...rendererFixture, schemaVersion: 4 } as unknown as VersionedDocument
   await createDocumentStore({ adapter, migrate: createMigrator(4, [], 4) }).save(v4)
   const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
-  assert.equal(PRESENTATION_SCHEMA_VERSION, 6)
+  assert.equal(PRESENTATION_SCHEMA_VERSION, 7)
   assert.equal(loaded?.migrated, true)
   assert.deepEqual(loaded?.document, rendererFixture)
+})
+
+test('a schema 6 deck migrates to schema 7 and new catalog geometries validate', async () => {
+  const adapter = createMemoryAdapter()
+  const base = rendererFixture.slides[0]!
+  const shape: ShapeNode = {
+    id: 'catalog-shape',
+    type: 'shape',
+    name: 'Process arrow',
+    geometry: 'right-arrow',
+    fill: '#c66a4e',
+    visible: true,
+    locked: false,
+    transform: {
+      x: 20,
+      y: 20,
+      width: 220,
+      height: 120,
+      rotation: 0,
+      opacity: 1,
+      zIndex: 10,
+    },
+  }
+  const schema6 = {
+    ...rendererFixture,
+    schemaVersion: 6,
+    slides: [{ ...base, root: [...base.root, shape] }],
+  } as unknown as VersionedDocument
+  await createDocumentStore({ adapter, migrate: createMigrator(6, [], 6) }).save(
+    schema6,
+  )
+  const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
+  assert.equal(loaded?.migrated, true)
+  assert.equal(loaded?.document.schemaVersion, 7)
+  const lastNode = loaded?.document.slides[0]?.root.at(-1)
+  assert.equal(lastNode?.type, 'shape')
+  if (lastNode?.type === 'shape') assert.equal(lastNode.geometry, 'right-arrow')
 })
 
 test('a deck with an image round-trips, including decorative ones and images in groups', async () => {

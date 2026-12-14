@@ -41,6 +41,20 @@ export function ShapeArtwork({ node }: { node: ShapeNode }) {
   switch (geometry) {
     case 'ellipse':
       return <ellipse cx="50" cy="50" rx="47" ry="47" {...common} />
+    case 'pill':
+      return <rect x="3" y="15" width="94" height="70" rx="35" {...common} />
+    case 'tag':
+      return <polygon points="3,15 76,15 97,50 76,85 3,85" {...common} />
+    case 'right-arrow':
+      return <polygon points="3,15 68,15 97,50 68,85 3,85" {...common} />
+    case 'chevron':
+      return <polygon points="3,15 67,15 97,50 67,85 3,85 32,50" {...common} />
+    case 'hexagon':
+      return <polygon points="25,3 75,3 97,50 75,97 25,97 3,50" {...common} />
+    case 'parallelogram':
+      return <polygon points="30,5 97,5 70,95 3,95" {...common} />
+    case 'trapezoid':
+      return <polygon points="20,5 80,5 97,95 3,95" {...common} />
     case 'triangle':
       return <polygon points="50,3 97,96 3,96" {...common} />
     case 'diamond':
