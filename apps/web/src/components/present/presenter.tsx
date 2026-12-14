@@ -11,6 +11,7 @@ import {
   transitionDuration,
   type ContinuityPlan,
   type PresentationDocument,
+  type SceneNode,
   type Slide,
   type SlidePlacement,
   type SlideTransition,
@@ -50,6 +51,23 @@ type Timeline = { startedAt: number; clickTimes: number[]; exitStartedAt?: numbe
 
 /** How long a slide's exit animations take; 0 when it has none. */
 const exitDuration = (slide: Slide) => timelineEnd(slide, { clickTimes: [] }, 'exit')
+
+/** Keep charts out of static transition snapshots; they reveal after arrival. */
+function withoutChartNodes(nodes: readonly SceneNode[]): SceneNode[] {
+  return nodes.reduce<SceneNode[]>((result, node) => {
+    if (node.type === 'chart') return result
+    if (node.type === 'group') {
+      result.push({ ...node, children: withoutChartNodes(node.children) })
+    } else {
+      result.push(node)
+    }
+    return result
+  }, [])
+}
+
+function withoutCharts(slide: Slide): Slide {
+  return { ...slide, root: withoutChartNodes(slide.root) }
+}
 
 /** The slide after its entrances have settled and its exits have finished. */
 function exitedPose(slide: Slide): Slide {
@@ -355,6 +373,17 @@ export function Presenter({
         : null,
     [now, transition],
   )
+  const continuityFrame = useMemo(
+    () =>
+      frame
+        ? { ...frame, layers: frame.layers.filter(({ node }) => node.type !== 'chart') }
+        : null,
+    [frame],
+  )
+  const incomingSlide = useMemo(
+    () => (transition?.kind === 'slide' ? withoutCharts(transition.toPose) : null),
+    [transition],
+  )
   const slideFrame = useMemo(
     () =>
       transition?.kind === 'slide'
@@ -426,14 +455,14 @@ export function Presenter({
                 height={height}
               />
               <SlideLayer
-                slide={transition.toPose}
+                slide={incomingSlide!}
                 placement={slideFrame.incoming}
                 width={width}
                 height={height}
               />
             </>
-          ) : frame ? (
-            <ContinuityLayers frame={frame} />
+          ) : continuityFrame ? (
+            <ContinuityLayers frame={continuityFrame} />
           ) : (
             <SvgScene nodes={posed!.root} animateCharts={!reduceMotion} />
           )}
