@@ -190,6 +190,11 @@ import {
 } from './image-insert-control'
 import { MediaPicker } from './media-picker'
 import {
+  TextStylePicker,
+  TEXT_PRESET_STYLE,
+  type TextPreset,
+} from './text-style-picker'
+import {
   Popover,
   PopoverContent,
   PopoverTitle,
@@ -2173,6 +2178,7 @@ export function WorkspaceEditor({
     type: 'text' | 'shape' | 'sticky',
     options: {
       shape?: ShapePreset
+      textPreset?: TextPreset
       name?: string
       fill?: string
       outline?: boolean
@@ -2182,6 +2188,7 @@ export function WorkspaceEditor({
     } = {},
   ) => {
     const id = crypto.randomUUID()
+    const textPreset = TEXT_PRESET_STYLE[options.textPreset ?? 'body']
     const shapeSize =
       options.shape === 'line'
         ? { width: 220, height: 24 }
@@ -2203,25 +2210,36 @@ export function WorkspaceEditor({
         ? {
             id,
             type,
-            name: 'New text',
-            text: 'Add your idea',
+            name: textPreset.name,
+            text: textPreset.text,
             fill: '#282925',
+            ...(textPreset.list
+              ? {
+                  paragraphs: [
+                    {
+                      start: 0,
+                      end: textPreset.text.length,
+                      style: { list: textPreset.list },
+                    },
+                  ],
+                }
+              : {}),
             visible: true,
             locked: false,
             transform: {
               x: 120,
               y: 150,
-              width: 420,
-              height: 120,
+              width: textPreset.width,
+              height: textPreset.height,
               rotation: 0,
               opacity: 1,
               zIndex: nodes.length,
             },
             typography: {
-              fontFamily: 'Georgia, serif',
-              fontSize: 56,
-              fontWeight: 400,
-              lineHeight: 1.1,
+              fontFamily: 'Instrument Sans, sans-serif',
+              fontSize: textPreset.fontSize,
+              fontWeight: textPreset.fontWeight,
+              lineHeight: textPreset.lineHeight,
               letterSpacing: 0,
               textAlign: 'left',
               wrap: true,
@@ -2452,10 +2470,7 @@ export function WorkspaceEditor({
           aria-label="Insert elements"
           className="flex h-full items-center gap-1 max-[760px]:hidden"
         >
-          <Button variant="ghost" size="sm" onClick={() => addNode('text')}>
-            <TextTool size={16} weight="Outline" />
-            Text
-          </Button>
+          <TextStylePicker onSelect={(textPreset) => addNode('text', { textPreset })} />
           <MediaPicker
             onSelectAsset={(asset) =>
               insertAsset({
