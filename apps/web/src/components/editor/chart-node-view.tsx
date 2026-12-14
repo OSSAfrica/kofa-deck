@@ -9,7 +9,7 @@ import type {
 } from '@tanstack/charts'
 import { motion } from '@tanstack/charts/motion'
 import type { ChartNode } from '@kofa/engine'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   defineAreaChart,
   defineBarChart,
@@ -137,6 +137,14 @@ function ChartSurface<TDatum, TXValue extends ChartValue, TYValue extends ChartV
       }),
     [],
   )
+  // The React adapter server-renders a finished SVG. With `initial: 'always'`
+  // that finished SVG would be visible before the client replays the reveal.
+  // Mount the animated renderer only after hydration so its first paint is the
+  // actual reveal frame. Static editor and export charts render immediately.
+  const [motionReady, setMotionReady] = useState(!animated)
+  useEffect(() => {
+    if (animated) setMotionReady(true)
+  }, [animated])
   const domDefinition = definition as unknown as DomChartDefinition<
     TDatum,
     TXValue,
@@ -155,7 +163,9 @@ function ChartSurface<TDatum, TXValue extends ChartValue, TYValue extends ChartV
       </div>
       <div className="absolute inset-x-0 bottom-0 top-[26px]">
         {animated ? (
-          <RendererChart {...chartProps} renderer={renderer} />
+          motionReady ? (
+            <RendererChart {...chartProps} renderer={renderer} />
+          ) : null
         ) : (
           <Chart {...chartProps} />
         )}
