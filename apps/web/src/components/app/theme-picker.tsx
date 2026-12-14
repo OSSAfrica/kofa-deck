@@ -40,7 +40,7 @@ export function ThemePicker() {
             size="icon"
             aria-label={`Appearance: ${active.label}`}
             title={`Appearance: ${active.label}`}
-            className="size-9 rounded-lg border border-transparent text-[var(--foreground-muted)] hover:border-[var(--border)] hover:text-[var(--foreground)] data-[open]:border-[var(--border)] data-[open]:bg-[var(--surface-muted)]"
+            className="size-9 rounded-lg border border-transparent text-foreground-muted hover:border-border hover:text-foreground data-open:border-border data-open:bg-surface-muted"
           />
         }
       >
@@ -50,11 +50,11 @@ export function ThemePicker() {
         align="end"
         side="bottom"
         sideOffset={8}
-        className="kd-pop z-50 w-64 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--foreground)] shadow-[0_16px_44px_-22px_rgb(40_41_37/0.34)]"
+        className="kd-pop z-50 w-64 rounded-xl border border-border bg-surface p-2 text-foreground shadow-[0_16px_44px_-22px_rgb(40_41_37/0.34)]"
       >
         <div className="px-2.5 pb-2 pt-1">
           <p className="text-[13px] font-semibold tracking-tight">Appearance</p>
-          <p className="mt-0.5 text-[11px] text-[var(--foreground-muted)]">
+          <p className="mt-0.5 text-[11px] text-foreground-muted">
             Choose how Kofa Deck looks.
           </p>
         </div>
@@ -72,18 +72,18 @@ export function ThemePicker() {
             <MenuRadioItem
               key={value}
               value={value}
-              className="group flex min-h-12 w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-1.5 text-left outline-none transition-colors data-[highlighted]:bg-[var(--surface-muted)] data-[checked]:border-[color-mix(in_srgb,var(--accent)_28%,var(--border))] data-[checked]:bg-[color-mix(in_srgb,var(--accent)_7%,var(--surface))]"
+              className="group flex min-h-12 w-full items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-1.5 text-left outline-none transition-colors data-highlighted:bg-surface-muted data-checked:border-[color-mix(in_srgb,var(--accent)_28%,var(--border))] data-checked:bg-[color-mix(in_srgb,var(--accent)_7%,var(--surface))]"
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-[var(--surface-muted)] text-[var(--foreground-muted)] group-data-[checked]:text-[var(--accent)]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-muted text-foreground-muted group-data-checked:text-accent">
                 <Icon size={16} weight="Outline" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-medium">{label}</span>
-                <span className="mt-0.5 block text-[10px] leading-tight text-[var(--foreground-muted)]">
+                <span className="mt-0.5 block text-[10px] leading-tight text-foreground-muted">
                   {detail}
                 </span>
               </span>
-              <span className="grid size-4 shrink-0 place-items-center text-[var(--accent)]">
+              <span className="grid size-4 shrink-0 place-items-center text-accent">
                 <MenuItemIndicator>
                   <Check size={14} weight="Outline" aria-hidden />
                 </MenuItemIndicator>

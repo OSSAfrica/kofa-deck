@@ -173,20 +173,20 @@ function ContinuityLab() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col bg-[var(--background)] text-[var(--foreground)]">
-      <header className="flex h-14 shrink-0 items-center gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-4">
+    <main className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center gap-4 border-b border-border bg-surface px-4">
         <Button asChild variant="ghost" size="icon" aria-label="Back to the lab">
           <Link to="/lab">
             <ArrowLeft size={18} />
           </Link>
         </Button>
         <KofaLogo />
-        <div className="text-xs text-[var(--foreground-muted)]">
+        <div className="text-xs text-foreground-muted">
           Creative Engine Lab{' '}
-          <span className="px-2 text-[var(--foreground-faint)]">/</span>
-          <span className="text-[var(--foreground)]">Continuity</span>
+          <span className="px-2 text-foreground-faint">/</span>
+          <span className="text-foreground">Continuity</span>
         </div>
-        <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--foreground-faint)]">
+        <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.14em] text-foreground-faint">
           POC-04
         </span>
       </header>
@@ -201,7 +201,7 @@ function ContinuityLab() {
               <h1 className="font-[family-name:var(--font-editorial)] text-2xl tracking-tight">
                 Matching elements morph between slides
               </h1>
-              <p className="mt-1 max-w-[60ch] text-xs leading-relaxed text-[var(--foreground-muted)]">
+              <p className="mt-1 max-w-[60ch] text-xs leading-relaxed text-foreground-muted">
                 The engine pairs nodes by{' '}
                 <code className="font-mono text-[11px]">continuityId</code>,
                 interpolates geometry, colour and type size, and crossfades what has no
@@ -210,7 +210,7 @@ function ContinuityLab() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-lg border border-[var(--border)] shadow-[0_18px_40px_-28px_rgb(40_41_37/0.45)]">
+          <div className="overflow-hidden rounded-lg border border-border shadow-[0_18px_40px_-28px_rgb(40_41_37/0.45)]">
             <ContinuityFrameView frame={frame} />
           </div>
 
@@ -226,7 +226,7 @@ function ContinuityLab() {
             >
               <Play size={14} weight="Filled" className="rotate-180" /> Play B → A
             </Button>
-            <label className="flex min-w-[220px] flex-1 items-center gap-3 text-[11px] text-[var(--foreground-muted)]">
+            <label className="flex min-w-55 flex-1 items-center gap-3 text-[11px] text-foreground-muted">
               <span className="sr-only">Scrub</span>
               <Slider
                 min={0}
@@ -243,13 +243,13 @@ function ContinuityLab() {
                 className="flex-1 cursor-pointer"
                 aria-label="Scrub transition time"
               />
-              <span className="w-[92px] text-right font-mono tabular-nums">
+              <span className="w-23 text-right font-mono tabular-nums">
                 {Math.round(timeMs)} / {durationMs} ms
               </span>
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 text-[11px] text-[var(--foreground-muted)]">
+          <div className="flex flex-wrap items-center gap-5 text-[11px] text-foreground-muted">
             <Segmented
               label="Duration"
               value={durationMs}
@@ -270,7 +270,7 @@ function ContinuityLab() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 max-w-[520px]">
+          <div className="grid grid-cols-2 gap-3 max-w-130">
             {(
               [
                 ['A', slideA, 'forward', 0],
@@ -284,18 +284,18 @@ function ContinuityLab() {
                   setDirection(dir)
                   setTimeMs(time)
                 }}
-                className="group rounded-md p-1.5 text-left transition-colors hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                className="group rounded-md p-1.5 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="overflow-hidden rounded-sm border border-[var(--border)]">
+                <div className="overflow-hidden rounded-sm border border-border">
                   <ContinuityFrameView
                     frame={evaluateContinuityAt(planContinuity(slide, slide), 0)}
                   />
                 </div>
                 <span className="mt-1.5 flex gap-2 px-1 text-[10px]">
-                  <span className="font-mono text-[var(--foreground-faint)]">
+                  <span className="font-mono text-foreground-faint">
                     {label}
                   </span>
-                  <span className="truncate text-[var(--foreground-muted)]">
+                  <span className="truncate text-foreground-muted">
                     {slide.title}
                   </span>
                 </span>
@@ -314,16 +314,16 @@ function PlanPanel({ plan, frame }: { plan: ContinuityPlan; frame: ContinuityFra
   const opacityOf = (key: string) =>
     frame.layers.find((layer) => layer.key === key)?.node.transform.opacity
   return (
-    <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto border-l border-[var(--border)] bg-[var(--surface)] p-4 max-[960px]:border-l-0 max-[960px]:border-t">
+    <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto border-l border-border bg-surface p-4 max-[960px]:border-l-0 max-[960px]:border-t">
       <PanelSection title="Matched" count={plan.matched.length}>
         {plan.matched.map((pair) => (
           <Row key={pair.continuityId} name={pair.from.name} detail={pair.continuityId}>
             {pair.crossfade.length ? (
-              <span className="rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] text-[var(--accent-strong)]">
+              <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] text-accent-strong">
                 crossfade: {pair.crossfade.join(', ')}
               </span>
             ) : (
-              <span className="text-[10px] text-[var(--foreground-faint)]">morph</span>
+              <span className="text-[10px] text-foreground-faint">morph</span>
             )}
           </Row>
         ))}
@@ -347,7 +347,7 @@ function PlanPanel({ plan, frame }: { plan: ContinuityPlan; frame: ContinuityFra
           {plan.warnings.map((warning) => (
             <p
               key={warning}
-              className="text-[11px] leading-relaxed text-[var(--accent-strong)]"
+              className="text-[11px] leading-relaxed text-accent-strong"
             >
               {warning}
             </p>
@@ -369,15 +369,15 @@ function PanelSection({
 }) {
   return (
     <section>
-      <h2 className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--foreground-muted)]">
+      <h2 className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
         {title}
-        <span className="font-mono text-[var(--foreground-faint)]">{count}</span>
+        <span className="font-mono text-foreground-faint">{count}</span>
       </h2>
       <div className="space-y-1">
         {count ? (
           children
         ) : (
-          <p className="text-[11px] text-[var(--foreground-faint)]">None</p>
+          <p className="text-[11px] text-foreground-faint">None</p>
         )}
       </div>
     </section>
@@ -394,10 +394,10 @@ function Row({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-[var(--surface-muted)]">
+    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-surface-muted">
       <span className="min-w-0">
         <span className="block truncate text-xs">{name}</span>
-        <span className="block truncate font-mono text-[10px] text-[var(--foreground-faint)]">
+        <span className="block truncate font-mono text-[10px] text-foreground-faint">
           {detail}
         </span>
       </span>
@@ -408,7 +408,7 @@ function Row({
 
 function Opacity({ value }: { value: number | undefined }) {
   return (
-    <span className="font-mono text-[10px] tabular-nums text-[var(--foreground-muted)]">
+    <span className="font-mono text-[10px] tabular-nums text-foreground-muted">
       {value === undefined ? '—' : value.toFixed(2)}
     </span>
   )
@@ -428,7 +428,7 @@ function Segmented<T extends string | number>({
   return (
     <div role="radiogroup" aria-label={label} className="flex items-center gap-2">
       <span>{label}</span>
-      <div className="flex rounded-md border border-[var(--border)] bg-[var(--surface)] p-0.5">
+      <div className="flex rounded-md border border-border bg-surface p-0.5">
         {options.map((option) => (
           <button
             key={option.value}
@@ -437,10 +437,10 @@ function Segmented<T extends string | number>({
             aria-checked={option.value === value}
             onClick={() => onChange(option.value)}
             className={cn(
-              'rounded px-2 py-1 font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+              'rounded px-2 py-1 font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               option.value === value
-                ? 'bg-[var(--foreground)] text-[var(--background)]'
-                : 'text-[var(--foreground-muted)] hover:text-[var(--foreground)]',
+                ? 'bg-foreground text-background'
+                : 'text-foreground-muted hover:text-foreground',
             )}
           >
             {option.label}

@@ -108,7 +108,7 @@ export function AnimatePanel({
   const play = useAnimationPreview((state) => state.play)
 
   return (
-    <div className="flex flex-col gap-4 text-[var(--foreground)]">
+    <div className="flex flex-col gap-4 text-foreground">
       <section aria-labelledby="animate-element-heading" className="space-y-4">
         <PanelHeading id="animate-element-heading">
           {selectedNode ? `Animate ${selectedNode.name}` : 'Animate'}
@@ -122,14 +122,14 @@ export function AnimatePanel({
           >
             <TabsList
               aria-label="Animation type"
-              className="grid grid-cols-2 rounded-lg border border-[var(--border)] p-0.5"
+              className="grid grid-cols-2 rounded-lg border border-border p-0.5"
             >
               {(['enter', 'exit'] as const).map((value) => (
                 <TabsTab
                   key={value}
                   value={value}
                   style={phaseStyle(value)}
-                  className="rounded-md px-3 py-1.5 text-xs font-medium text-[var(--foreground-muted)] transition-colors hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-[selected]:bg-[color-mix(in_srgb,var(--phase)_12%,transparent)] data-[selected]:text-[var(--phase)]"
+                  className="rounded-md px-3 py-1.5 text-xs font-medium text-foreground-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-selected:bg-[color-mix(in_srgb,var(--phase)_12%,transparent)] data-selected:text-(--phase)"
                 >
                   {PHASE_LABEL[value]}
                 </TabsTab>
@@ -148,7 +148,7 @@ export function AnimatePanel({
             ))}
           </Tabs>
         ) : (
-          <p className="text-xs leading-relaxed text-[var(--foreground-muted)]">
+          <p className="text-xs leading-relaxed text-foreground-muted">
             Select an element on the slide to give it an animation.
           </p>
         )}
@@ -276,16 +276,16 @@ function ElementAnimation({
             </Select>
           </Field>
           {phase === 'exit' ? (
-            <p className="text-[10px] leading-relaxed text-[var(--foreground-faint)]">
+            <p className="text-[10px] leading-relaxed text-foreground-faint">
               Exits play after the slide's last click, before the next slide.
             </p>
           ) : null}
 
           <Collapsible open={advanced} onOpenChange={setAdvanced}>
-            <CollapsibleTrigger className="text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+            <CollapsibleTrigger className="text-[11px] font-medium text-foreground-muted underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {advanced ? advancedLabels.hide : advancedLabels.show}
             </CollapsibleTrigger>
-            <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-[var(--ease-out)] data-[starting-style]:h-0 data-[ending-style]:h-0">
+            <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-(--ease-out) data-starting-style:h-0 data-ending-style:h-0">
               <div className="pt-3">
                 <AdvancedTiming
                   slide={slide}
@@ -446,16 +446,16 @@ function PresetCard({
       onFocus={() => play(false)}
       style={phaseStyle(phase)}
       className={cn(
-        'flex flex-col items-center gap-1.5 rounded-lg border p-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+        'flex flex-col items-center gap-1.5 rounded-lg border p-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         selected
-          ? 'border-[var(--phase)] bg-[color-mix(in_srgb,var(--phase)_10%,transparent)] text-[var(--foreground)]'
-          : 'border-[var(--border)] text-[var(--foreground-muted)] hover:border-[var(--foreground-faint)] hover:text-[var(--foreground)]',
+          ? 'border-(--phase) bg-[color-mix(in_srgb,var(--phase)_10%,transparent)] text-foreground'
+          : 'border-border text-foreground-muted hover:border-foreground-faint hover:text-foreground',
         id === 'custom' && 'border-dashed',
       )}
     >
       <span aria-hidden className="relative grid h-10 w-full place-items-center">
         {id === 'none' ? (
-          <Slash size={18} className="text-[var(--foreground-faint)]" />
+          <Slash size={18} className="text-foreground-faint" />
         ) : (
           <>
             {direction ? (
@@ -544,7 +544,7 @@ function OrderSection({
         </Button>
       </div>
       {order.length === 0 ? (
-        <p className="text-xs leading-relaxed text-[var(--foreground-muted)]">
+        <p className="text-xs leading-relaxed text-foreground-muted">
           Animations you add appear here in the order they play.
         </p>
       ) : (
@@ -632,24 +632,24 @@ function OrderRow({
     <AnimationOrderItem
       value={key}
       style={phaseStyle(phase)}
-      className="group flex cursor-grab items-center gap-1.5 active:cursor-grabbing data-[dragging]:relative data-[dragging]:z-10 data-[dragging]:translate-x-[var(--drag-x,0)] data-[dragging]:translate-y-[var(--drag-y,0)]"
+      className="group flex cursor-grab items-center gap-1.5 active:cursor-grabbing data-dragging:relative data-dragging:z-10 data-dragging:translate-x-[var(--drag-x,0)] data-dragging:translate-y-[var(--drag-y,0)]"
     >
       <AnimationOrderHandle
         value={key}
-        className="grid h-8 w-4 shrink-0 cursor-grab place-items-center rounded text-[var(--foreground-faint)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        className="grid h-8 w-4 shrink-0 cursor-grab place-items-center rounded text-foreground-faint hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Menu size={12} aria-hidden />
       </AnimationOrderHandle>
-      <span className="w-4 shrink-0 text-right text-xs tabular-nums text-[var(--foreground-muted)]">
+      <span className="w-4 shrink-0 text-right text-xs tabular-nums text-foreground-muted">
         {number}
       </span>
       <div
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-[var(--surface)] p-1.5 pr-2 transition-colors',
-          'group-data-[dragging]:shadow-lg group-data-[moving]:ring-1 group-data-[moving]:ring-[var(--phase)]',
+          'flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-surface p-1.5 pr-2 transition-colors',
+          'group-data-dragging:shadow-lg group-data-moving:ring-1 group-data-moving:ring-(--phase)',
           selected
-            ? 'border-[var(--phase)] bg-[color-mix(in_srgb,var(--phase)_6%,var(--surface))]'
-            : 'border-[var(--border)] hover:border-[var(--foreground-faint)]',
+            ? 'border-(--phase) bg-[color-mix(in_srgb,var(--phase)_6%,var(--surface))]'
+            : 'border-border hover:border-foreground-faint',
         )}
       >
         <ElementThumbnail node={node} />
@@ -657,12 +657,12 @@ function OrderRow({
           type="button"
           onClick={onShow}
           title={`Select and play: ${name}`}
-          className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="block truncate text-xs font-medium text-[var(--foreground)]">
+          <span className="block truncate text-xs font-medium text-foreground">
             {name}
           </span>
-          <span className="block truncate text-[10px] text-[var(--foreground-muted)]">
+          <span className="block truncate text-[10px] text-foreground-muted">
             {summary}
           </span>
         </button>
@@ -706,7 +706,7 @@ function ElementThumbnail({ node }: { node: SceneNode | undefined }) {
     return (
       <span
         aria-hidden
-        className="h-7 w-10 shrink-0 rounded bg-[var(--surface-muted)]"
+        className="h-7 w-10 shrink-0 rounded bg-surface-muted"
       />
     )
   }
@@ -721,7 +721,7 @@ function ElementThumbnail({ node }: { node: SceneNode | undefined }) {
       aria-hidden
       viewBox={`${x} ${y} ${Math.max(width, 1)} ${Math.max(height, 1)}`}
       preserveAspectRatio="xMidYMid meet"
-      className="h-7 w-10 shrink-0 rounded border border-[var(--border)] bg-white p-0.5"
+      className="h-7 w-10 shrink-0 rounded border border-border bg-white p-0.5"
     >
       <SvgScene nodes={[still]} />
     </svg>
@@ -767,7 +767,7 @@ function AdvancedTiming({
     }))
 
   return (
-    <div className="grid grid-cols-2 gap-2 rounded-md border border-[var(--border)] p-2.5">
+    <div className="grid grid-cols-2 gap-2 rounded-md border border-border p-2.5">
       <NumberField
         label="Duration (s)"
         value={first.durationMs / 1000}
@@ -789,7 +789,7 @@ function AdvancedTiming({
           updateTracks((track) => ({ ...track, delayMs: Math.round(seconds * 1000) }))
         }
       />
-      <label className="col-span-2 space-y-1 text-[10px] text-[var(--foreground-muted)]">
+      <label className="col-span-2 space-y-1 text-[10px] text-foreground-muted">
         <span>Curve</span>
         <Select
           value={first.easing}
@@ -831,7 +831,7 @@ function AdvancedTiming({
           }
         />
       ) : null}
-      <p className="col-span-2 text-[10px] text-[var(--foreground-faint)]">
+      <p className="col-span-2 text-[10px] text-foreground-faint">
         Normal speed is {formatDuration(animationSpeedMs.normal)}.
       </p>
     </div>
@@ -859,7 +859,7 @@ function NumberField({
     else setDraft(String(value))
   }
   return (
-    <label className="space-y-1 text-[10px] text-[var(--foreground-muted)]">
+    <label className="space-y-1 text-[10px] text-foreground-muted">
       <span>{label}</span>
       <Input
         type="number"
@@ -892,7 +892,7 @@ function PanelHeading({ id, children }: { id: string; children: ReactNode }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
-      <span className="text-xs text-[var(--foreground-muted)]">{label}</span>
+      <span className="text-xs text-foreground-muted">{label}</span>
       {children}
     </div>
   )
@@ -914,11 +914,11 @@ function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="relative isolate flex rounded-md border border-[var(--border)] bg-[var(--surface)] p-0.5"
+      className="relative isolate flex rounded-md border border-border bg-surface p-0.5"
     >
       <span
         aria-hidden="true"
-        className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 rounded bg-[var(--foreground)]"
+        className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 rounded bg-foreground"
         style={{
           width: `calc((100% - 4px) / ${options.length})`,
           transform:
@@ -934,10 +934,10 @@ function Segmented<T extends string>({
           aria-checked={option.value === value}
           onClick={() => onChange(option.value)}
           className={cn(
-            'relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+            'relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             option.value === value
-              ? 'text-[var(--background)]'
-              : 'text-[var(--foreground-muted)] hover:text-[var(--foreground)]',
+              ? 'text-background'
+              : 'text-foreground-muted hover:text-foreground',
           )}
         >
           {option.label}
@@ -965,7 +965,7 @@ function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-6 place-items-center rounded text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-30"
+      className="grid size-6 place-items-center rounded text-foreground-muted hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30"
     >
       {children}
     </button>

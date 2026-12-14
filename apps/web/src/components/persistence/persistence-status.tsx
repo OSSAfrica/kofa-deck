@@ -85,8 +85,8 @@ function SaveIndicator({ state, offline }: { state: SaveState; offline: boolean 
         // Sits above any panel docked at the bottom (--bottom-dock).
         'pointer-events-none fixed bottom-[calc(0.75rem+var(--bottom-dock,0px))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium tabular-nums shadow-[0_1px_2px_rgb(40_41_37/0.06)] backdrop-blur-sm transition-colors',
         attention
-          ? 'border-[var(--accent)]/30 bg-[var(--surface)] text-[var(--accent-strong)]'
-          : 'border-[var(--border)] bg-[var(--surface)]/90 text-[var(--foreground-muted)]',
+          ? 'border-accent/30 bg-surface text-accent-strong'
+          : 'border-border bg-surface/90 text-foreground-muted',
       )}
     >
       <span
@@ -96,7 +96,7 @@ function SaveIndicator({ state, offline }: { state: SaveState; offline: boolean 
         <Icon size={13} weight={attention ? 'Filled' : 'Outline'} aria-hidden />
         <span>{label}</span>
         {offline ? (
-          <span className="flex items-center gap-1 border-l border-[var(--border)] pl-1.5 text-[var(--foreground-muted)]">
+          <span className="flex items-center gap-1 border-l border-border pl-1.5 text-foreground-muted">
             <WifiOff size={12} aria-hidden />
             Offline
           </span>
@@ -197,22 +197,22 @@ function Banner({
   return (
     <div
       role={tone === 'attention' ? 'alert' : 'status'}
-      className="fixed left-1/2 top-[4.25rem] z-50 w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[0_8px_24px_-12px_rgb(40_41_37/0.25)]"
+      className="fixed left-1/2 top-[4.25rem] z-50 w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-border bg-surface p-3 shadow-[0_8px_24px_-12px_rgb(40_41_37/0.25)]"
     >
       <div className="flex gap-3">
         <span
           className={cn(
             'mt-0.5 shrink-0',
             tone === 'attention'
-              ? 'text-[var(--accent)]'
-              : 'text-[var(--foreground-muted)]',
+              ? 'text-accent'
+              : 'text-foreground-muted',
           )}
         >
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-[var(--foreground)]">{title}</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-[var(--foreground-muted)]">
+          <p className="text-sm font-medium text-foreground">{title}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
             {body}
           </p>
           {children ? (
@@ -224,7 +224,7 @@ function Banner({
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss"
-            className="-m-1 size-7 shrink-0 rounded-md p-1 text-[var(--foreground-faint)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="-m-1 size-7 shrink-0 rounded-md p-1 text-foreground-faint transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <CloseCircle size={18} aria-hidden />
           </button>

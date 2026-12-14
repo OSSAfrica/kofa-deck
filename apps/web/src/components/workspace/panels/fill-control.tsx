@@ -85,7 +85,7 @@ export function FillControl({
                   }
                   className="h-8 w-16 text-xs tabular-nums"
                 />
-                <span className="text-[var(--foreground-muted)]">°</span>
+                <span className="text-foreground-muted">°</span>
               </div>
             </label>
           ) : null}
@@ -125,7 +125,7 @@ export function FillControl({
                   className="h-8 min-w-0 flex-1 text-xs tabular-nums"
                   onFocus={onFocus}
                 />
-                <span className="text-xs text-[var(--foreground-muted)]">%</span>
+                <span className="text-xs text-foreground-muted">%</span>
                 {gradient.stops.length > 2 ? (
                   <button
                     type="button"
@@ -137,7 +137,7 @@ export function FillControl({
                         ),
                       })
                     }
-                    className="grid size-7 shrink-0 place-items-center rounded text-sm text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)]"
+                    className="grid size-7 shrink-0 place-items-center rounded text-sm text-foreground-muted hover:bg-surface-muted"
                   >
                     ×
                   </button>

@@ -86,7 +86,7 @@ export function RotateZones({
             corner === 'ne' ? `${Math.round(normalizeAngle(rotation))}°` : undefined
           }
           tabIndex={corner === 'ne' ? 0 : -1}
-          className="absolute z-[5] touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="absolute z-[5] touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
           style={{
             ...style(unit),
             width: 18 * unit,

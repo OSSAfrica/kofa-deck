@@ -95,11 +95,11 @@ export function SharePopover({
           side="bottom"
           align="end"
           sideOffset={8}
-          className="kd-pop z-50 w-[min(26rem,calc(100vw-2rem))] space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--foreground)] shadow-xl"
+          className="kd-pop z-50 w-[min(26rem,calc(100vw-2rem))] space-y-4 rounded-xl border border-border bg-surface p-4 text-foreground shadow-xl"
         >
           <div>
             <PopoverTitle className="text-sm font-semibold">Export</PopoverTitle>
-            <p className="mt-0.5 text-xs text-[var(--foreground-muted)]">
+            <p className="mt-0.5 text-xs text-foreground-muted">
               Download “{document.title}” to share it anywhere.
             </p>
           </div>
@@ -117,10 +117,10 @@ export function SharePopover({
                 disabled={busy}
                 onClick={() => setFormat(id)}
                 className={cn(
-                  'flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:opacity-60',
+                  'flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
                   format === id
-                    ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_6%,transparent)]'
-                    : 'border-[var(--border)] hover:border-[var(--foreground-faint)]',
+                    ? 'border-accent bg-[color-mix(in_srgb,var(--accent)_6%,transparent)]'
+                    : 'border-border hover:border-foreground-faint',
                 )}
               >
                 <Icon
@@ -128,27 +128,27 @@ export function SharePopover({
                   weight={format === id ? 'Filled' : 'Outline'}
                   className={
                     format === id
-                      ? 'text-[var(--accent)]'
-                      : 'text-[var(--foreground-muted)]'
+                      ? 'text-accent'
+                      : 'text-foreground-muted'
                   }
                   aria-hidden
                 />
                 <span className="text-xs font-medium">{label}</span>
-                <span className="text-[11px] leading-snug text-[var(--foreground-muted)]">
+                <span className="text-[11px] leading-snug text-foreground-muted">
                   {hint}
                 </span>
               </button>
             ))}
           </div>
           {problem ? (
-            <p role="alert" className="text-xs text-[var(--accent-strong)]">
+            <p role="alert" className="text-xs text-accent-strong">
               {problem}
             </p>
           ) : null}
           <div className="flex items-center justify-between gap-3">
             <span
               aria-live="polite"
-              className="text-[11px] text-[var(--foreground-muted)]"
+              className="text-[11px] text-foreground-muted"
             >
               {busy
                 ? `Rendering slide ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`

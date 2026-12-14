@@ -175,11 +175,11 @@ export function ImageCropEditor({
       {/* The frame: what shows on the slide. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 outline-dashed outline-[var(--accent)]"
+        className="pointer-events-none absolute inset-0 outline-dashed outline-accent"
         style={{ outlineWidth: 2 * unit }}
       />
       <div
-        className="kd-fade-in absolute left-1/2 flex items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[var(--foreground)] shadow-lg"
+        className="kd-fade-in absolute left-1/2 flex items-center gap-2 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 py-1.5 text-foreground shadow-lg"
         style={{
           top: `calc(100% + ${10 * unit}px)`,
           transform: `translateX(-50%) scale(${unit})`,
@@ -187,7 +187,7 @@ export function ImageCropEditor({
         }}
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <span className="text-[11px] font-medium text-[var(--foreground-muted)]">
+        <span className="text-[11px] font-medium text-foreground-muted">
           Zoom
         </span>
         <Slider

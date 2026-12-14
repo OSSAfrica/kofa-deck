@@ -35,11 +35,11 @@ export function WorkspaceSkeleton({ deckId }: { deckId?: string }) {
   return (
     <SkeletonRegion
       label="Opening your deck…"
-      className="flex h-dvh flex-col bg-[var(--background)] text-[var(--foreground)]"
+      className="flex h-dvh flex-col bg-background text-foreground"
     >
       <div aria-hidden="true" className="contents">
         {/* Top bar: back, logo, title · insert tools · undo, redo, Share, Present. */}
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-4">
           <Skeleton className="size-4 rounded" />
           <Skeleton className="size-7 rounded-md" />
           <Skeleton className="h-3.5 w-36 rounded" />
@@ -51,40 +51,40 @@ export function WorkspaceSkeleton({ deckId }: { deckId?: string }) {
           <div className="ml-auto flex items-center gap-3 md:ml-0">
             <Skeleton className="hidden size-4 rounded sm:block" />
             <Skeleton className="hidden size-4 rounded sm:block" />
-            <Skeleton className="h-9 w-[78px] rounded-md" />
+            <Skeleton className="h-9 w-19.5 rounded-md" />
             <Skeleton className="size-9 rounded-md" />
           </div>
         </header>
 
         <div className="flex min-h-0 flex-1">
           {/* Slide rail. */}
-          <aside className="flex w-52 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] max-[760px]:hidden">
-            <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border)] px-4">
+          <aside className="flex w-52 shrink-0 flex-col border-r border-border bg-surface max-[760px]:hidden">
+            <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
               <span className="text-[13px] font-semibold">Slides</span>
               <Skeleton className="h-3 w-5 rounded" />
             </div>
-            <div className="flex-1 space-y-3 overflow-hidden px-[18px] pt-[18px]">
+            <div className="flex-1 space-y-3 overflow-hidden px-4.5 pt-4.5">
               {Array.from({ length: 6 }, (_, index) => (
                 <div key={index} className="space-y-1.5">
                   <Skeleton
                     className="w-full rounded-md"
                     style={{ aspectRatio: ratio }}
                   />
-                  <div className="flex h-[15px] items-center gap-2">
+                  <div className="flex h-3.75 items-center gap-2">
                     <Skeleton className="h-2.5 w-4 rounded" />
                     <Skeleton className="h-2.5 w-3/5 rounded" />
                   </div>
                 </div>
               ))}
             </div>
-            <div className="shrink-0 border-t border-[var(--border)] p-3">
+            <div className="shrink-0 border-t border-border p-3">
               <Skeleton className="h-8 w-full rounded-md" />
             </div>
           </aside>
 
           {/* Canvas. */}
           <section className="flex min-w-0 flex-1 flex-col">
-            <div className="flex h-12 shrink-0 items-center gap-3 border-b border-[var(--border)] px-4">
+            <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
               <Skeleton className="h-3 w-40 rounded" />
               <Skeleton className="h-2.5 w-12 rounded" />
               <Skeleton className="ml-auto h-3 w-10 rounded" />
@@ -101,8 +101,8 @@ export function WorkspaceSkeleton({ deckId }: { deckId?: string }) {
           </section>
 
           {/* Design panel. */}
-          <aside className="flex w-[272px] shrink-0 flex-col border-l border-[var(--border)] bg-[var(--surface)] max-[760px]:hidden">
-            <div className="flex h-12 shrink-0 items-center border-b border-[var(--border)] px-4">
+          <aside className="flex w-68 shrink-0 flex-col border-l border-border bg-surface max-[760px]:hidden">
+            <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
               <span className="text-xs font-semibold">Design</span>
             </div>
             <div className="space-y-4 px-4 pt-4">
@@ -110,13 +110,13 @@ export function WorkspaceSkeleton({ deckId }: { deckId?: string }) {
               <div className="flex items-center gap-2">
                 <Skeleton className="h-3 w-16 rounded" />
                 <Skeleton className="ml-auto size-9 rounded-md" />
-                <Skeleton className="h-9 w-[7.5rem] rounded-md" />
+                <Skeleton className="h-9 w-30 rounded-md" />
               </div>
             </div>
           </aside>
 
           {/* Tab rail. */}
-          <nav className="flex w-[52px] shrink-0 flex-col items-center gap-1 border-l border-[var(--border)] bg-[var(--surface)] pt-3 max-[760px]:hidden">
+          <nav className="flex w-13 shrink-0 flex-col items-center gap-1 border-l border-border bg-surface pt-3 max-[760px]:hidden">
             {Array.from({ length: 4 }, (_, index) => (
               <Skeleton key={index} className="size-10 rounded-lg" />
             ))}

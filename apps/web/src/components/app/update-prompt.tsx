@@ -24,14 +24,14 @@ export function UpdatePrompt() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-14 right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[0_8px_24px_-12px_rgb(40_41_37/0.25)]"
+      className="fixed bottom-14 right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] items-start gap-3 rounded-lg border border-border bg-surface p-3 shadow-[0_8px_24px_-12px_rgb(40_41_37/0.25)]"
     >
-      <Refresh size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" aria-hidden />
+      <Refresh size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-[var(--foreground)]">
+        <p className="text-sm font-medium text-foreground">
           A new version of Kofa is ready
         </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-[var(--foreground-muted)]">
+        <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
           Reload to update. Your work is saved first.
         </p>
         <div className="mt-2.5 flex gap-2">

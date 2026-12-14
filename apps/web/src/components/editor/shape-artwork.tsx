@@ -294,7 +294,7 @@ export function LinePreview({
       height="14"
       viewBox={`0 0 ${width} 14`}
       overflow="visible"
-      className="text-[var(--foreground)]"
+      className="text-foreground"
     >
       <LineArtwork
         width={width}

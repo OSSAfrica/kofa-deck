@@ -20,7 +20,7 @@ const STRIP = 22
 const GAP = 6
 
 const itemClass =
-  'flex h-8 cursor-default select-none items-center rounded-md px-2 text-[13px] outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-45'
+  'flex h-8 cursor-default select-none items-center rounded-md px-2 text-[13px] outline-none data-highlighted:bg-surface-muted data-disabled:pointer-events-none data-disabled:opacity-45'
 
 /**
  * Lettered columns above and numbered rows beside a selected table, as in
@@ -49,7 +49,7 @@ export function TableStrips({
   const rows = layout.rows.length
   const columns = layout.columns.length
   const label =
-    'flex items-center justify-center border border-[var(--border)] bg-[var(--surface)] font-semibold text-[var(--foreground-muted)] outline-none hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-[state=open]:bg-[var(--surface-muted)] data-[state=open]:text-[var(--foreground)]'
+    'flex items-center justify-center border border-border bg-surface font-semibold text-foreground-muted outline-none hover:bg-surface-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-surface-muted data-[state=open]:text-foreground'
 
   return (
     <>
@@ -115,7 +115,7 @@ export function TableStrips({
           >
             {tableColumnLabel(index)}
           </MenuTrigger>
-          <MenuContent className="kd-pop z-50 min-w-48 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+          <MenuContent className="kd-pop z-50 min-w-48 rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
             <MenuItem
               value="before"
               disabled={columns >= TABLE_LIMITS.maxColumns}
@@ -130,11 +130,11 @@ export function TableStrips({
             >
               Insert column right
             </MenuItem>
-            <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
+            <MenuSeparator className="my-1 h-px bg-border" />
             <MenuItem
               value="delete"
               disabled={columns <= 1}
-              className={cn(itemClass, 'text-[var(--accent-strong)]')}
+              className={cn(itemClass, 'text-accent-strong')}
             >
               Delete column
             </MenuItem>
@@ -168,7 +168,7 @@ export function TableStrips({
           >
             {index + 1}
           </MenuTrigger>
-          <MenuContent className="kd-pop z-50 min-w-48 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+          <MenuContent className="kd-pop z-50 min-w-48 rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
             <MenuItem
               value="before"
               disabled={rows >= TABLE_LIMITS.maxRows}
@@ -183,11 +183,11 @@ export function TableStrips({
             >
               Insert row below
             </MenuItem>
-            <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
+            <MenuSeparator className="my-1 h-px bg-border" />
             <MenuItem
               value="delete"
               disabled={rows <= 1}
-              className={cn(itemClass, 'text-[var(--accent-strong)]')}
+              className={cn(itemClass, 'text-accent-strong')}
             >
               Delete row
             </MenuItem>
@@ -270,7 +270,7 @@ function ResizeDivider({
       <span
         aria-hidden="true"
         className={cn(
-          'rounded-full bg-[var(--accent)] opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100',
+          'rounded-full bg-accent opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100',
         )}
         style={
           vertical

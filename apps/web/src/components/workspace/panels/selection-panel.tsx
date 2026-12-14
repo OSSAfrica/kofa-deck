@@ -114,7 +114,7 @@ export function MultiSelectionPanel({
       <PanelSection title={title}>
         <ArrangeControls onArrange={onArrange} onGroup={onGroup} canGroup={canGroup} />
         <Field label="Align">
-          <div className="flex items-center justify-between rounded-md border border-[var(--border)] p-0.5">
+          <div className="flex items-center justify-between rounded-md border border-border p-0.5">
             <AlignmentButton label="Align left" onClick={() => onAlign('left')}>
               <Align3Left size={16} weight="Outline" />
             </AlignmentButton>
@@ -127,7 +127,7 @@ export function MultiSelectionPanel({
             <AlignmentButton label="Align right" onClick={() => onAlign('right')}>
               <Align3Right size={16} weight="Outline" />
             </AlignmentButton>
-            <span className="mx-0.5 h-5 w-px bg-[var(--border)]" />
+            <span className="mx-0.5 h-5 w-px bg-border" />
             <AlignmentButton label="Align top" onClick={() => onAlign('top')}>
               <Align3Top size={16} weight="Outline" />
             </AlignmentButton>
@@ -144,7 +144,7 @@ export function MultiSelectionPanel({
         </Field>
         {nodes.length >= 3 ? (
           <Field label="Spacing">
-            <div className="flex items-center gap-1 rounded-md border border-[var(--border)] p-0.5">
+            <div className="flex items-center gap-1 rounded-md border border-border p-0.5">
               <AlignmentButton
                 label="Distribute horizontal spacing"
                 onClick={() => onDistribute('horizontal')}
@@ -171,7 +171,7 @@ export function MultiSelectionPanel({
         />
       ) : null}
 
-      <section className="space-y-4 border-t border-[var(--border)] pt-4">
+      <section className="space-y-4 border-t border-border pt-4">
         <OpacityField
           value={opacity}
           mixed={opacityMixed}
@@ -210,7 +210,7 @@ function AlignmentButton({
             variant="ghost"
             size="icon"
             aria-label={label}
-            className="h-8 min-w-8 gap-1 rounded px-1.5 text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+            className="h-8 min-w-8 gap-1 rounded px-1.5 text-foreground-muted hover:text-foreground"
             onClick={onClick}
           >
             {children}
@@ -265,7 +265,7 @@ function TextSelectionFields({
               onChange={(fill) => onChange({ fill })}
             />
             {mixed.fill ? (
-              <span className="text-[10px] text-[var(--foreground-muted)]">Mixed</span>
+              <span className="text-[10px] text-foreground-muted">Mixed</span>
             ) : null}
           </div>
           <Input
@@ -278,7 +278,7 @@ function TextSelectionFields({
               const fontSize = Number(event.currentTarget.value)
               if (Number.isFinite(fontSize) && fontSize > 0) onChange({ fontSize })
             }}
-            className="h-9 w-[4.5rem] text-xs tabular-nums"
+            className="h-9 w-18 text-xs tabular-nums"
           />
           <Select
             value={mixed.fontWeight ? undefined : String(value.fontWeight)}
@@ -321,7 +321,7 @@ function TextSelectionFields({
         <div
           role="group"
           aria-label="Text style"
-          className="flex shrink-0 items-center rounded-md border border-[var(--border)] p-0.5"
+          className="flex shrink-0 items-center rounded-md border border-border p-0.5"
         >
           <TextStyleButton
             label="Bold"
@@ -390,7 +390,7 @@ function TextStyleButton({
             onMouseDown={onEditStart}
             className={cn(
               'size-7',
-              pressed === true && 'bg-[var(--surface-muted)] text-[var(--foreground)]',
+              pressed === true && 'bg-surface-muted text-foreground',
             )}
             onClick={onClick}
           >

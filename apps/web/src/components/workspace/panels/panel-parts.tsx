@@ -33,11 +33,11 @@ export function PanelSection({
     <section
       aria-labelledby={id}
       className={cn(
-        'space-y-3 border-t border-[var(--border)] pt-4 first:border-t-0 first:pt-0',
+        'space-y-3 border-t border-border pt-4 first:border-t-0 first:pt-0',
         className,
       )}
     >
-      <h3 id={id} className="text-[13px] font-semibold text-[var(--foreground)]">
+      <h3 id={id} className="text-[13px] font-semibold text-foreground">
         {title}
       </h3>
       {children}
@@ -66,7 +66,7 @@ export function Field({
 }) {
   return (
     <div className={cn('grid min-w-0 gap-1.5', className)}>
-      <span className="text-[11px] font-medium text-[var(--foreground-muted)]">
+      <span className="text-[11px] font-medium text-foreground-muted">
         {label}
       </span>
       {children}
@@ -86,7 +86,7 @@ export function InlineField({
 }) {
   return (
     <div className={cn('flex min-w-0 items-center justify-between gap-3', className)}>
-      <span className="shrink-0 whitespace-nowrap text-xs text-[var(--foreground)]">
+      <span className="shrink-0 whitespace-nowrap text-xs text-foreground">
         {label}
       </span>
       <div className="flex min-w-0 items-center justify-end">{children}</div>
@@ -130,7 +130,7 @@ export function OpacityField({
           onKeyDown={onChangeStart}
           className="flex-1"
         />
-        <label className="relative w-[4.25rem] shrink-0">
+        <label className="relative w-17 shrink-0">
           <span className="sr-only">{label} percentage</span>
           <Input
             inputMode="numeric"
@@ -144,7 +144,7 @@ export function OpacityField({
             }}
             className="h-8 pr-6 text-right text-xs tabular-nums"
           />
-          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--foreground-muted)]">
+          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-foreground-muted">
             %
           </span>
         </label>
@@ -189,19 +189,19 @@ export function ShadowField({
               onChange({ preset: id, strength })
             }}
             className={cn(
-              'flex flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+              'flex flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               !mixed && preset === id
-                ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_7%,transparent)] text-[var(--foreground)]'
-                : 'border-transparent text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)]',
+                ? 'border-accent bg-[color-mix(in_srgb,var(--accent)_7%,transparent)] text-foreground'
+                : 'border-transparent text-foreground-muted hover:bg-surface-muted',
             )}
           >
             <span
               aria-hidden
-              className="relative grid size-6 place-items-center rounded-[5px] border border-[var(--border)] bg-white"
+              className="relative grid size-6 place-items-center rounded-[5px] border border-border bg-white"
               style={{ boxShadow: shadow }}
             >
               {id === 'none' ? (
-                <span className="h-px w-4 rotate-[-45deg] bg-[var(--foreground-faint)]" />
+                <span className="h-px w-4 rotate-[-45deg] bg-foreground-faint" />
               ) : null}
             </span>
             {label}
@@ -210,7 +210,7 @@ export function ShadowField({
       </div>
       {mixed || preset !== 'none' ? (
         <div className="flex items-center gap-3 pt-1">
-          <span className="w-14 shrink-0 text-[11px] text-[var(--foreground-muted)]">
+          <span className="w-14 shrink-0 text-[11px] text-foreground-muted">
             Strength
           </span>
           <Slider

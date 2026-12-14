@@ -15,13 +15,13 @@ export function Slider({
       )}
       {...props}
     >
-      <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-[var(--surface-muted)]">
-        <SliderPrimitive.Range className="absolute h-full bg-[var(--accent)]" />
+      <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-surface-muted">
+        <SliderPrimitive.Range className="absolute h-full bg-accent" />
       </SliderPrimitive.Track>
       {/* The thumb is what has the slider role, so it carries the name. */}
       <SliderPrimitive.Thumb
         aria-label={label}
-        className="block size-3.5 rounded-full border-2 border-[var(--accent)] bg-[var(--surface)] shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-50"
+        className="block size-3.5 rounded-full border-2 border-accent bg-surface shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
       />
     </SliderPrimitive.Root>
   )

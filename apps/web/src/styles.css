@@ -11,6 +11,7 @@
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
+  --color-destructive: var(--accent-strong);
   --color-ring: var(--ring);
   --color-motion-enter: var(--motion-enter);
   --color-motion-exit: var(--motion-exit);

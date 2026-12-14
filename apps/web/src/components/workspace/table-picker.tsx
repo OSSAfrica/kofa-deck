@@ -61,7 +61,7 @@ export function TablePicker({
           <Button
             variant="ghost"
             size="sm"
-            className="font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+            className="font-medium text-foreground-muted hover:text-foreground"
           />
         }
       >
@@ -73,7 +73,7 @@ export function TablePicker({
         align="center"
         sideOffset={8}
         initialFocus="[data-current]"
-        className="kd-pop z-50 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--foreground)] shadow-xl"
+        className="kd-pop z-50 rounded-2xl border border-border bg-surface p-3 text-foreground shadow-xl"
       >
         <PopoverTitle className="sr-only">Insert a table</PopoverTitle>
         <div
@@ -100,10 +100,10 @@ export function TablePicker({
                   data-current={current ? '' : undefined}
                   className={cn(
                     'size-7 rounded-[5px] border outline-none transition-colors duration-75',
-                    'focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-1',
+                    'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                     active
-                      ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
-                      : 'border-[var(--border)] bg-[var(--surface)]',
+                      ? 'border-accent bg-[color-mix(in_srgb,var(--accent)_35%,transparent)]'
+                      : 'border-border bg-surface',
                   )}
                   onPointerEnter={() => setSize({ rows, columns })}
                   onFocus={() => setSize({ rows, columns })}
@@ -115,7 +115,7 @@ export function TablePicker({
         </div>
         <p
           aria-live="polite"
-          className="pt-3 text-center text-sm text-[var(--foreground-muted)]"
+          className="pt-3 text-center text-sm text-foreground-muted"
         >
           {label(size.columns, size.rows)}
         </p>

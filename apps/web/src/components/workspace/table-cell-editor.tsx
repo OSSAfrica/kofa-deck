@@ -60,7 +60,7 @@ export function TableCellEditor({
       aria-label={`Edit cell ${tableColumnLabel(cell.column)}${cell.row + 1} of ${node.name}`}
       value={node.cells[cell.row]?.[cell.column] ?? ''}
       spellCheck
-      className="absolute z-20 resize-none overflow-hidden border-0 bg-transparent p-0 outline outline-2 -outline-offset-1 outline-[var(--accent)]"
+      className="absolute z-20 resize-none overflow-hidden border-0 bg-transparent p-0 outline outline-2 -outline-offset-1 outline-accent"
       style={{
         left: box.x,
         top: box.y,

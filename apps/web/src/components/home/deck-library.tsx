@@ -125,8 +125,8 @@ export function DeckLibrary() {
   }
 
   return (
-    <main className="min-h-svh bg-[var(--background)] text-[var(--foreground)]">
-      <header className="flex h-14 items-center border-b border-[var(--border)] bg-[var(--surface)] px-6">
+    <main className="min-h-svh bg-background text-foreground">
+      <header className="flex h-14 items-center border-b border-border bg-surface px-6">
         <div className="flex items-center gap-2.5 text-sm tracking-tight">
           <KofaLogo />
           <span>
@@ -135,7 +135,7 @@ export function DeckLibrary() {
         </div>
         <Link
           to="/lab"
-          className="ml-auto text-xs text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+          className="ml-auto text-xs text-foreground-muted hover:text-foreground"
         >
           Engine lab
         </Link>
@@ -148,7 +148,7 @@ export function DeckLibrary() {
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Your decks</h1>
-            <p className="mt-1 text-sm text-[var(--foreground-muted)]">
+            <p className="mt-1 text-sm text-foreground-muted">
               Saved on this device. They work offline.
             </p>
           </div>
@@ -159,7 +159,7 @@ export function DeckLibrary() {
         </div>
 
         {problem ? (
-          <p role="alert" className="mb-4 text-sm text-[var(--accent-strong)]">
+          <p role="alert" className="mb-4 text-sm text-accent-strong">
             {problem}
           </p>
         ) : null}
@@ -167,7 +167,7 @@ export function DeckLibrary() {
         {library.state === 'loading' ? (
           <DeckGridSkeleton />
         ) : library.state === 'error' ? (
-          <p role="alert" className="text-sm text-[var(--accent-strong)]">
+          <p role="alert" className="text-sm text-accent-strong">
             {library.message}
           </p>
         ) : library.decks.length === 0 ? (
@@ -197,7 +197,7 @@ export function DeckLibrary() {
               ) : (
                 <li
                   key={deck.id}
-                  className="rounded-xl border border-dashed border-[var(--border)] p-4 text-xs text-[var(--foreground-muted)]"
+                  className="rounded-xl border border-dashed border-border p-4 text-xs text-foreground-muted"
                 >
                   A deck on this device can't be opened by this version of Kofa Deck.
                 </li>
@@ -222,12 +222,12 @@ export function DeckLibrary() {
         }}
       >
         <AlertDialogBackdrop className="fixed inset-0 z-40 bg-black/30" />
-        <AlertDialogContent className="fixed left-1/2 top-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl">
+        <AlertDialogContent className="fixed left-1/2 top-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl border border-border bg-surface p-5 shadow-xl">
           <div className="space-y-1.5">
             <AlertDialogTitle className="text-base font-semibold">
               Delete “{deleting?.title}”?
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-sm text-[var(--foreground-muted)]">
+            <AlertDialogDescription className="text-sm text-foreground-muted">
               It's saved only on this device, so it can't be recovered afterwards.
             </AlertDialogDescription>
           </div>
@@ -238,7 +238,7 @@ export function DeckLibrary() {
             <AlertDialogClose
               value="confirm"
               render={
-                <Button className="bg-[var(--accent-strong)] hover:bg-[var(--accent)]" />
+                <Button className="bg-accent-strong hover:bg-accent" />
               }
             >
               Delete
@@ -252,9 +252,9 @@ export function DeckLibrary() {
 
 function EmptyLibrary({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="grid place-items-center rounded-xl border border-dashed border-[var(--border)] px-6 py-16 text-center">
+    <div className="grid place-items-center rounded-xl border border-dashed border-border px-6 py-16 text-center">
       <p className="text-sm font-medium">No decks yet</p>
-      <p className="mt-1 text-sm text-[var(--foreground-muted)]">
+      <p className="mt-1 text-sm text-foreground-muted">
         Start one and it will appear here.
       </p>
       <Button onClick={onCreate} className="mt-4 gap-1.5">
@@ -266,7 +266,7 @@ function EmptyLibrary({ onCreate }: { onCreate: () => void }) {
 }
 
 const MENU_ITEM =
-  'flex cursor-default items-center rounded px-2 py-1.5 text-xs outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[destructive]:text-[var(--accent-strong)]'
+  'flex cursor-default items-center rounded px-2 py-1.5 text-xs outline-none data-highlighted:bg-surface-muted data-destructive:text-accent-strong'
 
 function DeckCard({
   deck,
@@ -289,14 +289,14 @@ function DeckCard({
       <Menu onAction={(value) => onAction(String(value))}>
         <MenuContextTrigger
           render={
-            <div className="home-deck-card rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 hover:border-[var(--accent)] focus-within:border-[var(--accent)]" />
+            <div className="home-deck-card rounded-xl border border-border bg-surface p-2 hover:border-accent focus-within:border-accent" />
           }
         >
           <button
             type="button"
             onClick={onOpen}
             aria-label={`Open ${deck.title}`}
-            className="block w-full overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="block w-full overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <DeckThumbnail deck={deck} />
           </button>
@@ -312,25 +312,25 @@ function DeckCard({
                 <button
                   type="button"
                   onClick={onOpen}
-                  className="block w-full truncate text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  className="block w-full truncate text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {deck.title}
                 </button>
               )}
-              <p className="mt-0.5 truncate text-xs text-[var(--foreground-muted)]">
+              <p className="mt-0.5 truncate text-xs text-foreground-muted">
                 {formatEdited(deck.savedAt)} · {slides}{' '}
                 {slides === 1 ? 'slide' : 'slides'}
               </p>
             </div>
             <MenuTrigger
               aria-label={`More actions for ${deck.title}`}
-              className="grid size-7 shrink-0 place-items-center rounded-md text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="grid size-7 shrink-0 place-items-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <More size={16} aria-hidden />
             </MenuTrigger>
           </div>
         </MenuContextTrigger>
-        <MenuContent className="kd-pop z-50 min-w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
+        <MenuContent className="kd-pop z-50 min-w-40 rounded-md border border-border bg-surface p-1 shadow-lg outline-none">
           <MenuItem value="open" className={MENU_ITEM}>
             Open
           </MenuItem>
@@ -340,14 +340,14 @@ function DeckCard({
           <MenuItem value="export" className={MENU_ITEM}>
             Export as PDF
           </MenuItem>
-          <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
+          <MenuSeparator className="my-1 h-px bg-border" />
           <MenuItem value="rename" className={MENU_ITEM}>
             Rename
           </MenuItem>
           <MenuItem value="duplicate" className={MENU_ITEM}>
             Duplicate
           </MenuItem>
-          <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
+          <MenuSeparator className="my-1 h-px bg-border" />
           <MenuItem value="delete" destructive className={MENU_ITEM}>
             Delete…
           </MenuItem>
@@ -365,7 +365,7 @@ function DeckThumbnail({ deck }: { deck: ReadyDeck }) {
     <svg
       viewBox={`0 0 ${width} ${height}`}
       aria-hidden
-      className={cn('block w-full bg-[var(--surface-muted)]')}
+      className={cn('block w-full bg-surface-muted')}
       style={{ aspectRatio: `${width} / ${height}` }}
     >
       {first ? (
@@ -405,7 +405,7 @@ function RenameField({
         if (event.key === 'Enter') onCommit(draft)
         if (event.key === 'Escape') onCancel()
       }}
-      className="w-full rounded border border-[var(--ring)] bg-[var(--background)] px-1.5 py-0.5 text-sm font-medium outline-none"
+      className="w-full rounded border border-ring bg-background px-1.5 py-0.5 text-sm font-medium outline-none"
     />
   )
 }
@@ -448,7 +448,7 @@ function DeckGridSkeleton() {
         {Array.from({ length: count }, (_, index) => (
           <li
             key={index}
-            className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2"
+            className="rounded-xl border border-border bg-surface p-2"
           >
             <Skeleton className="aspect-video w-full rounded-lg" />
             <div className="flex items-start gap-2 px-1 pb-1 pt-2.5">

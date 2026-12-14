@@ -64,9 +64,9 @@ export function ChartDataPanel({
     <section
       ref={dockRef}
       aria-label="Chart data editor"
-      className="flex h-full min-h-0 flex-col bg-[var(--surface)]"
+      className="flex h-full min-h-0 flex-col bg-surface"
     >
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[var(--border)] px-4">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
         <h2 className="text-sm font-semibold">Edit data</h2>
         <div className="ml-auto flex items-center gap-2">
           <input
@@ -84,7 +84,7 @@ export function ChartDataPanel({
           >
             Replace data
           </Button>
-          <label className="flex items-center gap-2 text-xs text-[var(--foreground-muted)]">
+          <label className="flex items-center gap-2 text-xs text-foreground-muted">
             Format
             <Select
               value={node.valueFormat ?? 'none'}
@@ -124,26 +124,26 @@ export function ChartDataPanel({
             aria-label="Close chart data"
             title="Close chart data"
             onClick={onClose}
-            className="size-8 rounded-full text-[var(--foreground-muted)]"
+            className="size-8 rounded-full text-foreground-muted"
           >
             ×
           </Button>
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-          <thead className="sticky top-0 z-10 bg-[var(--surface-muted)] text-[var(--foreground-muted)]">
+        <table className="w-full min-w-170 border-collapse text-left text-xs">
+          <thead className="sticky top-0 z-10 bg-surface-muted text-foreground-muted">
             <tr>
-              <th className="w-10 border-b border-r border-[var(--border)] px-2 py-2 text-center font-normal">
+              <th className="w-10 border-b border-r border-border px-2 py-2 text-center font-normal">
                 #
               </th>
-              <th className="min-w-48 border-b border-r border-[var(--border)] px-3 py-2 font-medium">
+              <th className="min-w-48 border-b border-r border-border px-3 py-2 font-medium">
                 Categories
               </th>
               {node.series.map((series) => (
                 <th
                   key={series.id}
-                  className="min-w-52 border-b border-r border-[var(--border)] px-3 py-1.5 font-medium"
+                  className="min-w-52 border-b border-r border-border px-3 py-1.5 font-medium"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <Input
@@ -175,7 +175,7 @@ export function ChartDataPanel({
                   </div>
                 </th>
               ))}
-              <th className="w-12 border-b border-[var(--border)] px-2">
+              <th className="w-12 border-b border-border px-2">
                 <Button
                   type="button"
                   variant="ghost"
@@ -207,12 +207,12 @@ export function ChartDataPanel({
             {node.categories.map((category, index) => (
               <tr
                 key={`${index}-${category}`}
-                className="group border-b border-[var(--border)]"
+                className="group border-b border-border"
               >
-                <th className="border-r border-[var(--border)] px-2 py-1 text-center font-normal text-[var(--foreground-muted)]">
+                <th className="border-r border-border px-2 py-1 text-center font-normal text-foreground-muted">
                   {index + 1}
                 </th>
-                <td className="border-r border-[var(--border)] p-1">
+                <td className="border-r border-border p-1">
                   <div className="flex items-center gap-1">
                     {node.chartType === 'pie' || node.chartType === 'donut' ? (
                       <ColorPicker
@@ -249,7 +249,7 @@ export function ChartDataPanel({
                   </div>
                 </td>
                 {node.series.map((series) => (
-                  <td key={series.id} className="border-r border-[var(--border)] p-1">
+                  <td key={series.id} className="border-r border-border p-1">
                     <NumberInput
                       aria-label={`${series.name}, ${category}`}
                       value={series.values[index] ?? 0}
@@ -275,7 +275,7 @@ export function ChartDataPanel({
                     type="button"
                     aria-label={`Remove ${category}`}
                     title={`Remove ${category}`}
-                    className="text-[var(--foreground-faint)] opacity-0 hover:text-destructive focus:opacity-100 group-hover:opacity-100"
+                    className="text-foreground-faint opacity-0 hover:text-destructive focus:opacity-100 group-hover:opacity-100"
                     onClick={() =>
                       update({
                         categories: node.categories.filter((_, at) => at !== index),
@@ -301,7 +301,7 @@ export function ChartDataPanel({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="w-full justify-start text-xs text-[var(--foreground-muted)]"
+                    className="w-full justify-start text-xs text-foreground-muted"
                     onClick={() =>
                       update({
                         categories: [
@@ -367,7 +367,7 @@ function CategoryInput({
     <Input
       aria-label={`Category ${index + 1}`}
       value={draft}
-      className="h-9 rounded-none border-transparent bg-transparent px-2 shadow-none focus-visible:border-[var(--ring)]"
+      className="h-9 rounded-none border-transparent bg-transparent px-2 shadow-none focus-visible:border-ring"
       onChange={(event) => setDraft(event.currentTarget.value)}
       onBlur={commit}
       onKeyDown={(event) => {
@@ -395,7 +395,7 @@ function NumberInput({
       type="number"
       step="any"
       value={draft}
-      className="h-9 rounded-none border-transparent bg-transparent px-2 shadow-none focus-visible:border-[var(--ring)]"
+      className="h-9 rounded-none border-transparent bg-transparent px-2 shadow-none focus-visible:border-ring"
       onChange={(event) => {
         const next = event.currentTarget.value
         setDraft(next)

@@ -22,7 +22,7 @@ const ZOOM_IN = 'Mod+='
 const ZOOM_OUT = 'Mod+-'
 
 const MENU_ITEM =
-  'flex cursor-default items-center justify-between gap-6 rounded px-2 py-1.5 text-xs outline-none data-[highlighted]:bg-[var(--surface-muted)]'
+  'flex cursor-default items-center justify-between gap-6 rounded px-2 py-1.5 text-xs outline-none data-highlighted:bg-surface-muted'
 
 /**
  * The zoom menu (Pitch-style): Fit slide, Zoom in and out, and fixed levels.
@@ -62,12 +62,12 @@ export function CanvasZoomControl({
     <Menu onAction={onAction}>
       <MenuTrigger
         aria-label={`Zoom ${Math.round(viewport.zoom * 100)}%`}
-        className="flex h-7 items-center gap-1 rounded-md px-2 font-mono text-[10px] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        className="flex h-7 items-center gap-1 rounded-md px-2 font-mono text-[10px] text-foreground-muted hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {Math.round(viewport.zoom * 100)}%
         <ChevronRight size={11} weight="Outline" className="rotate-90" aria-hidden />
       </MenuTrigger>
-      <MenuContent className="kd-pop z-50 min-w-48 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg outline-none">
+      <MenuContent className="kd-pop z-50 min-w-48 rounded-md border border-border bg-surface p-1 shadow-lg outline-none">
         <MenuItem value="fit" className={MENU_ITEM}>
           Fit slide
           <Shortcut hotkey={FIT} />
@@ -80,7 +80,7 @@ export function CanvasZoomControl({
           Zoom out
           <Shortcut hotkey={ZOOM_OUT} />
         </MenuItem>
-        <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
+        <MenuSeparator className="my-1 h-px bg-border" />
         {ZOOM_PRESETS.map((level) => (
           <MenuItem key={level} value={String(level)} className={MENU_ITEM}>
             {level * 100}%

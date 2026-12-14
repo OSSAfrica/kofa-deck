@@ -177,12 +177,12 @@ function ChartSurface<TDatum, TXValue extends ChartValue, TYValue extends ChartV
   }
   return (
     <div className="relative size-full overflow-hidden" style={{ color: '#282925' }}>
-      <div className="absolute inset-x-3 top-1.5 h-5 truncate text-[14px] font-semibold leading-5 text-[#282925]">
+      <div className="absolute inset-x-3 top-1.5 h-5 truncate text-sm font-semibold leading-5 text-[#282925]">
         {node.title}
       </div>
       <div
         ref={plotRef}
-        className="absolute inset-x-0 bottom-0 top-[26px]"
+        className="absolute inset-x-0 bottom-0 top-6.5"
         style={{ visibility: animated ? 'hidden' : undefined }}
       >
         {animated ? (

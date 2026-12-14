@@ -696,7 +696,7 @@ export function TextLayoutSummary({ node }: { node: TextNode }) {
   const { layout } = useTextLayout(node)
 
   return (
-    <div className="mt-4 rounded-md bg-[var(--surface-muted)] p-3 text-[10px] leading-5 text-[var(--foreground-muted)]">
+    <div className="mt-4 rounded-md bg-surface-muted p-3 text-[10px] leading-5 text-foreground-muted">
       <p>
         {layout.lines.length} lines · {Math.round(layout.contentHeight)} px high
       </p>
@@ -710,7 +710,7 @@ export function TextLayoutSummary({ node }: { node: TextNode }) {
               .join(' and ')}`
           : 'Text fits the box'}
       </p>
-      <p className="mt-2 font-mono text-[9px] text-[var(--foreground-faint)]">
+      <p className="mt-2 font-mono text-[9px] text-foreground-faint">
         Both renderers use the same calculated lines.
       </p>
     </div>

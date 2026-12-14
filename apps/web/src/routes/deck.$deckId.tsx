@@ -54,10 +54,10 @@ function DeckDocumentTitle({ title }: { title: string }) {
 
 function DeckMissing() {
   return (
-    <main className="grid min-h-svh place-items-center bg-[var(--background)] p-6 text-[var(--foreground)]">
+    <main className="grid min-h-svh place-items-center bg-background p-6 text-foreground">
       <div className="max-w-sm space-y-3 text-center">
         <h1 className="text-lg font-semibold">This deck isn't on this device</h1>
-        <p className="text-sm text-[var(--foreground-muted)]">
+        <p className="text-sm text-foreground-muted">
           It may have been deleted, or made in another browser. Decks are saved only on
           the device where you made them.
         </p>

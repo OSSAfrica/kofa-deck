@@ -129,10 +129,10 @@ export const SlideRail = memo(function SlideRail({
   )
 
   return (
-    <aside className="flex min-h-0 flex-col border-r border-[var(--border)] bg-[var(--surface)]">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border)] px-4">
+    <aside className="flex min-h-0 flex-col border-r border-border bg-surface">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
         <h2 className="text-xs font-semibold">Slides</h2>
-        <span className="font-mono text-[10px] text-[var(--foreground-faint)]">
+        <span className="font-mono text-[10px] text-foreground-faint">
           {String(slides.length).padStart(2, '0')}
         </span>
       </div>
@@ -173,7 +173,7 @@ export const SlideRail = memo(function SlideRail({
             })
           }
         </SlideOrderRoot>
-        <MenuContent<SlideMenuPayload> className="kd-pop z-50 min-w-52 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-sm text-[var(--foreground)] shadow-lg">
+        <MenuContent<SlideMenuPayload> className="kd-pop z-50 min-w-52 rounded-lg border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg">
           {(state) => (
             <>
               <MenuItem
@@ -190,7 +190,7 @@ export const SlideRail = memo(function SlideRail({
               >
                 Move down
               </MenuItem>
-              <MenuSeparator className="my-1 h-px bg-[var(--border)]" />
+              <MenuSeparator className="my-1 h-px bg-border" />
               <MenuItem value="duplicate" className={MENU_ITEM}>
                 <Copy size={15} weight="Outline" aria-hidden="true" />
                 Duplicate
@@ -199,7 +199,7 @@ export const SlideRail = memo(function SlideRail({
                 value="delete"
                 disabled={slides.length <= 1}
                 destructive
-                className={`${MENU_ITEM} text-[var(--destructive)]`}
+                className={`${MENU_ITEM} text-destructive`}
               >
                 <Trash size={15} weight="Outline" aria-hidden="true" />
                 Delete
@@ -212,7 +212,7 @@ export const SlideRail = memo(function SlideRail({
         Drag a slide to change its position. Right-click a slide for actions. With the
         keyboard, focus a slide and use the arrow keys to move it.
       </p>
-      <div className="border-t border-[var(--border)] p-3">
+      <div className="border-t border-border p-3">
         <Button variant="outline" size="sm" className="w-full" onClick={onAddSlide}>
           <Plus size={15} weight="Outline" />
           Add slide
@@ -223,7 +223,7 @@ export const SlideRail = memo(function SlideRail({
 })
 
 const MENU_ITEM =
-  'flex min-h-9 cursor-default items-center gap-2 rounded-md px-2.5 outline-none data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:opacity-40'
+  'flex min-h-9 cursor-default items-center gap-2 rounded-md px-2.5 outline-none data-highlighted:bg-surface-muted data-disabled:opacity-40'
 
 const SlideRailItem = memo(function SlideRailItem({
   slide,
@@ -249,7 +249,7 @@ const SlideRailItem = memo(function SlideRailItem({
       value={slide.id}
       aria-label={`Slide ${index + 1}: ${slide.title}`}
       aria-describedby={helpId}
-      className={`group relative touch-none select-none rounded-md p-1.5 transition-colors cursor-grab active:cursor-grabbing data-[dragging]:z-10 data-[dragging]:cursor-grabbing data-[dragging]:translate-x-[var(--drag-x,0)] data-[dragging]:translate-y-[var(--drag-y,0)] data-[dragging]:shadow-lg data-[moving]:ring-1 data-[moving]:ring-[var(--accent)] ${selected ? 'bg-[var(--surface-muted)]' : 'hover:bg-[var(--surface-muted)]/70'}`}
+      className={`group relative touch-none select-none rounded-md p-1.5 transition-colors cursor-grab active:cursor-grabbing data-dragging:z-10 data-dragging:cursor-grabbing data-dragging:translate-x-[var(--drag-x,0)] data-dragging:translate-y-[var(--drag-y,0)] data-dragging:shadow-lg data-moving:ring-1 data-moving:ring-accent ${selected ? 'bg-surface-muted' : 'hover:bg-surface-muted/70'}`}
     >
       <button
         aria-label={`Select slide ${index + 1}: ${slide.title}`}
@@ -260,14 +260,14 @@ const SlideRailItem = memo(function SlideRailItem({
         <SlideThumbnail slide={slide} format={format} animateIn={animateIn} />
       </button>
       <span className="mt-1.5 flex items-center gap-2 px-1 text-[10px]">
-        <span className="font-mono text-[var(--foreground-faint)]">
+        <span className="font-mono text-foreground-faint">
           {String(index + 1).padStart(2, '0')}
         </span>
         <InlineSlideTitle
           title={slide.title}
           ariaLabel={`Slide ${index + 1} title`}
-          className="min-w-0 flex-1 truncate text-left text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-          inputClassName="h-6 min-w-0 flex-1 rounded border border-[var(--ring)] bg-[var(--background)] px-1 text-[10px] text-[var(--foreground)] outline-none"
+          className="min-w-0 flex-1 truncate text-left text-foreground-muted hover:text-foreground"
+          inputClassName="h-6 min-w-0 flex-1 rounded border border-ring bg-background px-1 text-[10px] text-foreground outline-none"
           onActivate={() => onSelect(slide.id)}
           onRename={(title) => onRename(slide.id, title)}
         />
@@ -290,7 +290,7 @@ export const SlideThumbnail = memo(function SlideThumbnail({
     <svg
       viewBox={`0 0 ${format.width} ${format.height}`}
       aria-hidden="true"
-      className={`slide-thumbnail block w-full overflow-hidden rounded-sm border border-[var(--border)] ${animateIn ? 'kd-appear' : ''}`}
+      className={`slide-thumbnail block w-full overflow-hidden rounded-sm border border-border ${animateIn ? 'kd-appear' : ''}`}
       style={{ aspectRatio: `${format.width} / ${format.height}` }}
     >
       <SvgFillRect

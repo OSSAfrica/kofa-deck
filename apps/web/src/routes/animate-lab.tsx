@@ -38,22 +38,22 @@ function AnimateLab() {
   const [deckTransition, setDeckTransition] = useState<SlideTransition>()
 
   return (
-    <main className="flex min-h-dvh flex-col bg-[var(--background)] text-[var(--foreground)]">
-      <header className="flex h-14 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4">
+    <main className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="flex h-14 items-center gap-3 border-b border-border bg-surface px-4">
         <Button asChild variant="ghost" size="icon" aria-label="Back to the lab">
           <Link to="/lab">
             <ArrowLeft size={18} />
           </Link>
         </Button>
-        <span className="text-xs text-[var(--foreground-muted)]">
+        <span className="text-xs text-foreground-muted">
           Creative Engine Lab{' '}
-          <span className="px-2 text-[var(--foreground-faint)]">/</span>
-          <span className="text-[var(--foreground)]">Animate panel</span>
+          <span className="px-2 text-foreground-faint">/</span>
+          <span className="text-foreground">Animate panel</span>
         </span>
       </header>
       <div className="grid flex-1 grid-cols-[minmax(0,1fr)_300px] max-[860px]:grid-cols-1">
         <section className="grid place-items-center p-8" aria-label="Slide">
-          <div className="w-full max-w-3xl overflow-hidden rounded-md border border-[var(--border)] shadow-sm">
+          <div className="w-full max-w-3xl overflow-hidden rounded-md border border-border shadow-sm">
             <svg
               viewBox={`0 0 ${width} ${height}`}
               className="block w-full"
@@ -76,7 +76,7 @@ function AnimateLab() {
           </div>
         </section>
         <aside
-          className="border-l border-[var(--border)] bg-[var(--surface)] p-4"
+          className="border-l border-border bg-surface p-4"
           aria-label="Animate"
         >
           <AnimatePanel
@@ -87,7 +87,7 @@ function AnimateLab() {
           />
           <section
             aria-labelledby="transition-heading"
-            className="mt-6 space-y-3 border-t border-[var(--border)] pt-4"
+            className="mt-6 space-y-3 border-t border-border pt-4"
           >
             <h3 id="transition-heading" className="text-xs font-semibold">
               Slide transition

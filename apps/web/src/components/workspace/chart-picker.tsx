@@ -372,7 +372,7 @@ export function ChartPicker({
           <Button
             variant="ghost"
             size="sm"
-            className="font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+            className="font-medium text-foreground-muted hover:text-foreground"
           />
         }
       >
@@ -380,22 +380,22 @@ export function ChartPicker({
         Chart
       </DialogTrigger>
       <DialogBackdrop className="kd-backdrop fixed inset-0 z-[80] bg-black/25 backdrop-blur-[2px]" />
-      <DialogContent className="kd-dialog fixed left-1/2 top-1/2 z-[81] grid h-[min(780px,calc(100dvh-36px))] w-[min(1120px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl outline-none">
+      <DialogContent className="kd-dialog fixed left-1/2 top-1/2 z-[81] grid h-[min(780px,calc(100dvh-36px))] w-[min(1120px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-2xl outline-none">
         <DialogTitle className="sr-only">Add a chart</DialogTitle>
         <DialogDescription className="sr-only">
           Choose a chart style or import chart data from a CSV file.
         </DialogDescription>
-        <aside className="flex min-h-0 flex-col border-r border-[var(--border)] p-3">
-          <p className="px-2 py-2 text-xs font-medium text-[var(--foreground-muted)]">
+        <aside className="flex min-h-0 flex-col border-r border-border p-3">
+          <p className="px-2 py-2 text-xs font-medium text-foreground-muted">
             Charts
           </p>
           <Button
             variant="ghost"
-            className="justify-start gap-2.5 bg-[var(--surface-muted)] font-medium"
+            className="justify-start gap-2.5 bg-surface-muted font-medium"
           >
             <ChartIcon size={17} weight="Outline" /> Chart types
           </Button>
-          <p className="mt-4 px-2 py-2 text-xs font-medium text-[var(--foreground-muted)]">
+          <p className="mt-4 px-2 py-2 text-xs font-medium text-foreground-muted">
             Integrations
           </p>
           <Button
@@ -408,10 +408,10 @@ export function ChartPicker({
           {['Google Sheets', 'Google Analytics', 'ChartMogul'].map((source) => (
             <div
               key={source}
-              className="flex h-10 items-center justify-between px-3 text-sm text-[var(--foreground-muted)]"
+              className="flex h-10 items-center justify-between px-3 text-sm text-foreground-muted"
             >
               <span>{source}</span>
-              <span className="text-[10px] text-[var(--foreground-faint)]">Soon</span>
+              <span className="text-[10px] text-foreground-faint">Soon</span>
             </div>
           ))}
           <input
@@ -426,7 +426,7 @@ export function ChartPicker({
               {message}
             </p>
           ) : null}
-          <p className="mt-auto rounded-lg bg-[var(--surface-muted)] p-3 text-xs leading-relaxed text-[var(--foreground-muted)]">
+          <p className="mt-auto rounded-lg bg-surface-muted p-3 text-xs leading-relaxed text-foreground-muted">
             Charts stay editable. Add a CSV now; spreadsheet connections can come later.
           </p>
         </aside>
@@ -442,7 +442,7 @@ export function ChartPicker({
                     key={`${option.preview}`}
                     type="button"
                     onClick={() => select(option)}
-                    className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition hover:border-[var(--ring)] hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    className="group rounded-xl border border-border bg-surface p-3 text-left transition hover:border-ring hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="block aspect-[1.35]">
                       <MiniChart index={option.preview} />
@@ -466,7 +466,7 @@ export function ChartPicker({
                     key={`${option.preview}`}
                     type="button"
                     onClick={() => select(option)}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition hover:border-[var(--ring)] hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    className="rounded-xl border border-border bg-surface p-3 text-left transition hover:border-ring hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="block aspect-[1.35]">
                       <MiniChart index={option.preview} />
@@ -490,7 +490,7 @@ export function ChartPicker({
                     key={option.preview}
                     type="button"
                     onClick={() => select(option)}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition hover:border-[var(--ring)] hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    className="rounded-xl border border-border bg-surface p-3 text-left transition hover:border-ring hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="block aspect-[1.35]">
                       <MiniChart index={option.preview} />

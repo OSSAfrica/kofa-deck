@@ -14,53 +14,53 @@ function LabHome() {
   const setSection = useLabStore((state) => state.setSection)
 
   return (
-    <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-      <header className="flex h-14 items-center border-b border-[var(--border)] bg-[var(--surface)] px-6">
+    <main className="min-h-screen bg-background text-foreground">
+      <header className="flex h-14 items-center border-b border-border bg-surface px-6">
         <div className="flex items-center gap-2.5 text-sm tracking-tight">
           <KofaLogo />
           <span>
             Kofa <b className="font-semibold">Deck</b>
           </span>
         </div>
-        <div className="ml-8 text-xs text-[var(--foreground-muted)]">
+        <div className="ml-8 text-xs text-foreground-muted">
           Creative Engine Lab <span className="px-2 text-[#c3bfb6]">/</span> Foundations
         </div>
-        <span className="ml-auto flex items-center gap-2 text-[11px] text-[var(--foreground-muted)]">
+        <span className="ml-auto flex items-center gap-2 text-[11px] text-foreground-muted">
           <i className="size-1.5 rounded-full bg-[#779574]" />
           Local experiment
         </span>
       </header>
 
-      <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-[1440px] grid-cols-[190px_minmax(0,1fr)]">
+      <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-360 grid-cols-[190px_minmax(0,1fr)]">
         <nav
           aria-label="Lab navigation"
-          className="border-r border-[var(--border)] px-4 py-8"
+          className="border-r border-border px-4 py-8"
         >
-          <p className="mb-4 px-2 font-mono text-[9px] tracking-[.14em] text-[var(--foreground-faint)]">
+          <p className="mb-4 px-2 font-mono text-[9px] tracking-[.14em] text-foreground-faint">
             WORKSPACE
           </p>
           <button
             onClick={() => setSection('experiments')}
-            className={`flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-xs ${section === 'experiments' ? 'bg-[#ece9e2] text-[#864a36]' : 'text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)]'}`}
+            className={`flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-xs ${section === 'experiments' ? 'bg-[#ece9e2] text-[#864a36]' : 'text-foreground-muted hover:bg-surface-muted'}`}
           >
             <Home size={15} weight={section === 'experiments' ? 'Filled' : 'Outline'} />{' '}
             Experiments
           </button>
           <button
             onClick={() => setSection('plan')}
-            className={`mt-1 flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-xs ${section === 'plan' ? 'bg-[#ece9e2] text-[#864a36]' : 'text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)]'}`}
+            className={`mt-1 flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-xs ${section === 'plan' ? 'bg-[#ece9e2] text-[#864a36]' : 'text-foreground-muted hover:bg-surface-muted'}`}
           >
             <Search3 size={15} weight={section === 'plan' ? 'Filled' : 'Outline'} /> Way
             forward
           </button>
-          <div className="mt-10 border-t border-[var(--border)] pt-4 text-[10px] leading-5 text-[var(--foreground-faint)]">
+          <div className="mt-10 border-t border-border pt-4 text-[10px] leading-5 text-foreground-faint">
             A browser lab for building a creative instrument, one engine question at a
             time.
           </div>
         </nav>
 
         <section className="px-7 py-10 md:px-12 lg:px-16">
-          <p className="mb-2 font-mono text-[9px] tracking-[.14em] text-[var(--foreground-faint)]">
+          <p className="mb-2 font-mono text-[9px] tracking-[.14em] text-foreground-faint">
             MILESTONE ZERO <span className="px-1 text-[#bc856c]">·</span> FOUNDATIONS
           </p>
           <h1 className="font-editorial text-4xl font-normal tracking-tight">
@@ -68,7 +68,7 @@ function LabHome() {
               ? 'Creative Engine Lab'
               : 'A careful way forward'}
           </h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--foreground-muted)]">
+          <p className="mt-2 max-w-xl text-sm leading-6 text-foreground-muted">
             {section === 'experiments'
               ? 'Small, focused studies to test rendering, typography, geometry and motion before committing to the production engine.'
               : 'Start with the engine questions that shape every later tool. Keep the document portable and the editing experience local-first.'}
@@ -87,14 +87,14 @@ function LabHome() {
 
 function ExperimentCard() {
   return (
-    <article className="mt-10 max-w-3xl overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
-      <div className="flex items-center gap-4 border-b border-[var(--border)] px-5 py-4">
+    <article className="mt-10 max-w-3xl overflow-hidden rounded-lg border border-border bg-surface">
+      <div className="flex items-center gap-4 border-b border-border px-5 py-4">
         <span className="rounded bg-[#f1e7e0] px-2 py-1 font-mono text-[10px] text-[#a05e45]">
           01
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold">Renderer study</h2>
-          <p className="mt-1 text-[11px] text-[var(--foreground-muted)]">
+          <p className="mt-1 text-[11px] text-foreground-muted">
             One scene, two rendering approaches
           </p>
         </div>
@@ -116,15 +116,15 @@ function ExperimentCard() {
                 visible.
               </p>
             </div>
-            <span className="absolute right-[18%] top-[25%] size-9 rounded-full bg-[#c77d5c] mix-blend-multiply" />
+            <span className="absolute right-[18%] top-1/4 size-9 rounded-full bg-[#c77d5c] mix-blend-multiply" />
           </div>
         </div>
         <div className="flex flex-col justify-between p-5">
           <div>
-            <p className="font-mono text-[9px] tracking-[.13em] text-[var(--foreground-faint)]">
+            <p className="font-mono text-[9px] tracking-[.13em] text-foreground-faint">
               POC-01 · RENDERER
             </p>
-            <p className="mt-3 text-xs leading-5 text-[var(--foreground-muted)]">
+            <p className="mt-3 text-xs leading-5 text-foreground-muted">
               Compare geometry, text fidelity, selection and pointer transforms using
               the same scene data.
             </p>
@@ -165,7 +165,7 @@ function Plan() {
     ],
   ]
   return (
-    <ol className="mt-10 max-w-3xl divide-y divide-[var(--border)] border-y border-[var(--border)] bg-[var(--surface)]">
+    <ol className="mt-10 max-w-3xl divide-y divide-border border-y border-border bg-surface">
       {phases.map(([number, title, description]) => (
         <li
           key={number}
@@ -173,7 +173,7 @@ function Plan() {
         >
           <span className="font-mono text-[10px] text-[#a05e45]">{number}</span>
           <strong className="text-xs font-medium">{title}</strong>
-          <p className="text-xs leading-5 text-[var(--foreground-muted)]">
+          <p className="text-xs leading-5 text-foreground-muted">
             {description}
           </p>
         </li>

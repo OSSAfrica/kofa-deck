@@ -144,10 +144,10 @@ export function ContinuityPanel({
           {around.map((item) => (
             <li
               key={item.side}
-              className="rounded-md border border-[var(--border)] px-2.5 py-2"
+              className="rounded-md border border-border px-2.5 py-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[var(--foreground-muted)]">
+                <span className="text-[11px] font-medium text-foreground-muted">
                   {item.side === 'previous' ? 'From' : 'To'} {item.slide.title}
                 </span>
                 {item.match ? (
@@ -155,15 +155,15 @@ export function ContinuityPanel({
                     className={cn(
                       'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium',
                       item.match.reason === 'linked'
-                        ? 'bg-[var(--surface-muted)] text-[var(--foreground)]'
-                        : 'bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-[var(--accent-strong)]',
+                        ? 'bg-surface-muted text-foreground'
+                        : 'bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent-strong',
                     )}
                   >
                     {REASONS[item.match.reason]}
                   </span>
                 ) : null}
               </div>
-              <p className="mt-0.5 text-xs text-[var(--foreground)]">
+              <p className="mt-0.5 text-xs text-foreground">
                 {!item.smartMove
                   ? `${item.side === 'previous' ? 'This slide' : item.slide.title} enters with ${item.transitionLabel}. Choose Smart move in Transition to morph layers.`
                   : item.match
@@ -180,7 +180,7 @@ export function ContinuityPanel({
       <Collapsible open={open} onOpenChange={setAdvanced}>
         <CollapsibleTrigger
           disabled={anyManual}
-          className="self-start text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:no-underline disabled:hover:text-[var(--foreground-muted)]"
+          className="self-start text-[11px] font-medium text-foreground-muted underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:no-underline disabled:hover:text-foreground-muted"
         >
           {anyManual
             ? 'Link layers manually'
@@ -188,7 +188,7 @@ export function ContinuityPanel({
               ? 'Hide manual linking'
               : 'Link layers manually'}
         </CollapsibleTrigger>
-        <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-[var(--ease-out)] data-[starting-style]:h-0 data-[ending-style]:h-0">
+        <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-(--ease-out) data-starting-style:h-0 data-ending-style:h-0">
           <div className="space-y-2 pt-2">
             {node.continuityId ? (
               <>

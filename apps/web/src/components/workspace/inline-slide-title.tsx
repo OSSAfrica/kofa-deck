@@ -72,7 +72,7 @@ export function InlineSlideTitle({
         setEditing(true)
       }}
       onPointerDown={(event) => event.stopPropagation()}
-      className={`block truncate bg-transparent p-0 outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${className}`}
+      className={`block truncate bg-transparent p-0 outline-none focus-visible:ring-1 focus-visible:ring-ring ${className}`}
     >
       {title}
     </button>

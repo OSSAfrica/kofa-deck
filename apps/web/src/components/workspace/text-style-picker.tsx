@@ -123,7 +123,7 @@ const PRESETS: { id: TextPreset; label: string; preview: string; className: stri
       id: 'body',
       label: 'Normal text',
       preview: 'Normal text',
-      className: 'text-[16px] leading-normal',
+      className: 'text-base leading-normal',
     },
     {
       id: 'small',
@@ -135,13 +135,13 @@ const PRESETS: { id: TextPreset; label: string; preview: string; className: stri
       id: 'bullet',
       label: 'Bullet list',
       preview: '•  Bullet list',
-      className: 'text-[16px] leading-normal',
+      className: 'text-base leading-normal',
     },
     {
       id: 'numbered',
       label: 'Number list',
       preview: '1.  Number list',
-      className: 'text-[16px] leading-normal',
+      className: 'text-base leading-normal',
     },
   ]
 
@@ -159,7 +159,7 @@ export function TextStylePicker({
           <Button
             variant="ghost"
             size="sm"
-            className="font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+            className="font-medium text-foreground-muted hover:text-foreground"
           />
         }
       >
@@ -170,10 +170,10 @@ export function TextStylePicker({
         side="bottom"
         align="start"
         sideOffset={8}
-        className="kd-pop z-50 w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-xl"
+        className="kd-pop z-50 w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl"
       >
         <PopoverTitle className="sr-only">Text styles</PopoverTitle>
-        <div className="px-4 pb-2 pt-4 text-sm font-medium text-[var(--foreground-muted)]">
+        <div className="px-4 pb-2 pt-4 text-sm font-medium text-foreground-muted">
           Text styles
         </div>
         <div className="max-h-[min(560px,calc(100dvh-140px))] overflow-y-auto px-2 pb-3">
@@ -181,7 +181,7 @@ export function TextStylePicker({
             <button
               key={preset.id}
               type="button"
-              className={`block min-h-10 w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${preset.className}`}
+              className={`block min-h-10 w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${preset.className}`}
               onClick={() => {
                 onSelect(preset.id)
                 setOpen(false)

@@ -90,21 +90,21 @@ export function PrintDeck({
 
   if (loaded.state === 'loading') {
     return (
-      <main className="grid min-h-svh place-items-center bg-[var(--background)] text-sm text-[var(--foreground-muted)]">
+      <main className="grid min-h-svh place-items-center bg-background text-sm text-foreground-muted">
         <p aria-live="polite">Preparing your deck for export…</p>
       </main>
     )
   }
   if (loaded.state !== 'ready') {
     return (
-      <main className="grid min-h-svh place-items-center bg-[var(--background)] p-6 text-[var(--foreground)]">
+      <main className="grid min-h-svh place-items-center bg-background p-6 text-foreground">
         <div className="max-w-sm space-y-3 text-center">
           <h1 className="text-lg font-semibold">
             {loaded.state === 'missing'
               ? "This deck isn't on this device"
               : "This deck couldn't be exported"}
           </h1>
-          <p className="text-sm text-[var(--foreground-muted)]">
+          <p className="text-sm text-foreground-muted">
             {loaded.state === 'missing'
               ? 'It may have been deleted, or made in another browser.'
               : loaded.message}
@@ -122,7 +122,7 @@ export function PrintDeck({
   const count = deck.slides.length
 
   return (
-    <main className="min-h-svh bg-[var(--surface-muted)] text-[var(--foreground)] print:bg-white">
+    <main className="min-h-svh bg-surface-muted text-foreground print:bg-white">
       <style>{`
         @page { size: ${width}px ${height}px; margin: 0; }
         @media print {
@@ -132,7 +132,7 @@ export function PrintDeck({
           .export-slide svg { width: ${width}px; height: ${height}px; }
         }
       `}</style>
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 print:hidden">
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-surface px-4 print:hidden">
         <Button
           asChild
           variant="ghost"
@@ -147,7 +147,7 @@ export function PrintDeck({
         <KofaLogo />
         <div className="min-w-0">
           <h1 className="truncate text-sm font-medium">{deck.title}</h1>
-          <p className="text-[11px] text-[var(--foreground-muted)]">
+          <p className="text-[11px] text-foreground-muted">
             {count} {count === 1 ? 'slide' : 'slides'} · choose “Save as PDF” in the
             print dialog
           </p>

@@ -61,7 +61,7 @@ export function CanvasContextMenu({
 }) {
   const many = selectionCount > 1
   return (
-    <MenuContent className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+    <MenuContent className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
       {selectionCount === 0 ? (
         <>
           <Item value="paste" icon={ClipboardText} shortcut="Mod+V">
@@ -158,17 +158,17 @@ function Item({
       disabled={disabled}
       className={cn(
         'flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-[13px] outline-none',
-        'data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
+        'data-highlighted:bg-surface-muted data-disabled:pointer-events-none data-disabled:opacity-45',
         destructive &&
-          'text-[var(--accent-strong)] data-[highlighted]:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
+          'text-accent-strong data-highlighted:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
       )}
     >
       <MenuItemIcon
         className={cn(
           'grid size-4 shrink-0 place-items-center',
           destructive
-            ? 'text-[var(--accent-strong)]'
-            : 'text-[var(--foreground-muted)]',
+            ? 'text-accent-strong'
+            : 'text-foreground-muted',
         )}
       >
         <Icon size={15} weight="Outline" />
@@ -180,5 +180,5 @@ function Item({
 }
 
 function Separator() {
-  return <MenuSeparator className="-mx-1 my-1 h-px bg-[var(--border)]" />
+  return <MenuSeparator className="-mx-1 my-1 h-px bg-border" />
 }

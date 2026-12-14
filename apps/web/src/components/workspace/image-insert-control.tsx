@@ -276,7 +276,7 @@ export function ImageInsertButton({
       {message ? (
         <span
           role={message.startsWith('This image') ? 'alert' : 'status'}
-          className="max-w-28 truncate text-[10px] text-[var(--foreground-muted)]"
+          className="max-w-28 truncate text-[10px] text-foreground-muted"
           title={message}
         >
           {message}

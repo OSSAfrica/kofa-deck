@@ -90,15 +90,15 @@ export function TransitionControl({
   }
 
   return (
-    <div className="flex flex-col gap-3 text-[var(--foreground)]">
+    <div className="flex flex-col gap-3 text-foreground">
       <div
         role="radiogroup"
         aria-label="Apply the transition to"
-        className="relative isolate flex rounded-md border border-[var(--border)] p-0.5"
+        className="relative isolate flex rounded-md border border-border p-0.5"
       >
         <span
           aria-hidden="true"
-          className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 w-[calc((100%-4px)/2)] rounded bg-[var(--foreground)]"
+          className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 w-[calc((100%-4px)/2)] rounded bg-foreground"
           style={{
             transform: scope === 'deck' ? 'translateX(100%)' : 'translateX(0)',
           }}
@@ -116,10 +116,10 @@ export function TransitionControl({
             aria-checked={scope === value}
             onClick={() => setScope(value)}
             className={cn(
-              'relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+              'relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               scope === value
-                ? 'text-[var(--background)]'
-                : 'text-[var(--foreground-muted)] hover:text-[var(--foreground)]',
+                ? 'text-background'
+                : 'text-foreground-muted hover:text-foreground',
             )}
           >
             {label}
@@ -165,10 +165,10 @@ export function TransitionControl({
                   title={directionLabels[value]}
                   onClick={() => update({ direction: value })}
                   className={cn(
-                    'grid size-8 place-items-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                    'grid size-8 place-items-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     direction === value
-                      ? 'border-[var(--accent)] bg-[var(--accent)]/[0.06] text-[var(--foreground)]'
-                      : 'border-[var(--border)] text-[var(--foreground-muted)] hover:text-[var(--foreground)]',
+                      ? 'border-accent bg-accent/[0.06] text-foreground'
+                      : 'border-border text-foreground-muted hover:text-foreground',
                   )}
                 >
                   <Icon size={14} aria-hidden />
@@ -202,11 +202,11 @@ export function TransitionControl({
           <div
             role="radiogroup"
             aria-label="Transition speed"
-            className="relative isolate flex rounded-md border border-[var(--border)] p-0.5"
+            className="relative isolate flex rounded-md border border-border p-0.5"
           >
             <span
               aria-hidden="true"
-              className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 w-[calc((100%-4px)/3)] rounded bg-[var(--foreground)]"
+              className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 w-[calc((100%-4px)/3)] rounded bg-foreground"
               style={{
                 visibility: speed ? 'visible' : 'hidden',
                 transform:
@@ -225,10 +225,10 @@ export function TransitionControl({
                 aria-checked={speed === key}
                 onClick={() => update({ durationMs: SPEED_MS[key] })}
                 className={cn(
-                  'relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                  'relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   speed === key
-                    ? 'text-[var(--background)]'
-                    : 'text-[var(--foreground-muted)] hover:text-[var(--foreground)]',
+                    ? 'text-background'
+                    : 'text-foreground-muted hover:text-foreground',
                 )}
               >
                 {animationSpeedLabels[key]}
@@ -240,10 +240,10 @@ export function TransitionControl({
 
       {type !== 'auto' && type !== 'none' ? (
         <Collapsible open={advanced} onOpenChange={setAdvanced}>
-          <CollapsibleTrigger className="self-start text-[11px] font-medium text-[var(--foreground-muted)] underline-offset-2 hover:text-[var(--foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+          <CollapsibleTrigger className="self-start text-[11px] font-medium text-foreground-muted underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {advanced ? advancedLabels.hide : advancedLabels.show}
           </CollapsibleTrigger>
-          <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-[var(--ease-out)] data-[starting-style]:h-0 data-[ending-style]:h-0">
+          <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-(--ease-out) data-starting-style:h-0 data-ending-style:h-0">
             <div className="pt-3">
               <DurationField
                 value={durationMs}
@@ -323,24 +323,24 @@ function TransitionCard({
       onPointerEnter={() => play(true)}
       onFocus={() => play(false)}
       className={cn(
-        'flex flex-col items-center gap-1.5 rounded-md border p-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+        'flex flex-col items-center gap-1.5 rounded-md border p-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         selected
-          ? 'border-[var(--accent)] bg-[var(--accent)]/[0.06] text-[var(--foreground)]'
-          : 'border-[var(--border)] text-[var(--foreground-muted)] hover:border-[var(--foreground-faint)] hover:text-[var(--foreground)]',
+          ? 'border-accent bg-accent/[0.06] text-foreground'
+          : 'border-border text-foreground-muted hover:border-foreground-faint hover:text-foreground',
       )}
     >
       <span
         aria-hidden
-        className="relative h-9 w-full overflow-hidden rounded-sm bg-[var(--surface-muted)]"
+        className="relative h-9 w-full overflow-hidden rounded-sm bg-surface-muted"
       >
         <span
           ref={setOutgoing}
-          className="absolute inset-1.5 rounded-[2px] bg-[var(--foreground-faint)]/50"
+          className="absolute inset-1.5 rounded-xs bg-foreground-faint/50"
         />
         {id !== 'none' && id !== 'auto' ? (
           <span
             ref={setIncoming}
-            className="absolute inset-1.5 rounded-[2px] bg-[var(--accent)]"
+            className="absolute inset-1.5 rounded-xs bg-accent"
             style={{
               opacity: id === 'fade' ? 0 : undefined,
               transform:
@@ -349,7 +349,7 @@ function TransitionCard({
           />
         ) : null}
         {id === 'auto' ? (
-          <span className="absolute inset-0 grid place-items-center text-[9px] font-medium text-[var(--foreground-muted)]">
+          <span className="absolute inset-0 grid place-items-center text-[9px] font-medium text-foreground-muted">
             Auto
           </span>
         ) : null}

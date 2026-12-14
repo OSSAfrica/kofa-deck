@@ -507,7 +507,7 @@ const resizeHandlesFor = (node: SceneNode) =>
 
 /** A hairline between panes that shows the accent while hovered or dragged. */
 const RESIZE_HANDLE =
-  'w-px shrink-0 bg-transparent transition-colors hover:bg-[var(--accent)] focus-visible:bg-[var(--accent)] focus-visible:outline-none data-[dragging]:bg-[var(--accent)] max-[760px]:hidden'
+  'w-px shrink-0 bg-transparent transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-dragging:bg-accent max-[760px]:hidden'
 
 type NodeClipboard = {
   entries: {
@@ -2905,8 +2905,8 @@ export function WorkspaceEditor({
   }, [dragDraft, boxes, document, slide.id, selectedNodeIds, visibleEntries])
 
   return (
-    <main className="flex h-svh min-h-[520px] flex-col overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
-      <header className="grid h-14 shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center border-b border-[var(--border)] bg-[var(--surface)] px-4 max-[760px]:grid-cols-[minmax(0,1fr)_auto]">
+    <main className="flex h-svh min-h-130 flex-col overflow-hidden bg-background text-foreground">
+      <header className="grid h-14 shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center border-b border-border bg-surface px-4 max-[760px]:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex min-w-0 items-center gap-3">
           <Button asChild variant="ghost" size="icon" aria-label="Back" title="Back">
             <a href="/">
@@ -2916,7 +2916,7 @@ export function WorkspaceEditor({
           <KofaLogo />
           <Input
             aria-label="Presentation title"
-            className="h-8 min-w-24 max-w-56 border-transparent bg-transparent px-2 text-sm shadow-none hover:border-[var(--border)] focus-visible:border-[var(--border)]"
+            className="h-8 min-w-24 max-w-56 border-transparent bg-transparent px-2 text-sm shadow-none hover:border-border focus-visible:border-border"
             value={titleDraft}
             onFocus={() => {
               editGroup.current = false
@@ -2953,7 +2953,7 @@ export function WorkspaceEditor({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+                  className="font-medium text-foreground-muted hover:text-foreground"
                 />
               }
             >
@@ -2962,18 +2962,18 @@ export function WorkspaceEditor({
               <ChevronRight
                 size={12}
                 weight="Outline"
-                className="rotate-90 text-[var(--foreground-faint)]"
+                className="rotate-90 text-foreground-faint"
               />
             </PopoverTrigger>
             <PopoverContent
               side="bottom"
               align="center"
               sideOffset={8}
-              className="kd-pop z-50 w-[min(560px,calc(100vw-24px))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0 text-[var(--foreground)] shadow-xl"
+              className="kd-pop z-50 w-[min(560px,calc(100vw-24px))] overflow-hidden rounded-xl border border-border bg-surface p-0 text-foreground shadow-xl"
             >
               <PopoverTitle className="sr-only">Add to slide</PopoverTitle>
-              <div className="grid min-h-[330px] grid-cols-[142px_1fr]">
-                <div className="space-y-1 border-r border-[var(--border)] p-3">
+              <div className="grid min-h-82.5 grid-cols-[142px_1fr]">
+                <div className="space-y-1 border-r border-border p-3">
                   {(
                     [
                       'Essential',
@@ -2996,10 +2996,10 @@ export function WorkspaceEditor({
                   ))}
                 </div>
 
-                <div className="max-h-[440px] space-y-4 overflow-y-auto p-4">
+                <div className="max-h-110 space-y-4 overflow-y-auto p-4">
                   {shapeCategory === 'Essential' ? (
                     <>
-                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Filled shapes
                       </p>
                       <ShapeCatalogGrid
@@ -3022,7 +3022,7 @@ export function WorkspaceEditor({
                           setShapePickerOpen(false)
                         }}
                       />
-                      <p className="pt-1 text-xs font-medium text-[var(--foreground-muted)]">
+                      <p className="pt-1 text-xs font-medium text-foreground-muted">
                         Outline
                       </p>
                       <ShapeCatalogGrid
@@ -3045,8 +3045,8 @@ export function WorkspaceEditor({
                           setShapePickerOpen(false)
                         }}
                       />
-                      <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
-                        <span className="text-xs text-[var(--foreground-muted)]">
+                      <div className="flex items-center justify-between border-t border-border pt-3">
+                        <span className="text-xs text-foreground-muted">
                           Color
                         </span>
                         <div className="flex gap-1.5">
@@ -3059,7 +3059,7 @@ export function WorkspaceEditor({
                               aria-label={color.name}
                               aria-pressed={shapeFill === color.value}
                               onClick={() => setShapeFill(color.value)}
-                              className={`size-6 rounded-full border p-0 ${shapeFill === color.value ? 'ring-2 ring-[var(--accent)] ring-offset-1' : ''}`}
+                              className={`size-6 rounded-full border p-0 ${shapeFill === color.value ? 'ring-2 ring-accent ring-offset-1' : ''}`}
                               style={{ background: color.value }}
                             />
                           ))}
@@ -3070,10 +3070,10 @@ export function WorkspaceEditor({
 
                   {shapeCategory === 'Buttons' ? (
                     <>
-                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Buttons and labels
                       </p>
-                      <p className="text-[10px] text-[var(--foreground-muted)]">
+                      <p className="text-[10px] text-foreground-muted">
                         Add text separately, then group it with the shape.
                       </p>
                       <ShapeCatalogGrid
@@ -3092,7 +3092,7 @@ export function WorkspaceEditor({
                           setShapePickerOpen(false)
                         }}
                       />
-                      <p className="pt-1 text-xs font-medium text-[var(--foreground-muted)]">
+                      <p className="pt-1 text-xs font-medium text-foreground-muted">
                         Outline
                       </p>
                       <ShapeCatalogGrid
@@ -3116,7 +3116,7 @@ export function WorkspaceEditor({
 
                   {shapeCategory === 'Process' ? (
                     <>
-                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Process shapes
                       </p>
                       <ShapeCatalogGrid
@@ -3129,7 +3129,7 @@ export function WorkspaceEditor({
                           setShapePickerOpen(false)
                         }}
                       />
-                      <p className="pt-1 text-xs font-medium text-[var(--foreground-muted)]">
+                      <p className="pt-1 text-xs font-medium text-foreground-muted">
                         Outline
                       </p>
                       <ShapeCatalogGrid
@@ -3151,7 +3151,7 @@ export function WorkspaceEditor({
 
                   {shapeCategory === 'Lines' ? (
                     <>
-                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Lines and arrows
                       </p>
                       <div className="grid grid-cols-3 gap-2">
@@ -3199,7 +3199,7 @@ export function WorkspaceEditor({
                             key={line.label}
                             type="button"
                             variant="ghost"
-                            className="h-16 flex-col gap-2 border border-[var(--border)] text-[10px]"
+                            className="h-16 flex-col gap-2 border border-border text-[10px]"
                             onClick={() => {
                               addNode('shape', {
                                 shape: 'line',
@@ -3225,7 +3225,7 @@ export function WorkspaceEditor({
 
                   {shapeCategory === 'Sticky notes' ? (
                     <>
-                      <p className="text-xs font-medium text-[var(--foreground-muted)]">
+                      <p className="text-xs font-medium text-foreground-muted">
                         Pick a color
                       </p>
                       <div className="grid grid-cols-3 gap-2">
@@ -3234,7 +3234,7 @@ export function WorkspaceEditor({
                             key={color.value}
                             type="button"
                             variant="ghost"
-                            className="h-20 flex-col items-start justify-start gap-2 border border-[var(--border)] p-3 text-[10px]"
+                            className="h-20 flex-col items-start justify-start gap-2 border border-border p-3 text-[10px]"
                             style={{ background: color.value }}
                             onClick={() => {
                               addNode('sticky', { fill: color.value })
@@ -3340,12 +3340,12 @@ export function WorkspaceEditor({
                   className="flex min-h-0 min-w-0 flex-1 flex-col"
                   aria-label="Slide editor"
                 >
-                  <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
+                  <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
                     <InlineSlideTitle
                       title={slide.title}
                       ariaLabel="Slide title"
-                      className="max-w-64 text-left text-xs font-medium hover:text-[var(--accent-strong)]"
-                      inputClassName="h-7 w-64 max-w-full rounded border border-[var(--ring)] bg-[var(--background)] px-1 text-xs font-medium text-[var(--foreground)] outline-none"
+                      className="max-w-64 text-left text-xs font-medium hover:text-accent-strong"
+                      inputClassName="h-7 w-64 max-w-full rounded border border-ring bg-background px-1 text-xs font-medium text-foreground outline-none"
                       onRename={(title) => renameSlideTitle(slide.id, title)}
                     />
                     {activeGroupPath.length > 0 && (
@@ -3356,10 +3356,10 @@ export function WorkspaceEditor({
                         onClick={exitGroup}
                       >
                         Exit group
-                        <span className="ml-1 text-[var(--foreground-faint)]">Esc</span>
+                        <span className="ml-1 text-foreground-faint">Esc</span>
                       </Button>
                     )}
-                    <span className="text-[10px] text-[var(--foreground-faint)]">
+                    <span className="text-[10px] text-foreground-faint">
                       {document.format.width} × {document.format.height}
                     </span>
                     <span className="ml-auto">
@@ -3393,7 +3393,7 @@ export function WorkspaceEditor({
                   >
                     <div
                       ref={stageRef}
-                      className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface-muted)]"
+                      className="relative min-h-0 flex-1 overflow-hidden bg-surface-muted"
                     >
                       <div className="absolute inset-0">
                         <Menu onAction={handleCanvasMenuAction}>
@@ -3401,7 +3401,7 @@ export function WorkspaceEditor({
                             tabIndex={0}
                             render={
                               <CanvasFrame
-                                className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:-outline-offset-4 data-[panning]:!cursor-grab active:data-[panning]:!cursor-grabbing"
+                                className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-4 data-panning:!cursor-grab active:data-panning:!cursor-grabbing"
                                 style={{ cursor: CANVAS_CURSORS.default }}
                                 onContextMenuCapture={handleCanvasContextMenu}
                                 onClick={(event) => {
@@ -3503,7 +3503,7 @@ export function WorkspaceEditor({
                                         }}
                                         className={cn(
                                           selected &&
-                                            'outline outline-1 outline-[var(--accent)]',
+                                            'outline outline-1 outline-accent',
                                           // Outlines and handles step aside while an animation previews.
                                           previewFrame && 'invisible',
                                         )}
@@ -3667,7 +3667,7 @@ export function WorkspaceEditor({
                                           <Textarea
                                             ref={textEditorRef}
                                             aria-label={`Edit ${node.name}`}
-                                            className="absolute z-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none outline-1 outline-offset-2 outline-dashed outline-[var(--accent)] focus-visible:ring-0"
+                                            className="absolute z-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none outline-1 outline-offset-2 outline-dashed outline-accent focus-visible:ring-0"
                                             wrap={node.typography.wrap ? 'soft' : 'off'}
                                             value={node.text}
                                             style={{
@@ -3775,8 +3775,8 @@ export function WorkspaceEditor({
                                                 rotation={rotation}
                                                 className={
                                                   isLineNode(node)
-                                                    ? `absolute z-10 size-3.5 rounded-full border-2 border-[var(--accent)] bg-white shadow ${position}`
-                                                    : `absolute z-10 size-3 rounded-sm border border-white bg-[var(--accent)] shadow ${position}`
+                                                    ? `absolute z-10 size-3.5 rounded-full border-2 border-accent bg-white shadow ${position}`
+                                                    : `absolute z-10 size-3 rounded-sm border border-white bg-accent shadow ${position}`
                                                 }
                                                 onStart={() =>
                                                   startFrameResize(entry, edge)
@@ -3805,8 +3805,8 @@ export function WorkspaceEditor({
                                                 }
                                                 className={
                                                   isLineNode(node)
-                                                    ? `absolute z-10 size-3.5 rounded-full border-2 border-[var(--accent)] bg-white shadow ${position}`
-                                                    : `absolute z-10 size-3 rounded-sm border border-white bg-[var(--accent)] shadow ${position}`
+                                                    ? `absolute z-10 size-3.5 rounded-full border-2 border-accent bg-white shadow ${position}`
+                                                    : `absolute z-10 size-3 rounded-sm border border-white bg-accent shadow ${position}`
                                                 }
                                               />
                                             ),
@@ -3834,7 +3834,7 @@ export function WorkspaceEditor({
                                     </svg>
                                   ) : null}
                                   {/* The selection box, a hairline at any zoom. */}
-                                  <CanvasMarquee className="rounded-[2px] border-[length:calc(1px/var(--canvas-zoom,1))] border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" />
+                                  <CanvasMarquee className="rounded-xs border-[length:calc(1px/var(--canvas-zoom,1))] border-accent bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" />
                                 </CanvasWorld>
                               </CanvasFrame>
                             }
@@ -3860,7 +3860,7 @@ export function WorkspaceEditor({
                     {rotationBadge ? (
                       <div
                         aria-live="polite"
-                        className="pointer-events-none fixed z-[90] rounded-md bg-[var(--foreground)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--background)] shadow"
+                        className="pointer-events-none fixed z-[90] rounded-md bg-foreground px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-background shadow"
                         style={{
                           left: rotationBadge.x + 16,
                           top: rotationBadge.y + 16,
@@ -3878,7 +3878,7 @@ export function WorkspaceEditor({
               <ResizableHandle
                 aria-label="Resize chart data editor"
                 disabled={!chartDataOpen}
-                className={`h-2 w-full shrink-0 cursor-row-resize bg-[var(--border)]/70 transition-colors hover:bg-[var(--accent)] focus-visible:bg-[var(--accent)] focus-visible:outline-none data-[dragging]:bg-[var(--accent)] ${chartDataOpen ? '' : 'hidden'}`}
+                className={`h-2 w-full shrink-0 cursor-row-resize bg-border/70 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-dragging:bg-accent ${chartDataOpen ? '' : 'hidden'}`}
               />
               <ResizablePanel
                 id="chart-data"
@@ -3919,13 +3919,13 @@ export function WorkspaceEditor({
                 maxSize="480px"
                 className="flex min-h-0 flex-col max-[760px]:hidden"
               >
-                <aside className="flex min-h-0 flex-1 flex-col border-l border-[var(--border)] bg-[var(--surface)]">
-                  <div className="flex h-12 shrink-0 items-center border-b border-[var(--border)] px-4">
+                <aside className="flex min-h-0 flex-1 flex-col border-l border-border bg-surface">
+                  <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
                     <h2 className="text-xs font-semibold">
                       {PANEL_TABS.find((tab) => tab.panel === activePanel)?.label}
                     </h2>
                     {selectionTitle ? (
-                      <span className="ml-auto max-w-36 truncate text-xs text-[var(--foreground-muted)]">
+                      <span className="ml-auto max-w-36 truncate text-xs text-foreground-muted">
                         {selectionTitle}
                       </span>
                     ) : null}
@@ -3965,20 +3965,20 @@ export function WorkspaceEditor({
                             >
                               <CollapsibleTrigger
                                 id="geometry-heading"
-                                className="flex h-auto w-full items-center justify-between rounded-none border-0 bg-transparent p-0 text-left text-[13px] font-semibold text-[var(--foreground)] hover:bg-transparent"
+                                className="flex h-auto w-full items-center justify-between rounded-none border-0 bg-transparent p-0 text-left text-[13px] font-semibold text-foreground hover:bg-transparent"
                               >
                                 <span>Position and size</span>
-                                <span className="text-[11px] font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)]">
+                                <span className="text-[11px] font-medium text-foreground-muted hover:text-foreground">
                                   {positionAdvanced ? 'Hide' : 'Advanced'}
                                 </span>
                               </CollapsibleTrigger>
-                              <CollapsiblePanel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-[var(--ease-out)] data-[starting-style]:h-0 data-[ending-style]:h-0">
+                              <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-(--ease-out) data-starting-style:h-0 data-ending-style:h-0">
                                 <div className="grid grid-cols-2 gap-3 pt-3">
                                   {(['x', 'y', 'width', 'height'] as const).map(
                                     (key) => (
                                       <label
                                         key={key}
-                                        className="space-y-1.5 text-xs capitalize text-[var(--foreground-muted)]"
+                                        className="space-y-1.5 text-xs capitalize text-foreground-muted"
                                       >
                                         <span>{key}</span>
                                         <Input
@@ -4007,7 +4007,7 @@ export function WorkspaceEditor({
                                       </label>
                                     ),
                                   )}
-                                  <label className="space-y-1.5 text-xs text-[var(--foreground-muted)]">
+                                  <label className="space-y-1.5 text-xs text-foreground-muted">
                                     <span>Rotation (°)</span>
                                     <Input
                                       type="number"
@@ -4319,7 +4319,7 @@ export function WorkspaceEditor({
                                     }
                                   />
                                   <div
-                                    className="flex items-center rounded-md border border-[var(--border)] p-0.5"
+                                    className="flex items-center rounded-md border border-border p-0.5"
                                     role="group"
                                     aria-label="Text formatting"
                                   >
@@ -4327,7 +4327,7 @@ export function WorkspaceEditor({
                                       type="button"
                                       variant="ghost"
                                       size="icon"
-                                      className={`size-7 ${isBold ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      className={`size-7 ${isBold ? 'bg-surface-muted text-foreground' : ''}`}
                                       label="Bold"
                                       aria-pressed={
                                         selectedFontWeight === 'mixed'
@@ -4353,7 +4353,7 @@ export function WorkspaceEditor({
                                       type="button"
                                       variant="ghost"
                                       size="icon"
-                                      className={`size-7 ${isItalic ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      className={`size-7 ${isItalic ? 'bg-surface-muted text-foreground' : ''}`}
                                       label="Italic"
                                       aria-pressed={
                                         selectedFontStyle === 'mixed'
@@ -4377,7 +4377,7 @@ export function WorkspaceEditor({
                                       type="button"
                                       variant="ghost"
                                       size="icon"
-                                      className={`size-7 ${isUnderlined ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      className={`size-7 ${isUnderlined ? 'bg-surface-muted text-foreground' : ''}`}
                                       label="Underline"
                                       aria-pressed={
                                         selectedUnderline === 'mixed'
@@ -4412,7 +4412,7 @@ export function WorkspaceEditor({
                                     }
                                   />
                                   <div
-                                    className="flex items-center rounded-md border border-[var(--border)] p-0.5"
+                                    className="flex items-center rounded-md border border-border p-0.5"
                                     role="group"
                                     aria-label="Paragraph list style"
                                   >
@@ -4420,7 +4420,7 @@ export function WorkspaceEditor({
                                       type="button"
                                       variant="ghost"
                                       size="icon"
-                                      className={`size-7 ${bulletListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      className={`size-7 ${bulletListState === true ? 'bg-surface-muted text-foreground' : ''}`}
                                       label="Bulleted list"
                                       aria-pressed={bulletListState}
                                       disabled={!selectedTextNode}
@@ -4440,7 +4440,7 @@ export function WorkspaceEditor({
                                       type="button"
                                       variant="ghost"
                                       size="icon"
-                                      className={`size-7 ${numberListState === true ? 'bg-[var(--surface-muted)] text-[var(--foreground)]' : ''}`}
+                                      className={`size-7 ${numberListState === true ? 'bg-surface-muted text-foreground' : ''}`}
                                       label="Numbered list"
                                       aria-pressed={numberListState}
                                       disabled={!selectedTextNode}
@@ -4545,7 +4545,7 @@ export function WorkspaceEditor({
                                 onActivate={activateLayer}
                               />
                             </Tree>
-                            <MenuContent<LayerMenuPayload> className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+                            <MenuContent<LayerMenuPayload> className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
                               {(state) => {
                                 const nodeId = state.payload?.nodeId
                                 const entry = nodeId
@@ -4649,7 +4649,7 @@ export function WorkspaceEditor({
                           </p>
                         </>
                       ) : (
-                        <p className="p-1 text-xs text-[var(--foreground-muted)]">
+                        <p className="p-1 text-xs text-foreground-muted">
                           Add text or a shape to start this slide.
                         </p>
                       )}
@@ -4671,7 +4671,7 @@ export function WorkspaceEditor({
                           onSelectNode={(nodeId) => selectNode(nodeId)}
                         />
                       ) : (
-                        <p className="text-xs text-[var(--foreground-muted)]">
+                        <p className="text-xs text-foreground-muted">
                           Select an element to add or adjust its motion.
                         </p>
                       )}
@@ -4685,7 +4685,7 @@ export function WorkspaceEditor({
 
         <nav
           aria-label="Editor tools"
-          className="flex min-h-0 w-[52px] shrink-0 flex-col items-center gap-1 border-l border-[var(--border)] bg-[var(--surface)] py-3 max-[760px]:hidden"
+          className="flex min-h-0 w-13 shrink-0 flex-col items-center gap-1 border-l border-border bg-surface py-3 max-[760px]:hidden"
         >
           <TooltipProvider delayDuration={300}>
             {/* One highlight slides to the active tab (spatial consistency).
@@ -4697,7 +4697,7 @@ export function WorkspaceEditor({
             <div className="relative flex flex-col gap-1">
               <div
                 aria-hidden="true"
-                className="segmented-highlight pointer-events-none absolute left-0 top-0 z-20 size-10 overflow-hidden rounded-md bg-[var(--accent)]"
+                className="segmented-highlight pointer-events-none absolute left-0 top-0 z-20 size-10 overflow-hidden rounded-md bg-accent"
                 style={{
                   visibility: activePanelIndex >= 0 ? 'visible' : 'hidden',
                   transform: `translateY(${Math.max(0, activePanelIndex) * TAB_STEP_PX}px)`,
@@ -4964,19 +4964,19 @@ function LayerTreeItems(props: LayerTreeItemsProps) {
             >
               <LayerOrderItem
                 value={node.id}
-                className="cursor-grab active:cursor-grabbing data-[dragging]:opacity-40"
+                className="cursor-grab active:cursor-grabbing data-dragging:opacity-40"
               >
                 <TreeItem
                   value={node.id}
-                  className="rounded outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <TreeItemLabel className="flex h-8 cursor-default select-none items-center gap-1.5 rounded px-1.5 text-[10px] text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] data-[selected]:bg-[#f1e7e0] data-[selected]:text-[#864a36]">
+                  <TreeItemLabel className="flex h-8 cursor-default select-none items-center gap-1.5 rounded px-1.5 text-[10px] text-foreground-muted hover:bg-surface-muted data-selected:bg-[#f1e7e0] data-selected:text-[#864a36]">
                     {branch ? (
                       <TreeItemIndicator className="grid size-4 shrink-0 place-items-center">
                         <ChevronRight
                           size={12}
                           weight="Outline"
-                          className="transition-transform data-[expanded]:rotate-90"
+                          className="transition-transform data-expanded:rotate-90"
                         />
                       </TreeItemIndicator>
                     ) : (
@@ -5015,7 +5015,7 @@ function LayerTreeItems(props: LayerTreeItemsProps) {
                     )}
                   </TreeItemLabel>
                   {branch && (
-                    <TreeGroup className="ml-3 border-l border-[var(--border)] pl-1">
+                    <TreeGroup className="ml-3 border-l border-border pl-1">
                       <LayerTreeItems {...props} nodes={node.children} />
                     </TreeGroup>
                   )}
@@ -5058,17 +5058,17 @@ function LayerMenuItem({
       disabled={disabled}
       className={cn(
         'flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-[13px] outline-none',
-        'data-[highlighted]:bg-[var(--surface-muted)] data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
+        'data-highlighted:bg-surface-muted data-disabled:pointer-events-none data-disabled:opacity-45',
         destructive &&
-          'text-[var(--accent-strong)] data-[highlighted]:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
+          'text-accent-strong data-highlighted:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
       )}
     >
       <MenuItemIcon
         className={cn(
           'grid size-4 shrink-0 place-items-center',
           destructive
-            ? 'text-[var(--accent-strong)]'
-            : 'text-[var(--foreground-muted)]',
+            ? 'text-accent-strong'
+            : 'text-foreground-muted',
         )}
       >
         <Icon size={15} weight="Outline" />
@@ -5080,7 +5080,7 @@ function LayerMenuItem({
 }
 
 function LayerMenuSeparator() {
-  return <MenuSeparator className="-mx-1 my-1 h-px bg-[var(--border)]" />
+  return <MenuSeparator className="-mx-1 my-1 h-px bg-border" />
 }
 
 /** Inline rename in the layer tree: Enter or leaving saves, Escape cancels. */
@@ -5114,7 +5114,7 @@ function LayerNameField({
       }}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
-      className="h-6 min-w-0 flex-1 rounded border border-[var(--ring)] bg-[var(--background)] px-1 text-[10px] text-[var(--foreground)] outline-none"
+      className="h-6 min-w-0 flex-1 rounded border border-ring bg-background px-1 text-[10px] text-foreground outline-none"
     />
   )
 }

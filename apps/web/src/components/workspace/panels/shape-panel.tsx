@@ -137,7 +137,7 @@ export function ShapePanel({
             />
           </InlineField>
           {stroke ? (
-            <div className="space-y-3 rounded-md bg-[var(--surface-muted)]/60 p-2.5">
+            <div className="space-y-3 rounded-md bg-surface-muted/60 p-2.5">
               <InlineField label="Color">
                 <ColorPicker
                   className={COLOR_FIELD}
@@ -240,15 +240,15 @@ export function StickyNotePanel({
               aria-checked={(node.style ?? 'plain') === style}
               onClick={() => onChange({ ...node, style })}
               className={cn(
-                'flex min-w-0 flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[10px] text-[var(--foreground-muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                'flex min-w-0 flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[10px] text-foreground-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 (node.style ?? 'plain') === style
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/[0.06] text-[var(--foreground)]'
-                  : 'border-[var(--border)] hover:border-[var(--foreground-faint)]',
+                  ? 'border-accent bg-accent/[0.06] text-foreground'
+                  : 'border-border hover:border-foreground-faint',
               )}
             >
-              <span className="relative block h-6 w-8 rounded-[2px] shadow-[0_1px_2px_rgba(0,0,0,0.14)]">
+              <span className="relative block h-6 w-8 rounded-xs shadow-[0_1px_2px_rgba(0,0,0,0.14)]">
                 <span
-                  className="absolute inset-0 rounded-[2px]"
+                  className="absolute inset-0 rounded-xs"
                   style={{ background: cssFill(node.fill) }}
                 />
                 {style === 'pinned' ? (
@@ -443,11 +443,11 @@ export function TextAlignmentControl({
         <div
           role="group"
           aria-label="Text alignment"
-          className="relative isolate inline-flex rounded-md border border-[var(--border)] p-0.5"
+          className="relative isolate inline-flex rounded-md border border-border p-0.5"
         >
           <span
             aria-hidden="true"
-            className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 w-8 rounded bg-[var(--surface-muted)]"
+            className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 w-8 rounded bg-surface-muted"
             style={{
               visibility: value === 'mixed' ? 'hidden' : 'visible',
               transform:
@@ -473,7 +473,7 @@ export function TextAlignmentControl({
                   size="icon"
                   aria-label={label}
                   aria-pressed={value !== 'mixed' && value === textAlign}
-                  className={`relative z-10 size-8 rounded ${value !== 'mixed' && value === textAlign ? 'text-[var(--foreground)]' : 'text-[var(--foreground-muted)]'}`}
+                  className={`relative z-10 size-8 rounded ${value !== 'mixed' && value === textAlign ? 'text-foreground' : 'text-foreground-muted'}`}
                   onMouseDown={onChangeStart}
                   onClick={() => onChange(textAlign)}
                 >
@@ -528,13 +528,13 @@ export function ArrangeControls({
   onUngroup?: () => void
 }) {
   const item =
-    'flex h-8 items-center justify-center gap-1.5 rounded-[5px] px-2 text-[11px] font-medium text-[var(--foreground-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-40'
+    'flex h-8 items-center justify-center gap-1.5 rounded-[5px] px-2 text-[11px] font-medium text-foreground-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40'
   return (
     <div className="flex items-center gap-2">
       <div
         role="group"
         aria-label="Layer order"
-        className="flex flex-1 items-center justify-between rounded-md border border-[var(--border)] p-0.5"
+        className="flex flex-1 items-center justify-between rounded-md border border-border p-0.5"
       >
         {ARRANGE_ACTIONS.map(({ position, label, hotkey, Icon }) => (
           <ShortcutTip key={position} label={label} hotkey={hotkey}>
@@ -553,7 +553,7 @@ export function ArrangeControls({
         <ShortcutTip label="Ungroup" hotkey="Mod+Shift+G">
           <button
             type="button"
-            className={`${item} border border-[var(--border)]`}
+            className={`${item} border border-border`}
             onClick={onUngroup}
           >
             <Layers size={14} weight="Outline" aria-hidden />
@@ -564,7 +564,7 @@ export function ArrangeControls({
         <ShortcutTip label="Group" hotkey="Mod+G">
           <button
             type="button"
-            className={`${item} border border-[var(--border)]`}
+            className={`${item} border border-border`}
             onClick={onGroup}
             disabled={!canGroup}
           >
@@ -703,7 +703,7 @@ function LineFields({
           value={stroke.style}
           onValueChange={(value) => value && setStroke({ style: value as StrokeKind })}
         >
-          <SelectTrigger aria-label="Line style" className="h-8 w-[7.5rem] text-xs">
+          <SelectTrigger aria-label="Line style" className="h-8 w-30 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -732,7 +732,7 @@ function LineFields({
             >
               <SelectTrigger
                 aria-label={side === 'start' ? 'Start arrowhead' : 'End arrowhead'}
-                className="h-8 w-[4.25rem] gap-1 px-2 text-xs"
+                className="h-8 w-17 gap-1 px-2 text-xs"
               >
                 <LineEndGlyph kind={ends[side]} side={side} />
                 <span className="sr-only">
@@ -785,7 +785,7 @@ function CornerRadiusField({
           onValueChange={([next]) => set(next ?? 0)}
           className="flex-1"
         />
-        <label className="relative w-[4.25rem] shrink-0">
+        <label className="relative w-17 shrink-0">
           <span className="sr-only">Corner radius in pixels</span>
           <Input
             type="number"
@@ -797,7 +797,7 @@ function CornerRadiusField({
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--foreground-muted)]"
+            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-foreground-muted"
           >
             px
           </span>

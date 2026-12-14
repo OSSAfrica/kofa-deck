@@ -111,7 +111,7 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
       ref={root}
       role="region"
       aria-label="Animation timeline"
-      className="kd-fade-in flex max-h-56 shrink-0 flex-col border-t border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)]"
+      className="kd-fade-in flex max-h-56 shrink-0 flex-col border-t border-border bg-surface text-foreground"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && time !== null) {
           event.stopPropagation()
@@ -120,11 +120,11 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
         }
       }}
     >
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-[var(--border)] px-3">
+      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3">
         <button
           type="button"
           aria-label={playing ? 'Pause' : 'Play the slide from the playhead'}
-          className="kd-press grid size-7 place-items-center rounded-md text-[var(--foreground-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="kd-press grid size-7 place-items-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => setPlaying((value) => !value)}
         >
           {playing ? (
@@ -135,12 +135,12 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
         </button>
         <span className="text-[11px] font-medium tabular-nums">
           {formatSeconds(shown)}
-          <span className="text-[var(--foreground-faint)]">
+          <span className="text-foreground-faint">
             {' '}
             / {formatSeconds(end)}
           </span>
         </span>
-        <span className="ml-auto text-[11px] text-[var(--foreground-faint)]">
+        <span className="ml-auto text-[11px] text-foreground-faint">
           {time === null
             ? 'Drag along the timeline to preview'
             : 'Click the canvas or press Esc to edit'}
@@ -151,14 +151,14 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
         <div className="relative flex">
           {/* Names. */}
           <div
-            className="shrink-0 border-r border-[var(--border)]"
+            className="shrink-0 border-r border-border"
             style={{ width: NAME_COLUMN }}
           >
-            <div className="h-6 border-b border-[var(--border)]" />
+            <div className="h-6 border-b border-border" />
             {rows.map((row) => (
               <div
                 key={row.nodeId}
-                className="flex items-center truncate px-3 text-[11px] text-[var(--foreground-muted)]"
+                className="flex items-center truncate px-3 text-[11px] text-foreground-muted"
                 style={{ height: ROW_HEIGHT }}
                 title={row.name}
               >
@@ -173,14 +173,14 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
             className="relative min-w-0 flex-1 cursor-ew-resize touch-none select-none"
             onPointerDown={onPointerDown}
           >
-            <div className="relative h-6 border-b border-[var(--border)]">
+            <div className="relative h-6 border-b border-border">
               {ticks.map((tick) => (
                 <span
                   key={tick}
-                  className="absolute top-0 flex h-full flex-col justify-end pb-0.5 text-[9px] tabular-nums text-[var(--foreground-faint)]"
+                  className="absolute top-0 flex h-full flex-col justify-end pb-0.5 text-[9px] tabular-nums text-foreground-faint"
                   style={{ left: percent(tick) }}
                 >
-                  <span className="h-1.5 w-px bg-[var(--border)]" />
+                  <span className="h-1.5 w-px bg-border" />
                   {tick % 1000 === 0 && tick < end ? (
                     <span className="absolute left-1 top-0.5">{tick / 1000}s</span>
                   ) : null}
@@ -189,7 +189,7 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
               {markers.map((marker) => (
                 <span
                   key={marker.label}
-                  className="absolute top-0 -translate-x-1/2 whitespace-nowrap rounded bg-[var(--surface-muted)] px-1 text-[9px] font-medium leading-[14px] text-[var(--foreground-muted)]"
+                  className="absolute top-0 -translate-x-1/2 whitespace-nowrap rounded bg-surface-muted px-1 text-[9px] font-medium leading-3.5 text-foreground-muted"
                   style={{ left: percent(marker.time), marginTop: 5 }}
                 >
                   {marker.label}
@@ -205,8 +205,8 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
                     className={cn(
                       'absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full',
                       bar.phase === 'enter'
-                        ? 'bg-[var(--motion-enter)]'
-                        : 'bg-[var(--motion-exit)]',
+                        ? 'bg-motion-enter'
+                        : 'bg-motion-exit',
                     )}
                     style={{
                       left: percent(bar.start),
@@ -222,7 +222,7 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
               <span
                 key={`${marker.label}-line`}
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-0 top-6 border-l border-dashed border-[var(--border)]"
+                className="pointer-events-none absolute bottom-0 top-6 border-l border-dashed border-border"
                 style={{ left: percent(marker.time) }}
               />
             ))}
@@ -236,7 +236,7 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
               aria-valuenow={Math.round(shown)}
               aria-valuetext={formatSeconds(shown)}
               className={cn(
-                'absolute bottom-0 top-0 z-10 w-px -translate-x-1/2 bg-[var(--accent)] outline-none',
+                'absolute bottom-0 top-0 z-10 w-px -translate-x-1/2 bg-accent outline-none',
                 'focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ring)_35%,transparent)]',
                 time === null && 'opacity-40',
               )}
@@ -260,7 +260,7 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
                 setScrub(slide.id, Math.min(end, Math.max(0, next)))
               }}
             >
-              <span className="absolute -top-px left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-[2px] bg-[var(--accent)]" />
+              <span className="absolute -top-px left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-xs bg-accent" />
             </div>
           </div>
         </div>

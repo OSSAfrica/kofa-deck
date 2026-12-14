@@ -171,7 +171,7 @@ export function MediaPicker({
       type="button"
       variant={section === name ? 'default' : 'ghost'}
       aria-pressed={section === name}
-      className={`h-9 w-full justify-between px-3 text-left text-sm font-normal ${section === name ? 'bg-[var(--surface-muted)] text-[var(--foreground)] hover:bg-[var(--surface-muted)]' : ''}`}
+      className={`h-9 w-full justify-between px-3 text-left text-sm font-normal ${section === name ? 'bg-surface-muted text-foreground hover:bg-surface-muted' : ''}`}
       onClick={() => {
         setSection(name)
         setQuery('')
@@ -180,14 +180,14 @@ export function MediaPicker({
       <span className="flex min-w-0 items-center gap-2.5">
         <span
           aria-hidden="true"
-          className={`grid size-6 shrink-0 place-items-center rounded-md ${name === 'Stickers' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-muted)] text-[var(--foreground-muted)]'}`}
+          className={`grid size-6 shrink-0 place-items-center rounded-md ${name === 'Stickers' ? 'bg-accent text-white' : 'bg-surface-muted text-foreground-muted'}`}
         >
           {name === 'Images' ? <Gallery size={15} weight="Outline" /> : name[0]}
         </span>
         <span className="truncate">{name}</span>
       </span>
       {soon ? (
-        <span className="rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[9px] text-[var(--foreground-faint)]">
+        <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[9px] text-foreground-faint">
           Soon
         </span>
       ) : null}
@@ -201,7 +201,7 @@ export function MediaPicker({
           <Button
             variant="ghost"
             size="sm"
-            className="font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+            className="font-medium text-foreground-muted hover:text-foreground"
           />
         }
       >
@@ -209,20 +209,20 @@ export function MediaPicker({
         Media
       </DialogTrigger>
       <DialogBackdrop className="kd-backdrop fixed inset-0 z-[80] bg-black/25 backdrop-blur-[2px]" />
-      <DialogContent className="kd-dialog fixed left-1/2 top-1/2 z-[81] grid h-[min(780px,calc(100dvh-36px))] w-[min(1120px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-2xl outline-none">
+      <DialogContent className="kd-dialog fixed left-1/2 top-1/2 z-[81] grid h-[min(780px,calc(100dvh-36px))] w-[min(1120px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-2xl outline-none">
         <DialogTitle className="sr-only">Media library</DialogTitle>
         <DialogDescription className="sr-only">
           Add images and stickers to this slide, or browse media integrations.
         </DialogDescription>
 
-        <aside className="flex min-h-0 flex-col border-r border-[var(--border)] p-3">
-          <p className="px-2 py-2 text-xs font-medium text-[var(--foreground-muted)]">
+        <aside className="flex min-h-0 flex-col border-r border-border p-3">
+          <p className="px-2 py-2 text-xs font-medium text-foreground-muted">
             Library
           </p>
           {sectionButton('Images')}
           {sectionButton('Videos', true)}
 
-          <p className="mt-4 px-2 py-2 text-xs font-medium text-[var(--foreground-muted)]">
+          <p className="mt-4 px-2 py-2 text-xs font-medium text-foreground-muted">
             Integrations
           </p>
           {INTEGRATIONS.map((name) => sectionButton(name, name !== 'Stickers'))}
@@ -258,7 +258,7 @@ export function MediaPicker({
             {message ? (
               <p
                 role={message.startsWith('This image') ? 'alert' : 'status'}
-                className="px-1 text-[10px] text-[var(--foreground-muted)]"
+                className="px-1 text-[10px] text-foreground-muted"
               >
                 {message}
               </p>
@@ -269,11 +269,11 @@ export function MediaPicker({
         <section className="flex min-h-0 flex-col">
           <header className="flex items-center gap-3 p-4 pb-3">
             {section === 'Images' || section === 'Stickers' ? (
-              <label className="flex h-11 min-w-0 flex-1 items-center gap-3 rounded-lg border border-[var(--border)] px-3 focus-within:border-[var(--ring)] focus-within:ring-2 focus-within:ring-[var(--ring)]">
+              <label className="flex h-11 min-w-0 flex-1 items-center gap-3 rounded-lg border border-border px-3 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
                 <Search
                   size={19}
                   weight="Outline"
-                  className="shrink-0 text-[var(--foreground-muted)]"
+                  className="shrink-0 text-foreground-muted"
                 />
                 <Input
                   aria-label={`Search ${section.toLowerCase()}`}
@@ -309,7 +309,7 @@ export function MediaPicker({
           {(section === 'Images' || section === 'Stickers') && (
             <>
               {section === 'Stickers' ? (
-                <p className="px-5 pb-3 text-xs text-[var(--foreground-muted)]">
+                <p className="px-5 pb-3 text-xs text-foreground-muted">
                   Static images and animated GIFs work here. GIF animation is preserved
                   on the slide.
                 </p>
@@ -322,13 +322,13 @@ export function MediaPicker({
                     className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
                   >
                     {Array.from({ length: 8 }, (_, index) => (
-                      <Skeleton key={index} className="aspect-[4/3] rounded-lg" />
+                      <Skeleton key={index} className="aspect-4/3 rounded-lg" />
                     ))}
                   </SkeletonRegion>
                 ) : loadError ? (
                   <p
                     role="alert"
-                    className="py-12 text-center text-sm text-[var(--foreground-muted)]"
+                    className="py-12 text-center text-sm text-foreground-muted"
                   >
                     Your local library could not be opened. Try again in a moment.
                   </p>
@@ -346,8 +346,8 @@ export function MediaPicker({
                     ))}
                   </div>
                 ) : (
-                  <div className="flex min-h-[360px] flex-col items-center justify-center px-8 text-center">
-                    <div className="grid size-20 place-items-center rounded-3xl bg-[var(--surface-muted)] text-[var(--foreground-faint)]">
+                  <div className="flex min-h-90 flex-col items-center justify-center px-8 text-center">
+                    <div className="grid size-20 place-items-center rounded-3xl bg-surface-muted text-foreground-faint">
                       <Gallery size={34} weight="Outline" />
                     </div>
                     <h3 className="mt-6 text-lg font-semibold">
@@ -357,7 +357,7 @@ export function MediaPicker({
                           ? 'No stickers yet'
                           : 'Your image library is empty'}
                     </h3>
-                    <p className="mt-2 max-w-sm text-sm leading-6 text-[var(--foreground-muted)]">
+                    <p className="mt-2 max-w-sm text-sm leading-6 text-foreground-muted">
                       {query
                         ? 'Try a different search.'
                         : section === 'Stickers'
@@ -418,12 +418,12 @@ function MediaAssetCard({
       type="button"
       aria-label={`Add ${asset.name}${animated ? ', animated' : ''}`}
       onClick={onSelect}
-      className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-left outline-none transition hover:border-[var(--ring)] hover:shadow-md focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+      className="group relative aspect-4/3 overflow-hidden rounded-lg border border-border bg-surface-muted text-left outline-none transition hover:border-ring hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring"
     >
       {media.state === 'ready' ? (
         <img src={media.url} alt="" className="size-full object-contain" />
       ) : (
-        <div className="grid size-full place-items-center text-[var(--foreground-faint)]">
+        <div className="grid size-full place-items-center text-foreground-faint">
           <Gallery size={28} weight="Outline" />
         </div>
       )}
@@ -448,11 +448,11 @@ function EmptyIntegration({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8 text-center">
-      <div className="grid size-28 place-items-center rounded-[2rem] bg-[var(--surface-muted)] text-[var(--accent)]">
+      <div className="grid size-28 place-items-center rounded-4xl bg-surface-muted text-accent">
         <Gallery size={52} weight="Outline" />
       </div>
       <h3 className="mt-7 text-xl font-semibold">{title}</h3>
-      <p className="mt-2 max-w-md text-sm leading-6 text-[var(--foreground-muted)]">
+      <p className="mt-2 max-w-md text-sm leading-6 text-foreground-muted">
         {description}
       </p>
     </div>

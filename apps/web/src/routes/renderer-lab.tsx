@@ -59,17 +59,17 @@ function RendererLab() {
   }
 
   return (
-    <main className="min-h-screen bg-[var(--background)] p-6 text-[var(--foreground)] md:p-10">
-      <a href="/" className="text-xs text-[var(--foreground-muted)]">
+    <main className="min-h-screen bg-background p-6 text-foreground md:p-10">
+      <a href="/" className="text-xs text-foreground-muted">
         ← Kofa Deck · Creative Engine Lab
       </a>
       <div className="mt-7 flex flex-wrap items-end gap-4">
         <div className="mr-auto">
-          <p className="font-mono text-[9px] tracking-[.15em] text-[var(--foreground-faint)]">
+          <p className="font-mono text-[9px] tracking-[.15em] text-foreground-faint">
             POC-01 · SHARED DOCUMENT MODEL
           </p>
           <h1 className="font-editorial mt-2 text-3xl">Renderer study</h1>
-          <p className="mt-1 text-xs text-[var(--foreground-muted)]">
+          <p className="mt-1 text-xs text-foreground-muted">
             One scene fixture rendered as DOM or SVG. Geometry commands update the same
             portable document.
           </p>
@@ -87,7 +87,7 @@ function RendererLab() {
         </div>
       </div>
       <div className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1fr)_270px]">
-        <div className="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4 md:p-8">
+        <div className="min-w-0 rounded-lg border border-border bg-surface-muted p-4 md:p-8">
           {mode === 'dom' ? (
             <CanvasRoot
               className="presentation-canvas"
@@ -123,7 +123,7 @@ function RendererLab() {
               onViewportChange={setViewport}
             >
               <CanvasFrame
-                className="mx-auto w-full max-w-[960px] bg-[var(--surface)] shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2"
+                className="mx-auto w-full max-w-240 bg-surface shadow-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-ring focus-visible:outline-offset-2"
                 style={{
                   background: cssFill(document.slides[0]!.background),
                   aspectRatio: `${document.format.width} / ${document.format.height}`,
@@ -158,7 +158,7 @@ function RendererLab() {
                           zIndex: item.transform.zIndex,
                           background: 'transparent',
                         }}
-                        className={`${selected === item.id ? 'cursor-move outline outline-1 outline-[var(--accent)]' : 'cursor-default'}`}
+                        className={`${selected === item.id ? 'cursor-move outline outline-1 outline-accent' : 'cursor-default'}`}
                       >
                         <div className="h-full w-full bg-transparent" />
                         {selected === item.id && (
@@ -168,7 +168,7 @@ function RendererLab() {
                             edge="se"
                             aria-label={`Resize ${item.name} from the bottom right`}
                             onPointerDown={(event) => event.stopPropagation()}
-                            className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-[var(--accent)] shadow"
+                            className="absolute -bottom-1.5 -right-1.5 size-3 rounded-sm border border-white bg-accent shadow"
                           />
                         )}
                       </CanvasBox>
@@ -178,7 +178,7 @@ function RendererLab() {
             </CanvasRoot>
           ) : (
             <div
-              className="mx-auto w-full max-w-[960px] overflow-hidden shadow-sm"
+              className="mx-auto w-full max-w-240 overflow-hidden shadow-sm"
               style={{
                 background: cssFill(document.slides[0]!.background),
                 aspectRatio: `${document.format.width} / ${document.format.height}`,
@@ -198,7 +198,7 @@ function RendererLab() {
               </svg>
             </div>
           )}
-          <p className="mt-3 text-[10px] text-[var(--foreground-faint)]">
+          <p className="mt-3 text-[10px] text-foreground-faint">
             Select and drag objects. Drag empty canvas to pan, scroll to pan, and use
             Control or Command with the wheel to zoom. Focus the canvas for +, − and 0.
           </p>
@@ -217,7 +217,7 @@ function RendererLab() {
               >
                 −
               </Button>
-              <span className="min-w-12 text-center font-mono text-[10px] text-[var(--foreground-muted)]">
+              <span className="min-w-12 text-center font-mono text-[10px] text-foreground-muted">
                 {Math.round(viewport.zoom * 100)}%
               </span>
               <Button
@@ -243,10 +243,10 @@ function RendererLab() {
             </div>
           )}
         </div>
-        <aside className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
+        <aside className="rounded-lg border border-border bg-surface p-4">
           {node ? (
             <>
-              <p className="font-mono text-[9px] tracking-[.15em] text-[var(--foreground-faint)]">
+              <p className="font-mono text-[9px] tracking-[.15em] text-foreground-faint">
                 OBJECT GEOMETRY
               </p>
               <label className="mt-4 block text-xs font-medium">{node.name}</label>
@@ -254,7 +254,7 @@ function RendererLab() {
                 {(['x', 'y', 'width', 'height'] as const).map((key) => (
                   <label
                     key={key}
-                    className="text-[10px] capitalize text-[var(--foreground-muted)]"
+                    className="text-[10px] capitalize text-foreground-muted"
                   >
                     {key}
                     <Input
@@ -266,8 +266,8 @@ function RendererLab() {
                 ))}
               </div>
               {node.type === 'text' && (
-                <div className="mt-5 border-t border-[var(--border)] pt-4">
-                  <label className="block text-[10px] text-[var(--foreground-muted)]">
+                <div className="mt-5 border-t border-border pt-4">
+                  <label className="block text-[10px] text-foreground-muted">
                     Text content
                     <Textarea
                       className="mt-1"
@@ -289,7 +289,7 @@ function RendererLab() {
                     ).map(([key, label, min, step]) => (
                       <label
                         key={key}
-                        className="text-[10px] text-[var(--foreground-muted)]"
+                        className="text-[10px] text-foreground-muted"
                       >
                         {label}
                         <Input
@@ -346,8 +346,8 @@ function RendererLab() {
                   <TextLayoutSummary node={node} />
                 </div>
               )}
-              <div className="mt-5 border-t border-[var(--border)] pt-4">
-                <p className="text-[10px] text-[var(--foreground-muted)]">
+              <div className="mt-5 border-t border-border pt-4">
+                <p className="text-[10px] text-foreground-muted">
                   Document v{document.schemaVersion} · {nodes.length} nodes
                 </p>
                 <Button
@@ -360,7 +360,7 @@ function RendererLab() {
               </div>
             </>
           ) : (
-            <p className="py-2 text-xs leading-5 text-[var(--foreground-muted)]">
+            <p className="py-2 text-xs leading-5 text-foreground-muted">
               Select an object to edit its properties.
             </p>
           )}

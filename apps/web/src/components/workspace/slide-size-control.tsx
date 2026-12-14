@@ -62,7 +62,7 @@ export function SlideSizeControl({
       {selected === 'custom' ? (
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
-            <label className="grid min-w-0 gap-1 text-[11px] text-[var(--foreground-muted)]">
+            <label className="grid min-w-0 gap-1 text-[11px] text-foreground-muted">
               Width
               <Input
                 aria-label="Custom slide width"
@@ -79,7 +79,7 @@ export function SlideSizeControl({
                 className="h-8 text-xs tabular-nums"
               />
             </label>
-            <label className="grid min-w-0 gap-1 text-[11px] text-[var(--foreground-muted)]">
+            <label className="grid min-w-0 gap-1 text-[11px] text-foreground-muted">
               Height
               <Input
                 aria-label="Custom slide height"
@@ -109,12 +109,12 @@ export function SlideSizeControl({
             Apply size
           </Button>
           {!valid ? (
-            <p role="alert" className="text-[11px] text-[var(--destructive)]">
+            <p role="alert" className="text-[11px] text-destructive">
               Use whole pixels from 320 to 7,680 per side, with a maximum slide area of
               33,177,600 px².
             </p>
           ) : null}
-          <p className="text-[11px] text-[var(--foreground-muted)]">
+          <p className="text-[11px] text-foreground-muted">
             Existing slide content scales proportionally and stays centred.
           </p>
         </div>
