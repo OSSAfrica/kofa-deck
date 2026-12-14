@@ -995,6 +995,12 @@ test('a deck with a table round-trips', async () => {
     }),
   )
   assert.equal(isPresentationDocument(deck), true)
+  assert.equal(
+    isPresentationDocument(
+      withImage(table({ bandFill: '#eef4ff', rowHeights: [52, 80] })),
+    ),
+    true,
+  )
   const store = createPresentationStore(createMemoryAdapter())
   await store.save(deck)
   assert.deepEqual((await store.load(rendererFixture.id))?.document, deck)
@@ -1048,6 +1054,9 @@ test('the validator enforces the ADR 0020 table rules', () => {
       table({ textStyle: { ...style, verticalAlign: 'baseline' } }),
     ],
     ['missing borders', table({ borders: undefined })],
+    ['a bad alternating-row colour', table({ bandFill: 'stripes' })],
+    ['row heights that do not match the rows', table({ rowHeights: [40] })],
+    ['a zero row height', table({ rowHeights: [40, 0] })],
   ]
   for (const [name, node] of cases) {
     assert.equal(isPresentationDocument(withImage(node)), false, name)
@@ -1058,6 +1067,15 @@ test('a schema 9 deck opens at schema 10 with its content unchanged', async () =
   const adapter = createMemoryAdapter()
   const v9 = { ...rendererFixture, schemaVersion: 9 } as unknown as VersionedDocument
   await createDocumentStore({ adapter, migrate: createMigrator(9, [], 9) }).save(v9)
+  const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
+  assert.equal(loaded?.migrated, true)
+  assert.deepEqual(loaded?.document, rendererFixture)
+})
+
+test('a schema 10 deck opens at schema 11 with its content unchanged', async () => {
+  const adapter = createMemoryAdapter()
+  const v10 = { ...rendererFixture, schemaVersion: 10 } as unknown as VersionedDocument
+  await createDocumentStore({ adapter, migrate: createMigrator(10, [], 10) }).save(v10)
   const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
   assert.equal(loaded?.migrated, true)
   assert.deepEqual(loaded?.document, rendererFixture)

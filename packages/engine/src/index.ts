@@ -130,7 +130,7 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 10
+  schemaVersion: 11
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -139,7 +139,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 10,
+  schemaVersion: 11,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },

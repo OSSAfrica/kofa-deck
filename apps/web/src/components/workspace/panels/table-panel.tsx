@@ -240,6 +240,17 @@ export function TablePanel({
           onCheckedChange={(banded) => onChange({ ...node, banded })}
         />
       </InlineField>
+      {node.banded ? (
+        <InlineField label="Row color">
+          <ColorPicker
+            className={COLOR_FIELD}
+            label="Alternating row color"
+            // Until a colour is chosen, rows show a light tint of the text colour.
+            value={hex(node.bandFill ?? '', '#f4f4f3')}
+            onChange={(bandFill) => onChange({ ...node, bandFill })}
+          />
+        </InlineField>
+      ) : null}
       <InlineField label="Borders">
         <Switch
           aria-label="Borders"

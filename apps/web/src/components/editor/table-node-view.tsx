@@ -66,10 +66,38 @@ function useFontEpoch() {
 export function useTableLayout(node: TableNode): TableLayout {
   const epoch = useFontEpoch()
   const { width, height } = node.transform
+  // Every field the layout reads, and nothing else, so moving the table
+  // doesn't re-measure it.
+  const { cells, columnWidths, textStyle, header, banded, bandFill, rowHeights } = node
   return useMemo(
-    () => layoutTable(node, { width, height }, tableMeasureFor),
+    () =>
+      layoutTable(
+        {
+          ...node,
+          cells,
+          columnWidths,
+          textStyle,
+          header,
+          banded,
+          bandFill,
+          rowHeights,
+        },
+        { width, height },
+        tableMeasureFor,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [node.cells, node.columnWidths, node.textStyle, node.header, width, height, epoch],
+    [
+      cells,
+      columnWidths,
+      textStyle,
+      header,
+      banded,
+      bandFill,
+      rowHeights,
+      width,
+      height,
+      epoch,
+    ],
   )
 }
 
@@ -165,7 +193,9 @@ export function TableNodeView({
                   lineHeight: `${box?.lineHeight ?? textStyle.fontSize * 1.25}px`,
                   whiteSpace: 'pre',
                   overflow: 'hidden',
-                  background: node.fill === 'transparent' ? undefined : node.fill,
+                  background:
+                    rowLayout?.fill ??
+                    (node.fill === 'transparent' ? undefined : node.fill),
                   backgroundImage:
                     rowLayout && rowLayout.tint > 0
                       ? `linear-gradient(${tintColor(textStyle.color, rowLayout.tint)}, ${tintColor(textStyle.color, rowLayout.tint)})`
@@ -216,13 +246,13 @@ export function TableSvg({ node, layout }: { node: TableNode; layout: TableLayou
     >
       {layout.rows.map((row, index) => (
         <g key={`row-${index}`}>
-          {node.fill !== 'transparent' ? (
+          {(row.fill ?? node.fill) !== 'transparent' ? (
             <rect
               x={0}
               y={row.y}
               width={layout.width}
               height={row.height}
-              fill={node.fill}
+              fill={row.fill ?? node.fill}
             />
           ) : null}
           {row.tint > 0 ? (

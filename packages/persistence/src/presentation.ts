@@ -6,7 +6,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 10
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 11
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -81,6 +81,12 @@ export const presentationMigrations: readonly Migration[] = [
     // makes older builds refuse decks that contain tables.
     from: 9,
     migrate: (document) => ({ ...document, schemaVersion: 10 }),
+  },
+  {
+    // 10 → 11: table row heights and alternating-row colour (ADR 0020
+    // amendment). Both are optional, so existing tables are unchanged.
+    from: 10,
+    migrate: (document) => ({ ...document, schemaVersion: 11 }),
   },
 ]
 
@@ -243,7 +249,18 @@ function isValidTable(value: Record<string, unknown>): boolean {
     textStyle.fontWeight > 1000 ||
     !isTableColor(textStyle.color) ||
     !TABLE_ALIGNS.has(textStyle.textAlign as string) ||
-    !TABLE_VERTICAL_ALIGNS.has(textStyle.verticalAlign as string)
+    !TABLE_VERTICAL_ALIGNS.has(textStyle.verticalAlign as string) ||
+    (value.bandFill !== undefined && !isTableColor(value.bandFill)) ||
+    (value.rowHeights !== undefined &&
+      (!Array.isArray(value.rowHeights) ||
+        value.rowHeights.length !== cells.length ||
+        value.rowHeights.some(
+          (height) =>
+            typeof height !== 'number' ||
+            !Number.isFinite(height) ||
+            height <= 0 ||
+            height > 4000,
+        )))
   )
     return false
   let total = 0

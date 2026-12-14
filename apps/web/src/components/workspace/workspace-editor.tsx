@@ -103,6 +103,8 @@ import {
   insertTableColumn,
   insertTableRow,
   layoutTable,
+  resizeTableColumn,
+  resizeTableRow,
   setTableCell,
   type ChartType,
   type SceneNode,
@@ -3232,6 +3234,52 @@ export function WorkspaceEditor({
                                                     zoom={viewport.zoom}
                                                     onAction={(action) =>
                                                       handleTableStrip(node.id, action)
+                                                    }
+                                                    onResizeStart={() => {
+                                                      editGroup.current = false
+                                                    }}
+                                                    onResizeColumn={(index, width) =>
+                                                      updateTable(
+                                                        node.id,
+                                                        (current) => {
+                                                          const next =
+                                                            resizeTableColumn(
+                                                              current.columnWidths,
+                                                              current.transform.width,
+                                                              index,
+                                                              width,
+                                                            )
+                                                          return {
+                                                            ...current,
+                                                            columnWidths:
+                                                              next.columnWidths,
+                                                            transform: {
+                                                              ...current.transform,
+                                                              width: next.width,
+                                                            },
+                                                          }
+                                                        },
+                                                        'edit',
+                                                      )
+                                                    }
+                                                    onResizeRow={(index, height) =>
+                                                      updateTable(
+                                                        node.id,
+                                                        (current) =>
+                                                          resizeTableRow(
+                                                            current,
+                                                            layoutTable(
+                                                              current,
+                                                              current.transform,
+                                                              tableMeasureFor,
+                                                            ).rows.map(
+                                                              (row) => row.height,
+                                                            ),
+                                                            index,
+                                                            height,
+                                                          ),
+                                                        'edit',
+                                                      )
                                                     }
                                                   />
                                                   {editingCell?.nodeId === node.id ? (

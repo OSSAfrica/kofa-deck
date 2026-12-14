@@ -1,5 +1,6 @@
 import {
   layoutTable,
+  scaleTableRows,
   updateNodeDeep,
   walkNodes,
   type PresentationDocument,
@@ -32,16 +33,27 @@ export function fitChangedTables(
   previous: PresentationDocument,
 ): PresentationDocument {
   if (next === previous) return next
-  const unchanged = new Set<TableNode>(tableNodes(previous))
+  const before = new Map(tableNodes(previous).map((node) => [node.id, node]))
   let fitted = next
   for (const node of tableNodes(next)) {
-    if (unchanged.has(node)) continue
-    const height = fittedTableHeight(node)
-    if (Math.abs(height - node.transform.height) < 0.01) continue
+    const old = before.get(node.id)
+    if (old === node) continue
+    let table = node
+    // The box was resized and the rows have stored heights: scale the rows
+    // with it, from the height they were drawn at.
+    if (
+      old &&
+      node.rowHeights &&
+      node.rowHeights === old.rowHeights &&
+      node.transform.height !== old.transform.height
+    ) {
+      table = scaleTableRows(node, fittedTableHeight(old), node.transform.height)
+    }
+    const height = fittedTableHeight(table)
+    if (table === node && Math.abs(height - node.transform.height) < 0.01) continue
+    const update = { ...table, transform: { ...table.transform, height } }
     fitted = updateNodeDeep(fitted, node.id, (current) =>
-      current.type === 'table'
-        ? { ...current, transform: { ...current.transform, height } }
-        : current,
+      current.type === 'table' ? update : current,
     )
   }
   return fitted

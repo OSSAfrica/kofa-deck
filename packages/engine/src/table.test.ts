@@ -12,6 +12,9 @@ import {
   resizeTableGrid,
   setTableCell,
   shareRowHeights,
+  resizeTableColumn,
+  resizeTableRow,
+  scaleTableRows,
   tableColumnLabel,
   tableRowTint,
   tableTextLength,
@@ -170,4 +173,59 @@ test("the whole table's text is capped too", () => {
     for (let column = 0; column < TABLE_LIMITS.maxColumns; column += 1)
       table = setTableCell(table, row, column, 'x'.repeat(TABLE_LIMITS.maxCellLength))
   assert.equal(tableTextLength(table), TABLE_LIMITS.maxTotalLength)
+})
+
+test("a dragged column changes its width and the table's, not the others", () => {
+  const { columnWidths, width } = resizeTableColumn([0.25, 0.25, 0.5], 400, 0, 200)
+  assert.equal(width, 500)
+  const pixels = columnWidths.map((fraction) => Math.round(fraction * width))
+  assert.deepEqual(pixels, [200, 100, 200])
+  assert.equal(resizeTableColumn([0.5, 0.5], 400, 1, 2).width, 200 + 24)
+})
+
+test('a dragged row keeps its height; the others keep theirs', () => {
+  const table = createTableData(3, 2)
+  const resized = resizeTableRow(table, [60, 60, 60], 1, 90)
+  assert.deepEqual(resized.rowHeights, [60, 90, 60])
+  const layout = layoutTable(resized, { width: 400, height: 180 }, measureFor)
+  assert.deepEqual(
+    layout.rows.map((row) => row.height),
+    [60, 90, 60],
+  )
+  assert.equal(layout.height, 210)
+  const inserted = insertTableRow(resized, 2)
+  assert.deepEqual(inserted.rowHeights, [60, 90, 90, 60])
+  assert.deepEqual(deleteTableRow(inserted, 0).rowHeights, [90, 90, 60])
+  assert.deepEqual(scaleTableRows(resized, 210, 420).rowHeights, [120, 180, 120])
+})
+
+test('a row never draws shorter than its text', () => {
+  const table = setTableCell(
+    createTableData(1, 1),
+    0,
+    0,
+    'one two three four five six seven',
+  )
+  const tiny = resizeTableRow(table, [40], 0, 1)
+  const layout = layoutTable(tiny, { width: 100, height: 40 }, measureFor)
+  assert.ok(layout.rows[0]!.height > 16)
+})
+
+test('alternating rows use their own colour, or a tint lighter than the header', () => {
+  const table = { ...createTableData(5, 1), header: true, banded: true }
+  const tinted = layoutTable(table, { width: 100, height: 250 }, measureFor)
+  assert.deepEqual(
+    tinted.rows.map((row) => row.tint),
+    [0.1, 0, 0.05, 0, 0.05],
+  )
+  const coloured = layoutTable(
+    { ...table, bandFill: '#eef4ff' },
+    { width: 100, height: 250 },
+    measureFor,
+  )
+  assert.deepEqual(
+    coloured.rows.map((row) => row.fill ?? null),
+    [null, null, '#eef4ff', null, '#eef4ff'],
+  )
+  assert.equal(coloured.rows[2]!.tint, 0)
 })

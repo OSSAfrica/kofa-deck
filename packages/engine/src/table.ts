@@ -34,7 +34,21 @@ export type TableData = {
   /** Alternate rows are tinted. */
   banded: boolean
   borders: TableBorders
+  /**
+   * Colour of the alternating rows (schema 11). Without it they are a light
+   * tint of the text colour, lighter than the header's.
+   */
+  bandFill?: string
+  /**
+   * Minimum height of each row, in pixels (schema 11), once the user has
+   * resized a row. Without it, rows share the table's height.
+   */
+  rowHeights?: number[]
 }
+
+/** The smallest a column or a row can be dragged to. */
+export const TABLE_MIN_COLUMN_WIDTH = 24
+export const TABLE_MIN_ROW_HEIGHT = 16
 
 export const TABLE_LIMITS = {
   maxRows: 20,
@@ -132,12 +146,77 @@ export function insertTableRow<T extends TableData>(table: T, index: number): T 
     0,
     table.columnWidths.map(() => ''),
   )
-  return { ...table, cells }
+  if (!table.rowHeights) return { ...table, cells }
+  const rowHeights = [...table.rowHeights]
+  // A new row starts as tall as its neighbour.
+  rowHeights.splice(at, 0, table.rowHeights[Math.max(0, at - 1)] ?? 44)
+  return { ...table, cells, rowHeights }
 }
 
 export function deleteTableRow<T extends TableData>(table: T, index: number): T {
   if (table.cells.length <= 1 || !table.cells[index]) return table
-  return { ...table, cells: table.cells.filter((_, row) => row !== index) }
+  return {
+    ...table,
+    cells: table.cells.filter((_, row) => row !== index),
+    ...(table.rowHeights
+      ? { rowHeights: table.rowHeights.filter((_, row) => row !== index) }
+      : {}),
+  }
+}
+
+/**
+ * Sets one column's width in pixels; the table grows or shrinks by the
+ * difference, and the other columns keep their widths.
+ */
+export function resizeTableColumn(
+  columnWidths: readonly number[],
+  tableWidth: number,
+  index: number,
+  width: number,
+): { columnWidths: number[]; width: number } {
+  const pixels = normalizeColumnWidths(columnWidths).map(
+    (fraction) => fraction * tableWidth,
+  )
+  if (index < 0 || index >= pixels.length)
+    return { columnWidths: [...columnWidths], width: tableWidth }
+  pixels[index] = Math.max(TABLE_MIN_COLUMN_WIDTH, width)
+  const total = pixels.reduce((sum, value) => sum + value, 0)
+  return { columnWidths: normalizeColumnWidths(pixels), width: total }
+}
+
+/**
+ * Sets one row's height in pixels. `current` is every row's drawn height,
+ * which becomes the stored heights on a table's first row resize. A row never
+ * draws shorter than its text.
+ */
+export function resizeTableRow<T extends TableData>(
+  table: T,
+  current: readonly number[],
+  index: number,
+  height: number,
+): T {
+  if (index < 0 || index >= table.cells.length) return table
+  const rowHeights = table.cells.map(
+    (_, row) => table.rowHeights?.[row] ?? current[row] ?? 44,
+  )
+  rowHeights[index] = Math.max(TABLE_MIN_ROW_HEIGHT, height)
+  return { ...table, rowHeights }
+}
+
+/** Scales stored row heights to a new table height, as when the box is resized. */
+export function scaleTableRows<T extends TableData>(
+  table: T,
+  from: number,
+  to: number,
+): T {
+  if (!table.rowHeights || !(from > 0) || !(to > 0) || from === to) return table
+  const factor = to / from
+  return {
+    ...table,
+    rowHeights: table.rowHeights.map((height) =>
+      Math.max(TABLE_MIN_ROW_HEIGHT, height * factor),
+    ),
+  }
 }
 
 /**
@@ -219,7 +298,8 @@ export type TableLayout = {
   height: number
   padding: number
   columns: { x: number; width: number }[]
-  rows: { y: number; height: number; tint: number }[]
+  /** `fill`, when set, replaces the table fill for that row (alternating rows). */
+  rows: { y: number; height: number; tint: number; fill?: string }[]
   cells: TableCellLayout[]
 }
 
@@ -241,10 +321,16 @@ export function tableCellTextStyle(table: TableData, row: number): TextStyle {
   }
 }
 
+/** Whether a row is one of the alternating (banded) rows. */
+export function isBandedRow(table: TableData, row: number) {
+  if (!table.banded || (table.header && row === 0)) return false
+  const bodyRow = table.header ? row - 1 : row
+  return bodyRow % 2 === 1
+}
+
 export function tableRowTint(table: TableData, row: number) {
   if (table.header && row === 0) return HEADER_TINT
-  const bodyRow = table.header ? row - 1 : row
-  return table.banded && bodyRow % 2 === 1 ? BAND_TINT : 0
+  return isBandedRow(table, row) && !table.bandFill ? BAND_TINT : 0
 }
 
 /**
@@ -311,8 +397,18 @@ export function layoutTable(
       Math.max(0, ...cells.map(({ layout }) => layout.contentHeight)) + padding * 2,
   )
   let y = 0
-  const rows = shareRowHeights(contentHeights, box.height).map((height, row) => {
-    const entry = { y, height, tint: tableRowTint(table, row) }
+  const heights = table.rowHeights
+    ? contentHeights.map((needed, row) =>
+        Math.max(needed, table.rowHeights?.[row] ?? 0),
+      )
+    : shareRowHeights(contentHeights, box.height)
+  const rows = heights.map((height, row) => {
+    const entry = {
+      y,
+      height,
+      tint: tableRowTint(table, row),
+      ...(isBandedRow(table, row) && table.bandFill ? { fill: table.bandFill } : {}),
+    }
     y += height
     return entry
   })

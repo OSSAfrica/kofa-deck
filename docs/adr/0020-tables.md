@@ -85,3 +85,29 @@ browser APIs.
   its caption and the first row marked as column headers when Header is on.
 - The engine layout depends on a text measurer supplied by each renderer, as
   text layout does today.
+
+## Amendment: resizing rows and columns, and alternating-row colour (schema 11)
+
+- Date: 2026-12-14
+- Status: Accepted
+
+At the user's request, after the first slice shipped at schema 10:
+
+- **Columns resize one at a time.** A divider on each column's right edge,
+  across the strip and the table, sets that column's width. The table grows
+  or shrinks by the difference, and the other columns keep their widths. The
+  document keeps storing `columnWidths` as fractions, with the node width.
+- **Rows resize one at a time.** A divider on each row's bottom edge sets that
+  row's height. A table's first row resize stores an optional `rowHeights`
+  (pixels, one per row) taken from the drawn rows. Stored heights are
+  minimums, so a row still grows to fit its text, and the table's height is
+  the sum of its rows. Resizing the whole table's box scales the stored heights.
+  Inserting a row copies its neighbour's height; deleting a row removes it.
+- Dividers are separators: the arrow keys resize by 8 px, or 1 px with Shift.
+  Each drag or key press is one undo step.
+- **Alternating rows** are tinted in the text colour at 5%, lighter than the
+  header's 10%, or painted with an optional `bandFill` colour chosen in the
+  Design panel.
+- **Schema 11**, with an identity migration from schema 10. Both fields are
+  optional; the save guard checks `bandFill` is a colour and `rowHeights` has
+  one finite positive height (at most 4,000 px) per row.

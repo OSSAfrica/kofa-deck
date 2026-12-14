@@ -31,10 +31,17 @@ export function TableStrips({
   layout,
   zoom,
   onAction,
+  onResizeStart,
+  onResizeColumn,
+  onResizeRow,
 }: {
   layout: TableLayout
   zoom: number
   onAction: (action: TableStripAction) => void
+  /** A resize drag or key press starts; the edits that follow are one undo step. */
+  onResizeStart: () => void
+  onResizeColumn: (index: number, width: number) => void
+  onResizeRow: (index: number, height: number) => void
 }) {
   const unit = 1 / Math.max(0.05, zoom)
   const strip = STRIP * unit
@@ -46,6 +53,40 @@ export function TableStrips({
 
   return (
     <>
+      {layout.columns.map((column, index) => (
+        <ResizeDivider
+          key={`column-edge-${index}`}
+          orientation="vertical"
+          label={`Resize column ${tableColumnLabel(index)}`}
+          value={column.width}
+          unit={unit}
+          style={{
+            left: column.x + column.width - 4 * unit,
+            top: -(strip + gap),
+            width: 8 * unit,
+            height: layout.height + strip + gap,
+          }}
+          onStart={onResizeStart}
+          onResize={(width) => onResizeColumn(index, width)}
+        />
+      ))}
+      {layout.rows.map((row, index) => (
+        <ResizeDivider
+          key={`row-edge-${index}`}
+          orientation="horizontal"
+          label={`Resize row ${index + 1}`}
+          value={row.height}
+          unit={unit}
+          style={{
+            left: -(strip + gap),
+            top: row.y + row.height - 4 * unit,
+            width: layout.width + strip + gap,
+            height: 8 * unit,
+          }}
+          onStart={onResizeStart}
+          onResize={(height) => onResizeRow(index, height)}
+        />
+      ))}
       {layout.columns.map((column, index) => (
         <Menu
           key={`column-${index}`}
@@ -154,5 +195,89 @@ export function TableStrips({
         </Menu>
       ))}
     </>
+  )
+}
+
+/**
+ * A draggable edge between columns or rows. Dragging (or the arrow keys)
+ * sets the column's width or the row's height, in slide pixels.
+ */
+function ResizeDivider({
+  orientation,
+  label,
+  value,
+  unit,
+  style,
+  onStart,
+  onResize,
+}: {
+  orientation: 'vertical' | 'horizontal'
+  label: string
+  value: number
+  /** Slide pixels per screen pixel. */
+  unit: number
+  style: React.CSSProperties
+  onStart: () => void
+  onResize: (value: number) => void
+}) {
+  const vertical = orientation === 'vertical'
+  return (
+    <div
+      role="separator"
+      aria-orientation={orientation}
+      aria-label={label}
+      aria-valuenow={Math.round(value)}
+      tabIndex={0}
+      className={cn(
+        'group absolute z-30 flex touch-none items-center justify-center outline-none',
+        vertical ? 'cursor-col-resize' : 'cursor-row-resize',
+      )}
+      style={style}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        event.stopPropagation()
+        event.preventDefault()
+        const target = event.currentTarget
+        target.setPointerCapture(event.pointerId)
+        const start = vertical ? event.clientX : event.clientY
+        const from = value
+        onStart()
+        const move = (moveEvent: PointerEvent) => {
+          const now = vertical ? moveEvent.clientX : moveEvent.clientY
+          onResize(from + (now - start) * unit)
+        }
+        const end = () => {
+          target.removeEventListener('pointermove', move)
+          target.removeEventListener('pointerup', end)
+          target.removeEventListener('pointercancel', end)
+        }
+        target.addEventListener('pointermove', move)
+        target.addEventListener('pointerup', end)
+        target.addEventListener('pointercancel', end)
+      }}
+      onKeyDown={(event) => {
+        const grow = vertical ? 'ArrowRight' : 'ArrowDown'
+        const shrink = vertical ? 'ArrowLeft' : 'ArrowUp'
+        if (event.key !== grow && event.key !== shrink) return
+        event.preventDefault()
+        event.stopPropagation()
+        const step = event.shiftKey ? 1 : 8
+        onStart()
+        onResize(value + (event.key === grow ? step : -step))
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'rounded-full bg-[var(--accent)] opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100',
+        )}
+        style={
+          vertical
+            ? { width: 2 * unit, height: '100%' }
+            : { height: 2 * unit, width: '100%' }
+        }
+      />
+    </div>
   )
 }
