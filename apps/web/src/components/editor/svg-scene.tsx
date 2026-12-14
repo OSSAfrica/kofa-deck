@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import type { ImageNode, SceneNode } from '@kofa/engine'
 import { SvgText } from '@/components/editor/text-renderers'
+import { ChartNodeView } from '@/components/editor/chart-node-view'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeArtwork, shadowFilter, shapeViewBox } from './shape-artwork'
 import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
@@ -16,14 +17,21 @@ import { renderNodeChartSvg } from '@/lib/charts/chart-definition'
 export function SvgScene({
   nodes,
   onSelectNode,
+  animateCharts = false,
 }: {
   nodes: readonly SceneNode[]
   onSelectNode?: (nodeId: string) => void
+  animateCharts?: boolean
 }) {
   return (
     <>
       {paintOrder(nodes).map((node) => (
-        <SvgSceneNode key={node.id} node={node} onSelectNode={onSelectNode} />
+        <SvgSceneNode
+          key={node.id}
+          node={node}
+          onSelectNode={onSelectNode}
+          animateCharts={animateCharts}
+        />
       ))}
     </>
   )
@@ -41,9 +49,11 @@ function aboutCentre(rotation: number, scale: number, cx: number, cy: number) {
 export const SvgSceneNode = memo(function SvgSceneNode({
   node,
   onSelectNode,
+  animateCharts = false,
 }: {
   node: SceneNode
   onSelectNode?: (nodeId: string) => void
+  animateCharts?: boolean
 }) {
   if (!node.visible) return null
   const { x, y, width, height, rotation, opacity } = node.transform
@@ -67,7 +77,11 @@ export const SvgSceneNode = memo(function SvgSceneNode({
         }
         className={onSelectNode ? 'cursor-pointer' : undefined}
       >
-        <SvgScene nodes={node.children} onSelectNode={onSelectNode} />
+        <SvgScene
+          nodes={node.children}
+          onSelectNode={onSelectNode}
+          animateCharts={animateCharts}
+        />
       </g>
     )
   }
@@ -113,6 +127,30 @@ export const SvgSceneNode = memo(function SvgSceneNode({
   }
 
   if (node.type === 'chart') {
+    if (animateCharts && opacity > 0 && node.reveal !== 'none') {
+      return (
+        <foreignObject
+          x={x}
+          y={y}
+          width={width}
+          height={height}
+          opacity={opacity}
+          transform={rotate}
+          onClick={
+            onSelectNode
+              ? (event) => {
+                  event.stopPropagation()
+                  onSelectNode(node.id)
+                }
+              : undefined
+          }
+        >
+          <div style={{ width: '100%', height: '100%', pointerEvents: 'none' }}>
+            <ChartNodeView node={node} animated />
+          </div>
+        </foreignObject>
+      )
+    }
     return (
       <svg
         x={x}

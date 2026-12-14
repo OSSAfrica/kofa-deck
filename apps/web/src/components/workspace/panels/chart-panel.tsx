@@ -16,6 +16,8 @@ const CHART_TYPES: { value: ChartType; label: string }[] = [
   { value: 'bar', label: 'Bar' },
   { value: 'line', label: 'Line' },
   { value: 'area', label: 'Area' },
+  { value: 'pie', label: 'Pie' },
+  { value: 'donut', label: 'Donut' },
 ]
 
 export function ChartPanel({
@@ -58,6 +60,54 @@ export function ChartPanel({
                   {type.label}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        {['column', 'bar', 'area'].includes(node.chartType) ? (
+          <Field label="Series layout">
+            <Select
+              value={node.layout ?? 'grouped'}
+              onValueChange={(value) =>
+                update({ layout: value as ChartNode['layout'] })
+              }
+            >
+              <SelectTrigger aria-label="Series layout" className="h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="grouped">Grouped</SelectItem>
+                <SelectItem value="stacked">Stacked</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : null}
+        {node.chartType === 'line' ? (
+          <Field label="Points">
+            <Select
+              value={node.showPoints === false ? 'hidden' : 'visible'}
+              onValueChange={(value) => update({ showPoints: value === 'visible' })}
+            >
+              <SelectTrigger aria-label="Line points" className="h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="visible">Show points</SelectItem>
+                <SelectItem value="hidden">Hide points</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : null}
+        <Field label="Entrance reveal">
+          <Select
+            value={node.reveal ?? 'staggered'}
+            onValueChange={(value) => update({ reveal: value as ChartNode['reveal'] })}
+          >
+            <SelectTrigger aria-label="Chart entrance reveal" className="h-9 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="staggered">Animate marks</SelectItem>
+              <SelectItem value="none">No chart reveal</SelectItem>
             </SelectContent>
           </Select>
         </Field>

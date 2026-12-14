@@ -6,7 +6,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 8
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 9
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -69,6 +69,12 @@ export const presentationMigrations: readonly Migration[] = [
     // 7 → 8: editable chart nodes (ADR 0018). Existing content is unchanged.
     from: 7,
     migrate: (document) => ({ ...document, schemaVersion: 8 }),
+  },
+  {
+    // 8 → 9: chart variants and reveal settings (ADR 0019). New options have
+    // defaults in the renderer, so existing chart data remains unchanged.
+    from: 8,
+    migrate: (document) => ({ ...document, schemaVersion: 9 }),
   },
 ]
 
@@ -185,7 +191,9 @@ function isValidImage(value: Record<string, unknown>): boolean {
   )
 }
 
-const CHART_TYPES = new Set(['column', 'bar', 'line', 'area'])
+const CHART_TYPES = new Set(['column', 'bar', 'line', 'area', 'pie', 'donut'])
+const CHART_LAYOUTS = new Set(['grouped', 'stacked'])
+const CHART_REVEALS = new Set(['staggered', 'none'])
 const CHART_VALUE_FORMATS = new Set(['none', 'number', 'currency', 'percentage'])
 const HEX_COLOR = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i
 
@@ -195,6 +203,9 @@ function isValidChart(value: Record<string, unknown>): boolean {
     typeof value.title !== 'string' ||
     typeof value.categoryLabel !== 'string' ||
     typeof value.valueLabel !== 'string' ||
+    (value.layout !== undefined && !CHART_LAYOUTS.has(value.layout as string)) ||
+    (value.showPoints !== undefined && typeof value.showPoints !== 'boolean') ||
+    (value.reveal !== undefined && !CHART_REVEALS.has(value.reveal as string)) ||
     (value.valueFormat !== undefined &&
       !CHART_VALUE_FORMATS.has(value.valueFormat as string)) ||
     !Array.isArray(value.categories) ||
@@ -202,6 +213,12 @@ function isValidChart(value: Record<string, unknown>): boolean {
     value.categories.length > 100 ||
     value.categories.some((category) => typeof category !== 'string') ||
     new Set(value.categories).size !== value.categories.length ||
+    (value.categoryColors !== undefined &&
+      (!Array.isArray(value.categoryColors) ||
+        value.categoryColors.length !== value.categories.length ||
+        value.categoryColors.some(
+          (color) => typeof color !== 'string' || !HEX_COLOR.test(color),
+        ))) ||
     !Array.isArray(value.series) ||
     value.series.length < 1 ||
     value.series.length > 8

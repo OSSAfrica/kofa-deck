@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ColorPicker } from '@/components/ui/color-picker'
-import { parseChartCsv } from '@/lib/charts/chart-definition'
+import { CATEGORY_COLORS, parseChartCsv } from '@/lib/charts/chart-definition'
 
 const FORMATS: { value: ChartValueFormat; label: string }[] = [
   { value: 'none', label: 'None' },
@@ -25,10 +25,12 @@ export function ChartDataPanel({
   node,
   onChange,
   onClose,
+  onToggleMaximize,
 }: {
   node: ChartNode
   onChange: (node: ChartNode) => void
   onClose: () => void
+  onToggleMaximize: (maximized: boolean) => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [maximized, setMaximized] = useState(false)
@@ -39,7 +41,13 @@ export function ChartDataPanel({
     if (!file) return
     try {
       const imported = parseChartCsv(await file.text(), file.name)
-      update({ categories: imported.categories, series: imported.series })
+      update({
+        categories: imported.categories,
+        series: imported.series,
+        categoryColors: imported.categories.map(
+          (_, index) => CATEGORY_COLORS[index % CATEGORY_COLORS.length]!,
+        ),
+      })
       setMessage('')
     } catch (error) {
       setMessage(
@@ -52,7 +60,7 @@ export function ChartDataPanel({
   return (
     <section
       aria-label="Chart data editor"
-      className={`flex shrink-0 flex-col border-t border-[var(--border)] bg-[var(--surface)] ${maximized ? 'h-[min(55vh,520px)]' : 'h-64'}`}
+      className="flex h-full min-h-0 flex-col bg-[var(--surface)]"
     >
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[var(--border)] px-4">
         <h2 className="text-sm font-semibold">Edit data</h2>
@@ -97,7 +105,11 @@ export function ChartDataPanel({
             variant="ghost"
             size="sm"
             aria-pressed={maximized}
-            onClick={() => setMaximized(!maximized)}
+            onClick={() => {
+              const next = !maximized
+              setMaximized(next)
+              onToggleMaximize(next)
+            }}
           >
             {maximized ? 'Restore' : 'Maximize'}
           </Button>
@@ -197,18 +209,40 @@ export function ChartDataPanel({
                   {index + 1}
                 </th>
                 <td className="border-r border-[var(--border)] p-1">
-                  <CategoryInput
-                    index={index}
-                    value={category}
-                    categories={node.categories}
-                    onCommit={(next) =>
-                      update({
-                        categories: node.categories.map((item, at) =>
-                          at === index ? next : item,
-                        ),
-                      })
-                    }
-                  />
+                  <div className="flex items-center gap-1">
+                    {node.chartType === 'pie' || node.chartType === 'donut' ? (
+                      <ColorPicker
+                        compact
+                        label={`${category} slice color`}
+                        value={
+                          node.categoryColors?.[index] ??
+                          CATEGORY_COLORS[index % CATEGORY_COLORS.length]!
+                        }
+                        onChange={(color) =>
+                          update({
+                            categoryColors: node.categories.map((_, at) =>
+                              at === index
+                                ? color
+                                : (node.categoryColors?.[at] ??
+                                  CATEGORY_COLORS[at % CATEGORY_COLORS.length]!),
+                            ),
+                          })
+                        }
+                      />
+                    ) : null}
+                    <CategoryInput
+                      index={index}
+                      value={category}
+                      categories={node.categories}
+                      onCommit={(next) =>
+                        update({
+                          categories: node.categories.map((item, at) =>
+                            at === index ? next : item,
+                          ),
+                        })
+                      }
+                    />
+                  </div>
                 </td>
                 {node.series.map((series) => (
                   <td key={series.id} className="border-r border-[var(--border)] p-1">
@@ -241,6 +275,9 @@ export function ChartDataPanel({
                     onClick={() =>
                       update({
                         categories: node.categories.filter((_, at) => at !== index),
+                        categoryColors: node.categoryColors?.filter(
+                          (_, at) => at !== index,
+                        ),
                         series: node.series.map((series) => ({
                           ...series,
                           values: series.values.filter((_, at) => at !== index),
@@ -266,6 +303,16 @@ export function ChartDataPanel({
                         categories: [
                           ...node.categories,
                           `Item ${node.categories.length + 1}`,
+                        ],
+                        categoryColors: [
+                          ...(node.categoryColors ??
+                            node.categories.map(
+                              (_, index) =>
+                                CATEGORY_COLORS[index % CATEGORY_COLORS.length]!,
+                            )),
+                          CATEGORY_COLORS[
+                            node.categories.length % CATEGORY_COLORS.length
+                          ]!,
                         ],
                         series: node.series.map((series) => ({
                           ...series,

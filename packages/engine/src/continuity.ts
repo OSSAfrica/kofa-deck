@@ -461,10 +461,13 @@ function nonInterpolable(
   if (from.type === 'chart' && to.type === 'chart') {
     if (
       from.chartType !== to.chartType ||
+      from.layout !== to.layout ||
+      from.showPoints !== to.showPoints ||
       from.title !== to.title ||
       from.categoryLabel !== to.categoryLabel ||
       from.valueLabel !== to.valueLabel ||
       JSON.stringify(from.categories) !== JSON.stringify(to.categories) ||
+      JSON.stringify(from.categoryColors) !== JSON.stringify(to.categoryColors) ||
       JSON.stringify(from.series) !== JSON.stringify(to.series)
     ) {
       differs.push('chartData')

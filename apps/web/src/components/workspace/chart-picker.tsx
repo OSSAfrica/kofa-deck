@@ -13,6 +13,7 @@ import {
 import { Chart as ChartIcon, ClipboardImport } from 'reicon-react'
 import { useRef, useState } from 'react'
 import {
+  CATEGORY_COLORS,
   DEFAULT_CHART_CATEGORIES,
   DEFAULT_CHART_SERIES,
   parseChartCsv,
@@ -20,24 +21,134 @@ import {
 
 type ChartSelection = Pick<
   ChartNode,
-  'chartType' | 'title' | 'categories' | 'series' | 'categoryLabel' | 'valueLabel'
+  | 'chartType'
+  | 'title'
+  | 'categories'
+  | 'series'
+  | 'categoryLabel'
+  | 'valueLabel'
+  | 'layout'
+  | 'showPoints'
+  | 'categoryColors'
 >
 
 const OPTIONS: {
   type: ChartType
   name: string
-  family: 'Column & bar charts' | 'Line & area charts'
+  family: 'Column & bar charts' | 'Line & area charts' | 'Pie & donut charts'
   preview: number
+  layout?: 'grouped' | 'stacked'
+  showPoints?: boolean
+  seriesCount: 1 | 2
 }[] = [
-  { type: 'column', name: 'Column chart', family: 'Column & bar charts', preview: 0 },
+  {
+    type: 'column',
+    name: 'Column chart',
+    family: 'Column & bar charts',
+    preview: 0,
+    seriesCount: 1,
+  },
+  {
+    type: 'column',
+    name: 'Grouped columns',
+    family: 'Column & bar charts',
+    preview: 1,
+    layout: 'grouped',
+    seriesCount: 2,
+  },
+  {
+    type: 'column',
+    name: 'Stacked columns',
+    family: 'Column & bar charts',
+    preview: 2,
+    layout: 'stacked',
+    seriesCount: 2,
+  },
   {
     type: 'bar',
-    name: 'Horizontal bar chart',
+    name: 'Bar chart',
     family: 'Column & bar charts',
     preview: 3,
+    seriesCount: 1,
   },
-  { type: 'line', name: 'Line chart', family: 'Line & area charts', preview: 6 },
-  { type: 'area', name: 'Area chart', family: 'Line & area charts', preview: 10 },
+  {
+    type: 'bar',
+    name: 'Grouped bars',
+    family: 'Column & bar charts',
+    preview: 4,
+    layout: 'grouped',
+    seriesCount: 2,
+  },
+  {
+    type: 'bar',
+    name: 'Stacked bars',
+    family: 'Column & bar charts',
+    preview: 5,
+    layout: 'stacked',
+    seriesCount: 2,
+  },
+  {
+    type: 'line',
+    name: 'Line chart',
+    family: 'Line & area charts',
+    preview: 6,
+    showPoints: false,
+    seriesCount: 1,
+  },
+  {
+    type: 'line',
+    name: 'Line with points',
+    family: 'Line & area charts',
+    preview: 7,
+    showPoints: true,
+    seriesCount: 1,
+  },
+  {
+    type: 'line',
+    name: 'Multiple lines',
+    family: 'Line & area charts',
+    preview: 8,
+    showPoints: false,
+    seriesCount: 2,
+  },
+  {
+    type: 'line',
+    name: 'Multiple lines with points',
+    family: 'Line & area charts',
+    preview: 9,
+    showPoints: true,
+    seriesCount: 2,
+  },
+  {
+    type: 'area',
+    name: 'Area chart',
+    family: 'Line & area charts',
+    preview: 10,
+    layout: 'grouped',
+    seriesCount: 1,
+  },
+  {
+    type: 'area',
+    name: 'Stacked area',
+    family: 'Line & area charts',
+    preview: 11,
+    layout: 'stacked',
+    seriesCount: 2,
+  },
+  {
+    type: 'pie',
+    name: 'Pie chart',
+    family: 'Pie & donut charts',
+    preview: 12,
+    seriesCount: 1,
+  },
+  {
+    type: 'donut',
+    name: 'Donut chart',
+    family: 'Pie & donut charts',
+    preview: 13,
+    seriesCount: 1,
+  },
 ]
 
 function MiniChart({ index }: { index: number }) {
@@ -53,6 +164,35 @@ function MiniChart({ index }: { index: number }) {
       strokeLinecap="round"
     />
   )
+  if (index >= 12) {
+    const segments = [
+      { start: -90, end: 30, color: purple },
+      { start: 30, end: 135, color: orange },
+      { start: 135, end: 225, color: violet },
+      { start: 225, end: 270, color: '#4ab8a4' },
+    ]
+    const arc = (start: number, end: number) => {
+      const point = (angle: number) => {
+        const radians = (angle * Math.PI) / 180
+        return [60 + Math.cos(radians) * 30, 44 + Math.sin(radians) * 30]
+      }
+      const [sx, sy] = point(start)
+      const [ex, ey] = point(end)
+      return `M60 44 L${sx} ${sy} A30 30 0 0 1 ${ex} ${ey} Z`
+    }
+    return (
+      <svg viewBox="0 0 120 88" aria-hidden="true" className="size-full">
+        {segments.map((segment) => (
+          <path
+            key={segment.start}
+            d={arc(segment.start, segment.end)}
+            fill={segment.color}
+          />
+        ))}
+        {index === 13 ? <circle cx="60" cy="44" r="13" fill="white" /> : null}
+      </svg>
+    )
+  }
   if (index <= 5) {
     const horizontal = index >= 3
     const grouped = index === 1 || index === 4
@@ -174,14 +314,23 @@ export function ChartPicker({
   const [message, setMessage] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const select = (type: ChartType) => {
+  const select = (option: (typeof OPTIONS)[number]) => {
     onSelect({
-      chartType: type,
-      title: 'Chart title',
+      chartType: option.type,
+      title: option.name,
       categoryLabel: 'Category',
       valueLabel: 'Value',
       categories: [...DEFAULT_CHART_CATEGORIES],
-      series: DEFAULT_CHART_SERIES.map((series) => ({
+      layout: option.layout ?? 'grouped',
+      ...(option.type === 'pie' || option.type === 'donut'
+        ? {
+            categoryColors: [
+              ...CATEGORY_COLORS.slice(0, DEFAULT_CHART_CATEGORIES.length),
+            ],
+          }
+        : {}),
+      ...(option.showPoints === undefined ? {} : { showPoints: option.showPoints }),
+      series: DEFAULT_CHART_SERIES.slice(0, option.seriesCount).map((series) => ({
         ...series,
         values: [...series.values],
       })),
@@ -284,7 +433,7 @@ export function ChartPicker({
                   <button
                     key={`${option.preview}`}
                     type="button"
-                    onClick={() => select(option.type)}
+                    onClick={() => select(option)}
                     className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition hover:border-[var(--ring)] hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                   >
                     <span className="block aspect-[1.35]">
@@ -308,7 +457,31 @@ export function ChartPicker({
                   <button
                     key={`${option.preview}`}
                     type="button"
-                    onClick={() => select(option.type)}
+                    onClick={() => select(option)}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition hover:border-[var(--ring)] hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  >
+                    <span className="block aspect-[1.35]">
+                      <MiniChart index={option.preview} />
+                    </span>
+                    <span className="mt-2 block text-xs font-medium">
+                      {option.name}
+                    </span>
+                  </button>
+                ),
+              )}
+            </div>
+          </section>
+          <section aria-labelledby="chart-pie-heading" className="mt-8 space-y-4">
+            <h2 id="chart-pie-heading" className="text-sm font-semibold">
+              Pie &amp; donut charts
+            </h2>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {OPTIONS.filter((option) => option.family === 'Pie & donut charts').map(
+                (option) => (
+                  <button
+                    key={option.preview}
+                    type="button"
+                    onClick={() => select(option)}
                     className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition hover:border-[var(--ring)] hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                   >
                     <span className="block aspect-[1.35]">

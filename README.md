@@ -62,7 +62,7 @@ Offline support registers only in production builds, so try it with `build` and 
 A pnpm workspace (no Turborepo):
 
 - **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage. It covers:
-  - the versioned document model (schema 8: nested groups, styled text and lists, shapes and sticky notes, images, editable charts, animation timelines and per-slide transitions);
+  - the versioned document model (schema 9: nested groups, styled text and lists, shapes and sticky notes, images, editable charts, animation timelines and per-slide transitions);
   - editing commands and undo history;
   - text layout;
   - the scene graph (world and local space, group and ungroup, hit-testing);
@@ -74,26 +74,27 @@ A pnpm workspace (no Turborepo):
 
 Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 
-| ADR                                                       | Decision                                      | Status   |
-| --------------------------------------------------------- | --------------------------------------------- | -------- |
-| [0001](docs/adr/0001-browser-first-engine-lab.md)         | Browser-first engine lab                      | Accepted |
-| [0002](docs/adr/0002-shared-text-layout-for-renderers.md) | Shared text layout for renderers              | Accepted |
-| [0003](docs/adr/0003-deterministic-motion-timeline.md)    | Deterministic motion timeline                 | Accepted |
-| [0004](docs/adr/0004-local-persistence-and-recovery.md)   | Local persistence and recovery                | Accepted |
-| [0005](docs/adr/0005-cross-slide-continuity.md)           | Cross-slide continuity (Smart move)           | Accepted |
-| [0006](docs/adr/0006-offline-app-loading.md)              | Offline app loading and update prompt         | Accepted |
-| [0007](docs/adr/0007-rich-text-runs-and-fonts.md)         | Rich text runs and fonts                      | Accepted |
-| [0008](docs/adr/0008-nested-groups.md)                    | Nested groups                                 | Accepted |
-| [0009](docs/adr/0009-slide-animation-authoring.md)        | Slide animation authoring                     | Accepted |
-| [0010](docs/adr/0010-font-delivery.md)                    | Font delivery                                 | Accepted |
-| [0011](docs/adr/0011-lists-transitions-exit-and-scale.md) | Lists, per-slide transitions, exits and scale | Accepted |
-| [0012](docs/adr/0012-simple-by-default-editor.md)         | Simple-by-default editor                      | Accepted |
-| [0013](docs/adr/0013-home-screen-and-multiple-decks.md)   | Home screen and multiple decks                | Accepted |
-| [0014](docs/adr/0014-images.md)                           | Images and local asset storage                | Accepted |
-| [0015](docs/adr/0015-alignment-guides-and-snapping.md)    | Alignment guides and snapping                 | Accepted |
-| [0016](docs/adr/0016-pdf-export.md)                       | PDF and image export                          | Accepted |
-| [0017](docs/adr/0017-shape-library-and-properties.md)     | Shape library and sticky-note properties      | Accepted |
-| [0018](docs/adr/0018-editable-charts.md)                  | Editable charts                               | Accepted |
+| ADR                                                          | Decision                                      | Status   |
+| ------------------------------------------------------------ | --------------------------------------------- | -------- |
+| [0001](docs/adr/0001-browser-first-engine-lab.md)            | Browser-first engine lab                      | Accepted |
+| [0002](docs/adr/0002-shared-text-layout-for-renderers.md)    | Shared text layout for renderers              | Accepted |
+| [0003](docs/adr/0003-deterministic-motion-timeline.md)       | Deterministic motion timeline                 | Accepted |
+| [0004](docs/adr/0004-local-persistence-and-recovery.md)      | Local persistence and recovery                | Accepted |
+| [0005](docs/adr/0005-cross-slide-continuity.md)              | Cross-slide continuity (Smart move)           | Accepted |
+| [0006](docs/adr/0006-offline-app-loading.md)                 | Offline app loading and update prompt         | Accepted |
+| [0007](docs/adr/0007-rich-text-runs-and-fonts.md)            | Rich text runs and fonts                      | Accepted |
+| [0008](docs/adr/0008-nested-groups.md)                       | Nested groups                                 | Accepted |
+| [0009](docs/adr/0009-slide-animation-authoring.md)           | Slide animation authoring                     | Accepted |
+| [0010](docs/adr/0010-font-delivery.md)                       | Font delivery                                 | Accepted |
+| [0011](docs/adr/0011-lists-transitions-exit-and-scale.md)    | Lists, per-slide transitions, exits and scale | Accepted |
+| [0012](docs/adr/0012-simple-by-default-editor.md)            | Simple-by-default editor                      | Accepted |
+| [0013](docs/adr/0013-home-screen-and-multiple-decks.md)      | Home screen and multiple decks                | Accepted |
+| [0014](docs/adr/0014-images.md)                              | Images and local asset storage                | Accepted |
+| [0015](docs/adr/0015-alignment-guides-and-snapping.md)       | Alignment guides and snapping                 | Accepted |
+| [0016](docs/adr/0016-pdf-export.md)                          | PDF and image export                          | Accepted |
+| [0017](docs/adr/0017-shape-library-and-properties.md)        | Shape library and sticky-note properties      | Accepted |
+| [0018](docs/adr/0018-editable-charts.md)                     | Editable charts                               | Accepted |
+| [0019](docs/adr/0019-chart-variants-reveal-and-data-dock.md) | Chart variants and entrance motion            | Accepted |
 
 ## Roadmap
 

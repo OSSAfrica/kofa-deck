@@ -435,7 +435,7 @@ export function Presenter({
           ) : frame ? (
             <ContinuityLayers frame={frame} />
           ) : (
-            <SvgScene nodes={posed!.root} />
+            <SvgScene nodes={posed!.root} animateCharts={!reduceMotion} />
           )}
         </g>
       </svg>

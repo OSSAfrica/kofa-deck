@@ -9,12 +9,19 @@ import {
   group,
   lineY,
   renderChartSvg,
+  stack,
 } from '@tanstack/charts'
-import type { ChartValue, StaticChartDefinition } from '@tanstack/charts'
+import type {
+  ChartMotionContext,
+  ChartMotionDefinition,
+  ChartValue,
+  StaticChartDefinition,
+} from '@tanstack/charts'
 import { scaleBand } from '@tanstack/charts/scales/band'
 import { scaleLinear } from '@tanstack/charts/scales/linear'
 import { scalePoint } from '@tanstack/charts/scales/point'
 import { scaleOrdinal } from '@tanstack/charts/scales/ordinal'
+import { pie, polar, radialArc } from '@tanstack/charts/polar'
 import type { ChartNode, ChartSeries } from '@kofa/engine'
 
 export type ChartRow = {
@@ -30,6 +37,16 @@ export const DEFAULT_CHART_SERIES: ChartSeries[] = [
 ]
 
 export const DEFAULT_CHART_CATEGORIES = ['Q1', 'Q2', 'Q3', 'Q4']
+export const CATEGORY_COLORS = [
+  '#6a50ff',
+  '#ffb35b',
+  '#4ab8a4',
+  '#ec6c8b',
+  '#5488e8',
+  '#8b94a3',
+  '#b66bf4',
+  '#c9a23f',
+]
 
 export function chartRows(node: ChartNode): ChartRow[] {
   return node.categories.flatMap((category, index) =>
@@ -40,6 +57,20 @@ export function chartRows(node: ChartNode): ChartRow[] {
       color: series.color,
     })),
   )
+}
+
+function chartMotion<TDatum>(node: ChartNode): ChartMotionDefinition<TDatum> {
+  if (node.reveal === 'none') return false
+  return (context: ChartMotionContext<TDatum>) =>
+    context.phase === 'enter'
+      ? {
+          path: 'morph' as const,
+          delay:
+            context.role === 'bar' || context.role === 'arc'
+              ? Math.min(context.datumIndex, 14) * 32
+              : context.seriesIndex * 72,
+        }
+      : undefined
 }
 
 function numberFormat(node: ChartNode) {
@@ -86,13 +117,14 @@ export function defineColumnChart(node: ChartNode) {
   const format = numberFormat(node)
   return defineChart({
     title: node.title,
+    motion: chartMotion(node),
     marks: [
       barY(rows, {
         x: 'category',
         y: 'value',
         z: 'series',
         color: 'series',
-        layout: group({ padding: 0.12 }),
+        layout: node.layout === 'stacked' ? stack() : group({ padding: 0.12 }),
         radius: 3,
       }),
     ],
@@ -117,13 +149,14 @@ export function defineBarChart(node: ChartNode) {
   const format = numberFormat(node)
   return defineChart({
     title: node.title,
+    motion: chartMotion(node),
     marks: [
       barX(rows, {
         x: 'value',
         y: 'category',
         z: 'series',
         color: 'series',
-        layout: group({ padding: 0.12 }),
+        layout: node.layout === 'stacked' ? stack() : group({ padding: 0.12 }),
         radius: 3,
       }),
     ],
@@ -148,6 +181,7 @@ export function defineLineChart(node: ChartNode) {
   const format = numberFormat(node)
   return defineChart({
     title: node.title,
+    motion: chartMotion(node),
     marks: [
       lineY(rows, {
         x: 'category',
@@ -155,7 +189,7 @@ export function defineLineChart(node: ChartNode) {
         z: 'series',
         color: 'series',
         strokeWidth: 3,
-        points: true,
+        points: node.showPoints ?? true,
       }),
     ],
     scales: {
@@ -179,12 +213,14 @@ export function defineAreaChart(node: ChartNode) {
   const format = numberFormat(node)
   return defineChart({
     title: node.title,
+    motion: chartMotion(node),
     marks: [
       areaY(rows, {
         x: 'category',
         y: 'value',
         z: 'series',
         color: 'series',
+        ...(node.layout === 'stacked' ? { layout: stack() } : {}),
         fillOpacity: 0.42,
       }),
     ],
@@ -204,6 +240,48 @@ export function defineAreaChart(node: ChartNode) {
   })
 }
 
+export function definePieChart(node: ChartNode) {
+  const values = node.series[0]!.values
+  const rows = node.categories.map((category, index) => ({
+    category,
+    value: values[index] ?? 0,
+  }))
+  const colors =
+    node.categoryColors ??
+    node.categories.map((_, index) => CATEGORY_COLORS[index % CATEGORY_COLORS.length]!)
+  const slices = pie(rows, { value: 'value' })
+  return defineChart({
+    title: node.title,
+    motion: chartMotion(node),
+    marks: [
+      polar({
+        inset: 8,
+        radiusRatio: 0.84,
+        marks: [
+          radialArc(slices, {
+            color: 'category',
+            key: 'category',
+            innerRadius: node.chartType === 'donut' ? ({ radius }) => radius * 0.58 : 0,
+            cornerRadius: 3,
+          }),
+        ],
+        scales: { angle: null, radius: null },
+      }),
+    ],
+    scales: { x: null, y: null },
+    color: {
+      scale: scaleOrdinal<string, string>(node.categories, colors),
+      legend: colorLegend({
+        label: 'Category',
+        placement: 'bottom',
+        items: colorLegendItems<string>({
+          label: { format: (category) => category },
+        }),
+      }),
+    },
+  })
+}
+
 export function renderNodeChartSvg(
   node: ChartNode,
   width = node.transform.width,
@@ -216,6 +294,13 @@ export function renderNodeChartSvg(
       ariaLabel: node.title || 'Chart',
       idPrefix: `kofa-chart-${node.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
     })
+  if (node.chartType === 'pie' || node.chartType === 'donut') {
+    const definition = definePieChart(node)
+    return renderChartSvg(createChartScene(definition, { width, height }), {
+      ariaLabel: node.title || 'Chart',
+      idPrefix: `kofa-chart-${node.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
+    })
+  }
   if (node.chartType === 'column') return exportDefinition(defineColumnChart(node))
   if (node.chartType === 'bar') return exportDefinition(defineBarChart(node))
   if (node.chartType === 'line') return exportDefinition(defineLineChart(node))
