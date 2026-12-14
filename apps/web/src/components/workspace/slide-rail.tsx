@@ -21,6 +21,7 @@ import { SvgScene } from '@/components/editor/svg-scene'
 import { SvgFillRect } from '@/lib/fills'
 import { Button } from '@/components/ui/button'
 import { SlideOrderItem, SlideOrderRoot } from './slide-order-behavior'
+import { InlineSlideTitle } from './inline-slide-title'
 
 type Slide = PresentationDocument['slides'][number]
 type SlideMenuPayload = { id: string; title: string; index: number }
@@ -34,6 +35,7 @@ export type SlideRailProps = {
   onDuplicateSlide: (id: string) => void
   onDeleteSlide: (id: string) => void
   onReorderSlides: (ids: string[]) => void
+  onRenameSlide: (id: string, title: string | null) => void
 }
 
 /**
@@ -51,11 +53,13 @@ export const SlideRail = memo(function SlideRail({
   onDuplicateSlide,
   onDeleteSlide,
   onReorderSlides,
+  onRenameSlide,
 }: SlideRailProps) {
   const select = useStableCallback(onSelectSlide)
   const duplicate = useStableCallback(onDuplicateSlide)
   const remove = useStableCallback(onDeleteSlide)
   const reorder = useStableCallback(onReorderSlides)
+  const rename = useStableCallback(onRenameSlide)
   const [menu] = useState(() => createMenuController<SlideMenuPayload>())
   const [appearingSlideIds, setAppearingSlideIds] = useState<Set<string>>(
     () => new Set(),
@@ -162,6 +166,7 @@ export const SlideRail = memo(function SlideRail({
                     animateIn={appearingSlideIds.has(slide.id)}
                     helpId={helpId}
                     onSelect={select}
+                    onRename={rename}
                   />
                 </MenuContextTrigger>
               )
@@ -228,6 +233,7 @@ const SlideRailItem = memo(function SlideRailItem({
   animateIn,
   helpId,
   onSelect,
+  onRename,
 }: {
   slide: Slide
   format: Size
@@ -236,6 +242,7 @@ const SlideRailItem = memo(function SlideRailItem({
   animateIn: boolean
   helpId: string
   onSelect: (id: string) => void
+  onRename: (id: string, title: string | null) => void
 }) {
   return (
     <SlideOrderItem
@@ -251,13 +258,20 @@ const SlideRailItem = memo(function SlideRailItem({
         className="block w-full cursor-inherit text-left"
       >
         <SlideThumbnail slide={slide} format={format} animateIn={animateIn} />
-        <span className="mt-1.5 flex items-center gap-2 px-1 text-[10px]">
-          <span className="font-mono text-[var(--foreground-faint)]">
-            {String(index + 1).padStart(2, '0')}
-          </span>
-          <span className="truncate text-[var(--foreground-muted)]">{slide.title}</span>
-        </span>
       </button>
+      <span className="mt-1.5 flex items-center gap-2 px-1 text-[10px]">
+        <span className="font-mono text-[var(--foreground-faint)]">
+          {String(index + 1).padStart(2, '0')}
+        </span>
+        <InlineSlideTitle
+          title={slide.title}
+          ariaLabel={`Slide ${index + 1} title`}
+          className="min-w-0 flex-1 truncate text-left text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
+          inputClassName="h-6 min-w-0 flex-1 rounded border border-[var(--ring)] bg-[var(--background)] px-1 text-[10px] text-[var(--foreground)] outline-none"
+          onActivate={() => onSelect(slide.id)}
+          onRename={(title) => onRename(slide.id, title)}
+        />
+      </span>
     </SlideOrderItem>
   )
 })

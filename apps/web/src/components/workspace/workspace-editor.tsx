@@ -179,6 +179,7 @@ import { cn } from '@/lib/utils'
 import { CanvasZoomControl } from './canvas-zoom'
 import { SharePopover } from '@/components/export/share-popover'
 import { ThemePicker } from '@/components/app/theme-picker'
+import { InlineSlideTitle } from './inline-slide-title'
 import { CanvasContextMenu, type CanvasMenuAction } from './canvas-context-menu'
 import { Shortcut, ShortcutTip } from '@/components/ui/shortcut'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
@@ -1970,6 +1971,23 @@ export function WorkspaceEditor({
   }
 
   const [renamingLayerId, setRenamingLayerId] = useState<string | null>(null)
+  const renameSlideTitle = useCallback(
+    (slideId: string, title: string | null) => {
+      const nextTitle = title?.replace(/\s+/g, ' ').trim()
+      if (!nextTitle) return
+
+      commitDocument((current) => {
+        let changed = false
+        const slides = current.slides.map((item) => {
+          if (item.id !== slideId || item.title === nextTitle) return item
+          changed = true
+          return { ...item, title: nextTitle }
+        })
+        return changed ? { ...current, slides } : current
+      })
+    },
+    [commitDocument],
+  )
   const renameLayer = (nodeId: string, name: string | null) => {
     setRenamingLayerId(null)
     const next = name?.replace(/\s+/g, ' ').trim()
@@ -3297,6 +3315,7 @@ export function WorkspaceEditor({
               onDuplicateSlide={duplicateCurrentSlide}
               onDeleteSlide={deleteSlide}
               onReorderSlides={reorderSlides}
+              onRenameSlide={renameSlideTitle}
             />
           </ResizablePanel>
           <ResizableHandle aria-label="Resize slides" className={RESIZE_HANDLE} />
@@ -3322,7 +3341,13 @@ export function WorkspaceEditor({
                   aria-label="Slide editor"
                 >
                   <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
-                    <span className="text-xs font-medium">{slide.title}</span>
+                    <InlineSlideTitle
+                      title={slide.title}
+                      ariaLabel="Slide title"
+                      className="max-w-64 text-left text-xs font-medium hover:text-[var(--accent-strong)]"
+                      inputClassName="h-7 w-64 max-w-full rounded border border-[var(--ring)] bg-[var(--background)] px-1 text-xs font-medium text-[var(--foreground)] outline-none"
+                      onRename={(title) => renameSlideTitle(slide.id, title)}
+                    />
                     {activeGroupPath.length > 0 && (
                       <Button
                         variant="ghost"
