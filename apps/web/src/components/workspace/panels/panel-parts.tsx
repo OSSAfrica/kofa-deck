@@ -1,4 +1,12 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  useEffect,
+  useId,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
@@ -19,6 +27,8 @@ export function PanelSection({
   className?: string
 }) {
   const id = useId()
+  if (!hasPanelContent(children)) return null
+
   return (
     <section
       aria-labelledby={id}
@@ -33,6 +43,15 @@ export function PanelSection({
       {children}
     </section>
   )
+}
+
+function hasPanelContent(children: ReactNode): boolean {
+  return Children.toArray(children).some((child) => {
+    if (isValidElement(child) && child.type === Fragment) {
+      return hasPanelContent((child.props as { children?: ReactNode }).children)
+    }
+    return child !== ''
+  })
 }
 
 /** A label above its control: for wide controls (selects, text areas, rows of buttons). */
