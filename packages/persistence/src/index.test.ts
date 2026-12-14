@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   animationPresetIds,
+  createTableData,
   animationStartsFor,
   applyAnimationPreset,
   exitPresetIds,
@@ -857,7 +858,6 @@ test('a schema 4 deck opens at the current schema with its content unchanged', a
   const v4 = { ...rendererFixture, schemaVersion: 4 } as unknown as VersionedDocument
   await createDocumentStore({ adapter, migrate: createMigrator(4, [], 4) }).save(v4)
   const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
-  assert.equal(PRESENTATION_SCHEMA_VERSION, 7)
   assert.equal(loaded?.migrated, true)
   assert.deepEqual(loaded?.document, rendererFixture)
 })
@@ -893,7 +893,7 @@ test('a schema 6 deck migrates to schema 7 and new catalog geometries validate',
   )
   const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
   assert.equal(loaded?.migrated, true)
-  assert.equal(loaded?.document.schemaVersion, 7)
+  assert.equal(loaded?.document.schemaVersion, PRESENTATION_SCHEMA_VERSION)
   const lastNode = loaded?.document.slides[0]?.root.at(-1)
   assert.equal(lastNode?.type, 'shape')
   if (lastNode?.type === 'shape') assert.equal(lastNode.geometry, 'right-arrow')
@@ -964,4 +964,101 @@ test('a line accepts solid, dashed and dotted strokes, and nothing else', () => 
     assert.equal(isPresentationDocument(withImage(line(style))), true, style)
   }
   assert.equal(isPresentationDocument(withImage(line('wavy'))), false, 'wavy')
+})
+
+const table = (overrides: Record<string, unknown> = {}) => ({
+  id: 'table',
+  type: 'table',
+  name: 'Table',
+  visible: true,
+  locked: false,
+  transform: {
+    x: 40,
+    y: 40,
+    width: 600,
+    height: 200,
+    rotation: 0,
+    opacity: 1,
+    zIndex: 9,
+  },
+  ...createTableData(2, 3, { header: true }),
+  ...overrides,
+})
+
+test('a deck with a table round-trips', async () => {
+  const deck = withImage(
+    table({
+      cells: [
+        ['Plan', 'Price', 'Seats'],
+        ['Team', '$12', '10'],
+      ],
+    }),
+  )
+  assert.equal(isPresentationDocument(deck), true)
+  const store = createPresentationStore(createMemoryAdapter())
+  await store.save(deck)
+  assert.deepEqual((await store.load(rendererFixture.id))?.document, deck)
+})
+
+test('the validator enforces the ADR 0020 table rules', () => {
+  const style = createTableData(1, 1).textStyle
+  const cases: [string, Record<string, unknown>][] = [
+    ['no rows', table({ cells: [] })],
+    [
+      'a ragged row',
+      table({
+        cells: [
+          ['a', 'b', 'c'],
+          ['a', 'b'],
+        ],
+      }),
+    ],
+    [
+      'a non-text cell',
+      table({
+        cells: [
+          ['a', 'b', 3],
+          ['', '', ''],
+        ],
+      }),
+    ],
+    ['too many rows', table({ cells: Array.from({ length: 21 }, () => ['', '', '']) })],
+    [
+      'too many columns',
+      table({
+        ...createTableData(1, 12),
+        columnWidths: Array(13).fill(1 / 13),
+        cells: [Array(13).fill('')],
+      }),
+    ],
+    ['widths that do not sum to 1', table({ columnWidths: [0.5, 0.5, 0.5] })],
+    ['a zero width', table({ columnWidths: [0, 0.5, 0.5] })],
+    [
+      'an over-long cell',
+      table({
+        cells: [
+          ['x'.repeat(2001), '', ''],
+          ['', '', ''],
+        ],
+      }),
+    ],
+    ['a bad colour', table({ fill: 'blue' })],
+    [
+      'an unknown alignment',
+      table({ textStyle: { ...style, verticalAlign: 'baseline' } }),
+    ],
+    ['missing borders', table({ borders: undefined })],
+  ]
+  for (const [name, node] of cases) {
+    assert.equal(isPresentationDocument(withImage(node)), false, name)
+  }
+})
+
+test('a schema 9 deck opens at schema 10 with its content unchanged', async () => {
+  const adapter = createMemoryAdapter()
+  const v9 = { ...rendererFixture, schemaVersion: 9 } as unknown as VersionedDocument
+  await createDocumentStore({ adapter, migrate: createMigrator(9, [], 9) }).save(v9)
+  const loaded = await createPresentationStore(adapter).load(rendererFixture.id)
+  assert.equal(loaded?.migrated, true)
+  assert.deepEqual(loaded?.document, rendererFixture)
 })

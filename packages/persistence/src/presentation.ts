@@ -1,4 +1,4 @@
-import type { PresentationDocument } from '@kofa/engine'
+import { TABLE_LIMITS, type PresentationDocument } from '@kofa/engine'
 import type { StorageAdapter } from './adapter.ts'
 import { isAssetId } from './assets.ts'
 import type { VersionedDocument } from './envelope.ts'
@@ -6,7 +6,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 9
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 10
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -75,6 +75,12 @@ export const presentationMigrations: readonly Migration[] = [
     // defaults in the renderer, so existing chart data remains unchanged.
     from: 8,
     migrate: (document) => ({ ...document, schemaVersion: 9 }),
+  },
+  {
+    // 9 → 10: table nodes (ADR 0020). Existing content is unchanged; the bump
+    // makes older builds refuse decks that contain tables.
+    from: 9,
+    migrate: (document) => ({ ...document, schemaVersion: 10 }),
   },
 ]
 
@@ -197,6 +203,61 @@ const CHART_REVEALS = new Set(['staggered', 'none'])
 const CHART_VALUE_FORMATS = new Set(['none', 'number', 'currency', 'percentage'])
 const HEX_COLOR = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i
 
+const TABLE_ALIGNS = new Set(['left', 'center', 'right'])
+const TABLE_VERTICAL_ALIGNS = new Set(['top', 'middle', 'bottom'])
+const isTableColor = (value: unknown) =>
+  typeof value === 'string' && (value === 'transparent' || HEX_COLOR.test(value))
+
+/** ADR 0020: a nonempty rectangular grid of plain text within the limits. */
+function isValidTable(value: Record<string, unknown>): boolean {
+  const { cells, columnWidths, textStyle, borders } = value
+  if (
+    !Array.isArray(columnWidths) ||
+    columnWidths.length < 1 ||
+    columnWidths.length > TABLE_LIMITS.maxColumns ||
+    columnWidths.some(
+      (width) => typeof width !== 'number' || !Number.isFinite(width) || width <= 0,
+    ) ||
+    Math.abs((columnWidths as number[]).reduce((sum, width) => sum + width, 0) - 1) >
+      1e-6 ||
+    !Array.isArray(cells) ||
+    cells.length < 1 ||
+    cells.length > TABLE_LIMITS.maxRows ||
+    !isTableColor(value.fill) ||
+    typeof value.header !== 'boolean' ||
+    typeof value.banded !== 'boolean' ||
+    !isObject(borders) ||
+    typeof borders.visible !== 'boolean' ||
+    !isTableColor(borders.color) ||
+    typeof borders.width !== 'number' ||
+    !Number.isFinite(borders.width) ||
+    borders.width < 0 ||
+    borders.width > 20 ||
+    !isObject(textStyle) ||
+    typeof textStyle.fontFamily !== 'string' ||
+    textStyle.fontFamily.length === 0 ||
+    !isPositive(textStyle.fontSize) ||
+    (textStyle.fontSize as number) > 400 ||
+    typeof textStyle.fontWeight !== 'number' ||
+    textStyle.fontWeight < 1 ||
+    textStyle.fontWeight > 1000 ||
+    !isTableColor(textStyle.color) ||
+    !TABLE_ALIGNS.has(textStyle.textAlign as string) ||
+    !TABLE_VERTICAL_ALIGNS.has(textStyle.verticalAlign as string)
+  )
+    return false
+  let total = 0
+  for (const row of cells) {
+    if (!Array.isArray(row) || row.length !== columnWidths.length) return false
+    for (const cell of row) {
+      if (typeof cell !== 'string' || cell.length > TABLE_LIMITS.maxCellLength)
+        return false
+      total += cell.length
+    }
+  }
+  return total <= TABLE_LIMITS.maxTotalLength
+}
+
 function isValidChart(value: Record<string, unknown>): boolean {
   if (
     !CHART_TYPES.has(value.chartType as string) ||
@@ -315,6 +376,8 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
       return isValidImage(value)
     case 'chart':
       return isValidChart(value)
+    case 'table':
+      return isValidTable(value)
     case 'group':
       return (
         depth < MAX_GROUP_DEPTH &&

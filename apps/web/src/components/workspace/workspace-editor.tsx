@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Bold,
   Chart as ChartIcon,
+  Grid2,
   ChevronRight,
   Copy,
   DocumentCopy,
@@ -95,6 +96,14 @@ import {
   type FontDefinition,
   type PresentationDocument,
   type ChartNode,
+  type TableNode,
+  createTableData,
+  deleteTableColumn,
+  deleteTableRow,
+  insertTableColumn,
+  insertTableRow,
+  layoutTable,
+  setTableCell,
   type ChartType,
   type SceneNode,
   type TextNode,
@@ -198,6 +207,12 @@ import {
 } from './image-insert-control'
 import { MediaPicker } from './media-picker'
 import { ChartPicker } from './chart-picker'
+import { TablePicker } from './table-picker'
+import { TableStrips, type TableStripAction } from './table-strips'
+import { TableCellEditor, tableCellAtPoint, type TableCell } from './table-cell-editor'
+import { TablePanel } from './panels/table-panel'
+import { fitChangedTables } from '@/lib/tables/fit'
+import { tableMeasureFor } from '@/lib/tables/measure'
 import { ChartPanel } from './panels/chart-panel'
 import { ChartDataPanel } from './panels/chart-data-panel'
 import {
@@ -527,6 +542,10 @@ export function WorkspaceEditor({
   )
   const catalogueFontLoads = useRef(new Set<string>())
   const [editingTextId, setEditingTextId] = useState<string | null>(null)
+  /** The table cell being edited in place (ADR 0020). */
+  const [editingCell, setEditingCell] = useState<
+    (TableCell & { nodeId: string }) | null
+  >(null)
   const textEditorRef = useRef<HTMLTextAreaElement>(null)
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
   const [layerMenu] = useState(() => createMenuController<LayerMenuPayload>())
@@ -914,7 +933,8 @@ export function WorkspaceEditor({
       options: HistoryCommitOptions = {},
     ) => {
       const current = documentRef.current
-      const next = update(current)
+      // Tables keep their stored height equal to their laid-out rows (ADR 0020).
+      const next = fitChangedTables(update(current), current)
       if (next === current) return false
 
       documentRef.current = next
@@ -2421,6 +2441,76 @@ export function WorkspaceEditor({
     focusCanvasSoon()
   }
 
+  /** Inserts an empty table of the chosen size, centred on the slide (ADR 0020). */
+  const addTable = ({ rows, columns }: { rows: number; columns: number }) => {
+    const width = Math.min(820, Math.max(240, columns * 130))
+    const height = rows * 44
+    const node: TableNode = {
+      id: crypto.randomUUID(),
+      type: 'table',
+      name: 'Table',
+      visible: true,
+      locked: false,
+      ...createTableData(rows, columns),
+      transform: {
+        x: Math.round((960 - width) / 2),
+        y: Math.round((540 - height) / 2),
+        width,
+        height,
+        rotation: 0,
+        opacity: 1,
+        zIndex: nodes.length,
+      },
+    }
+    commitDocument((current) => {
+      if (activeGroupId) {
+        return updateNodeDeep(current, activeGroupId, (group) =>
+          group.type === 'group'
+            ? normalizeGroup({ ...group, children: [...group.children, node] })
+            : group,
+        )
+      }
+      return {
+        ...current,
+        slides: current.slides.map((item) =>
+          item.id === slide.id ? { ...item, root: [...item.root, node] } : item,
+        ),
+      }
+    })
+    selectNode(node.id)
+    focusCanvasSoon()
+  }
+
+  const updateTable = (
+    nodeId: string,
+    update: (node: TableNode) => TableNode,
+    mode: 'push' | 'edit' = 'push',
+  ) => {
+    const apply = (current: PresentationDocument) =>
+      updateNodeDeep(current, nodeId, (node) =>
+        node.type === 'table' ? update(node) : node,
+      )
+    if (mode === 'edit') commitEdit(apply)
+    else commitDocument(apply)
+  }
+
+  const handleTableStrip = (nodeId: string, action: TableStripAction) => {
+    editGroup.current = false
+    setEditingCell(null)
+    updateTable(nodeId, (node) => {
+      switch (action.kind) {
+        case 'insert-row':
+          return insertTableRow(node, action.index)
+        case 'delete-row':
+          return deleteTableRow(node, action.index)
+        case 'insert-column':
+          return insertTableColumn(node, action.index)
+        case 'delete-column':
+          return deleteTableColumn(node, action.index)
+      }
+    })
+  }
+
   const updateGeometry = (key: 'x' | 'y' | 'width' | 'height', value: number) => {
     if (!selectedNode || !Number.isFinite(value)) return
 
@@ -2871,6 +2961,7 @@ export function WorkspaceEditor({
             </PopoverContent>
           </Popover>
           <ChartPicker onSelect={addChart} />
+          <TablePicker onSelect={addTable} />
         </nav>
 
         <div className="flex min-w-0 items-center justify-end gap-1">
@@ -3057,6 +3148,9 @@ export function WorkspaceEditor({
                                         (previewFrame ?? draggedSlide ?? slide).root,
                                         editingTextId,
                                       )}
+                                      editingTableCell={(id) =>
+                                        editingCell?.nodeId === id ? editingCell : null
+                                      }
                                     />
                                   </div>
                                   {visibleEntries.map((entry) => {
@@ -3094,10 +3188,97 @@ export function WorkspaceEditor({
                                             enterSelectedGroup(node.id)
                                           } else if (editableTextNode) {
                                             beginTextEditing(node.id)
+                                          } else if (node.type === 'table') {
+                                            const rect =
+                                              event.currentTarget.getBoundingClientRect()
+                                            const zoom = Math.max(0.05, viewport.zoom)
+                                            const layout = layoutTable(
+                                              node,
+                                              node.transform,
+                                              tableMeasureFor,
+                                            )
+                                            const cell = tableCellAtPoint(
+                                              layout,
+                                              (event.clientX - rect.left) / zoom -
+                                                (bounds.width - node.transform.width) /
+                                                  2,
+                                              (event.clientY - rect.top) / zoom -
+                                                (bounds.height -
+                                                  node.transform.height) /
+                                                  2,
+                                            )
+                                            selectNode(node.id)
+                                            editGroup.current = false
+                                            setEditingCell({ nodeId: node.id, ...cell })
                                           }
                                         }}
                                       >
                                         <div className="h-full w-full bg-transparent" />
+                                        {node.type === 'table' &&
+                                        !locked &&
+                                        !previewFrame &&
+                                        ((selected && selectedNodeIds.length === 1) ||
+                                          editingCell?.nodeId === node.id)
+                                          ? (() => {
+                                              const layout = layoutTable(
+                                                node,
+                                                node.transform,
+                                                tableMeasureFor,
+                                              )
+                                              return (
+                                                <>
+                                                  <TableStrips
+                                                    layout={layout}
+                                                    zoom={viewport.zoom}
+                                                    onAction={(action) =>
+                                                      handleTableStrip(node.id, action)
+                                                    }
+                                                  />
+                                                  {editingCell?.nodeId === node.id ? (
+                                                    <TableCellEditor
+                                                      node={node}
+                                                      layout={layout}
+                                                      cell={editingCell}
+                                                      onChange={(text) =>
+                                                        updateTable(
+                                                          node.id,
+                                                          (current) =>
+                                                            setTableCell(
+                                                              current,
+                                                              editingCell.row,
+                                                              editingCell.column,
+                                                              text,
+                                                            ),
+                                                          'edit',
+                                                        )
+                                                      }
+                                                      onMove={(cell) => {
+                                                        editGroup.current = false
+                                                        setEditingCell({
+                                                          nodeId: node.id,
+                                                          ...cell,
+                                                        })
+                                                      }}
+                                                      onAddRow={() =>
+                                                        updateTable(
+                                                          node.id,
+                                                          (current) =>
+                                                            insertTableRow(
+                                                              current,
+                                                              current.cells.length,
+                                                            ),
+                                                        )
+                                                      }
+                                                      onClose={() => {
+                                                        editGroup.current = false
+                                                        setEditingCell(null)
+                                                      }}
+                                                    />
+                                                  ) : null}
+                                                </>
+                                              )
+                                            })()
+                                          : null}
                                         {editingTextId === node.id &&
                                         editableTextNode ? (
                                           <Textarea
@@ -3383,6 +3564,18 @@ export function WorkspaceEditor({
                                 onUngroup={ungroupSelection}
                               />
                             </PanelSection>
+                          ) : null}
+
+                          {selectedNode.type === 'table' ? (
+                            <TablePanel
+                              node={selectedNode}
+                              onArrange={arrangeSelectedNode}
+                              onGroup={groupSelection}
+                              canGroup={selectedNodeIds.length > 1}
+                              onChange={(nextNode) =>
+                                updateTable(selectedNode.id, () => nextNode, 'edit')
+                              }
+                            />
                           ) : null}
 
                           {selectedNode.type === 'chart' ? (
@@ -4275,7 +4468,9 @@ function LayerTreeItems(props: LayerTreeItemsProps) {
                 ? Gallery
                 : node.type === 'chart'
                   ? ChartIcon
-                  : Shapes3
+                  : node.type === 'table'
+                    ? Grid2
+                    : Shapes3
 
           return (
             <MenuContextTrigger

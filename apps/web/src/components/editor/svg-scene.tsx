@@ -2,6 +2,7 @@ import { memo } from 'react'
 import type { ImageNode, SceneNode } from '@kofa/engine'
 import { SvgText } from '@/components/editor/text-renderers'
 import { ChartNodeView } from '@/components/editor/chart-node-view'
+import { SvgTableNode } from '@/components/editor/table-node-view'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeArtwork, shadowFilter, shapeViewBox } from './shape-artwork'
 import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
@@ -188,6 +189,26 @@ export const SvgSceneNode = memo(function SvgSceneNode({
           }}
         />
       </svg>
+    )
+  }
+
+  if (node.type === 'table') {
+    return (
+      <SvgTableNode
+        node={node}
+        x={x}
+        y={y}
+        opacity={opacity}
+        transform={rotate}
+        onClick={
+          onSelectNode
+            ? (event) => {
+                event.stopPropagation()
+                onSelectNode(node.id)
+              }
+            : undefined
+        }
+      />
     )
   }
 

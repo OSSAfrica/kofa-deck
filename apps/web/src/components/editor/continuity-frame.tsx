@@ -18,6 +18,7 @@ import {
   stickyNoteInsets,
 } from '@/components/editor/sticky-note-artwork'
 import { renderNodeChartSvg } from '@/lib/charts/chart-definition'
+import { SvgTableNode } from '@/components/editor/table-node-view'
 
 /**
  * Draws one continuity frame (ADR 0005): the frame's layers are world-space
@@ -54,6 +55,8 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
               <SvgImage node={item} />
             ) : item.type === 'sticky' ? (
               <StickyNoteLayer item={item} x={x} y={y} width={width} height={height} />
+            ) : item.type === 'table' ? (
+              <SvgTableNode node={item} x={x} y={y} opacity={1} />
             ) : item.type === 'chart' ? (
               <svg
                 x={x}

@@ -1,6 +1,7 @@
 import type { ParagraphRun, TextRun } from './rich-text.ts'
 import type { AnimationTimeline } from './motion.ts'
 import type { SlideTransition } from './slide-transitions.ts'
+import type { TableData } from './table.ts'
 import { updateNodeDeep } from './scene-graph.ts'
 
 export type Point = { x: number; y: number }
@@ -117,6 +118,9 @@ export type SceneNode =
   | GroupNode
   | ImageNode
   | ChartNode
+  | TableNode
+/** A grid of plain-text cells (ADR 0020); its data and layout live in table.ts. */
+export type TableNode = BaseSceneNode & { type: 'table' } & TableData
 export type Slide = {
   id: string
   title: string
@@ -126,7 +130,7 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 9
+  schemaVersion: 10
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -135,7 +139,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 9,
+  schemaVersion: 10,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
@@ -331,3 +335,4 @@ export * from './fonts.ts'
 export * from './animation-presets.ts'
 export * from './slide-transitions.ts'
 export * from './documents.ts'
+export * from './table.ts'

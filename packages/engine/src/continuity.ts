@@ -384,6 +384,10 @@ function mixNode(
   if (from.type === 'chart' || to.type === 'chart' || base.type === 'chart') {
     return { ...base, transform }
   }
+  // Tables (ADR 0020) work the same way: the frame moves, content crossfades.
+  if (from.type === 'table' || to.type === 'table' || base.type === 'table') {
+    return { ...base, transform }
+  }
   const fill = mixColor(from.fill, to.fill, t) ?? base.fill
   if (from.type === 'sticky' && to.type === 'sticky') {
     const note = t < 0.5 ? from : to
@@ -475,6 +479,21 @@ function nonInterpolable(
     return differs
   }
   if (from.type === 'chart' || to.type === 'chart') return differs
+  if (from.type === 'table' && to.type === 'table') {
+    const data = (node: typeof from) =>
+      JSON.stringify([
+        node.cells,
+        node.columnWidths,
+        node.textStyle,
+        node.fill,
+        node.header,
+        node.banded,
+        node.borders,
+      ])
+    if (data(from) !== data(to)) differs.push('tableData')
+    return differs
+  }
+  if (from.type === 'table' || to.type === 'table') return differs
   if (mixColor(from.fill, to.fill, 0) === undefined && from.fill !== to.fill)
     differs.push('fill')
   if (from.type === 'text' && to.type === 'text') {

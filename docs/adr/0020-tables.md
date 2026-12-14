@@ -1,6 +1,6 @@
 # ADR 0020: Tables
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-14
 - Decision makers: Kofa Deck contributors
 
@@ -35,14 +35,25 @@ browser APIs.
 
   Opacity, position, rotation, grouping, layers and animation come from the
   ordinary node transform and timeline, as for charts (ADR 0018).
-- **Rows grow to fit their text.** Each row is at least an even share of the
-  table's current height and grows to fit its tallest cell. The pure engine
-  layout function returns cell boxes, wrapped lines and the resulting table
-  height using a renderer-supplied text measurer and the shared text layout
-  (ADR 0002). When an edit makes the content taller, the editor updates
-  `transform.height` in the same document edit. That keeps selection, hit
-  testing, groups and rendering aligned with the drawn table. The editor,
-  Present, thumbnails and PDF consume the same layout rules.
+- **Rows grow to fit their text.** While the text fits, rows share the
+  table's height: a row that needs more than an even share keeps what it
+  needs, and the others share the rest. When the rows need more than the
+  height in all, the table grows to exactly what they need. Fitting the stored
+  height to the result and laying out again gives the same rows, so refitting
+  is stable. The pure engine layout function returns cell boxes, wrapped lines
+  and the resulting height using a renderer-supplied text measurer and the
+  shared text layout (ADR 0002). The editor refits each changed table's
+  `transform.height` in the same commit, so selection, hit testing, groups and
+  rendering stay aligned. The editor, Present, thumbnails and PDF consume the
+  same layout.
+- **TanStack Table** (`@tanstack/react-table` v9) is the table model in the
+  app, at the user's request: it turns the cells into rows and lettered
+  columns, holds column sizes (ready for dragging column borders), and tracks
+  the selected cell for editing and keyboard movement. It drives the editor's
+  HTML table and the semantic table for assistive technology. The engine
+  does not import it: the document stores plain cells, and the pure engine
+  layout decides row heights and line breaks, so the SVG used for Present,
+  thumbnails and PDF matches the editor.
 - **Limits:** 1 to 20 rows and 1 to 12 columns; at most 2,000 characters in a
   cell and 48,000 characters across the table. The total cap bounds layout
   work for a maximally sized grid.

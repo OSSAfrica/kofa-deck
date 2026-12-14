@@ -11,8 +11,10 @@ import {
   layoutTable,
   resizeTableGrid,
   setTableCell,
+  shareRowHeights,
   tableColumnLabel,
   tableRowTint,
+  tableTextLength,
 } from './table.ts'
 
 /** Every character is half the font size wide; bold text is wider. */
@@ -76,6 +78,15 @@ test('cell text is capped', () => {
 })
 
 test('rows share the height, and a row grows to fit its text', () => {
+  const short = layoutTable(
+    createTableData(3, 2),
+    { width: 400, height: 300 },
+    measureFor,
+  )
+  assert.deepEqual(
+    short.rows.map((row) => row.height),
+    [100, 100, 100],
+  )
   const table = setTableCell(
     createTableData(3, 2),
     1,
@@ -83,13 +94,37 @@ test('rows share the height, and a row grows to fit its text', () => {
     'one two three four five six seven eight nine ten eleven twelve',
   )
   const layout = layoutTable(table, { width: 400, height: 300 }, measureFor)
-  assert.equal(layout.rows[0]!.height, 100)
-  assert.equal(layout.rows[2]!.height, 100)
-  assert.ok(layout.rows[1]!.height > 100, 'the long row grows')
-  assert.equal(layout.height, sum(layout.rows.map((row) => row.height)))
-  const long = layout.cells.find((cell) => cell.row === 1 && cell.column === 0)!
-  assert.ok(long.lines.length > 1, 'its text wraps in the cell')
-  assert.ok(layout.cells.every((cell) => cell.width === 200))
+  const [first, long, last] = layout.rows.map((row) => row.height)
+  assert.ok(long! > 100, 'the long row grows')
+  assert.equal(first, last, 'the others share what is left')
+  assert.ok(
+    Math.abs(layout.height - 300) < 1e-9,
+    'the table keeps its height while text fits',
+  )
+  const cell = layout.cells.find((item) => item.row === 1 && item.column === 0)!
+  assert.ok(cell.lines.length > 1, 'its text wraps in the cell')
+  assert.ok(layout.cells.every((item) => item.width === 200))
+})
+
+test('a table grows when its text needs more than its height, and refitting is stable', () => {
+  const text = 'one two three four five six seven eight nine ten eleven twelve'
+  let table = createTableData(2, 2)
+  for (let row = 0; row < 2; row += 1) table = setTableCell(table, row, 0, text)
+  const first = layoutTable(table, { width: 400, height: 60 }, measureFor)
+  assert.ok(first.height > 60)
+  const again = layoutTable(table, { width: 400, height: first.height }, measureFor)
+  assert.equal(again.height, first.height)
+  assert.deepEqual(
+    again.rows.map((row) => row.height),
+    first.rows.map((row) => row.height),
+  )
+})
+
+test('row sharing gives overflowing rows what they need', () => {
+  assert.deepEqual(shareRowHeights([10, 10, 10], 90), [30, 30, 30])
+  assert.deepEqual(shareRowHeights([10, 70, 10], 90), [10, 70, 10])
+  assert.deepEqual(shareRowHeights([10, 50, 10], 90), [20, 50, 20])
+  assert.deepEqual(shareRowHeights([60, 60], 90), [60, 60])
 })
 
 test('vertical alignment moves text within the row', () => {
@@ -127,4 +162,12 @@ test('columns are lettered like a spreadsheet', () => {
     'AA',
     'AB',
   ])
+})
+
+test("the whole table's text is capped too", () => {
+  let table = createTableData(TABLE_LIMITS.maxRows, TABLE_LIMITS.maxColumns)
+  for (let row = 0; row < TABLE_LIMITS.maxRows; row += 1)
+    for (let column = 0; column < TABLE_LIMITS.maxColumns; column += 1)
+      table = setTableCell(table, row, column, 'x'.repeat(TABLE_LIMITS.maxCellLength))
+  assert.equal(tableTextLength(table), TABLE_LIMITS.maxTotalLength)
 })

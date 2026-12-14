@@ -40,15 +40,23 @@ export const TABLE_LIMITS = {
   maxRows: 20,
   maxColumns: 12,
   maxCellLength: 2000,
+  maxTotalLength: 48000,
 } as const
+
+export const tableTextLength = (table: Pick<TableData, 'cells'>) =>
+  table.cells.reduce(
+    (total, row) => total + row.reduce((sum, cell) => sum + cell.length, 0),
+    0,
+  )
 
 /** Tints drawn over a row's fill, in the table's text colour. */
 export const HEADER_TINT = 0.1
 export const BAND_TINT = 0.05
 
 export const DEFAULT_TABLE_TEXT_STYLE: TableTextStyle = {
-  fontFamily: 'Inter, system-ui, sans-serif',
-  fontSize: 24,
+  fontFamily:
+    "'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  fontSize: 20,
   fontWeight: 400,
   color: '#1f2128',
   textAlign: 'left',
@@ -102,8 +110,10 @@ export function setTableCell<T extends TableData>(
 ): T {
   if (!table.cells[row] || column < 0 || column >= table.columnWidths.length)
     return table
-  const value = text.slice(0, TABLE_LIMITS.maxCellLength)
-  if (table.cells[row]![column] === value) return table
+  const current = table.cells[row]![column]!
+  const room = TABLE_LIMITS.maxTotalLength - (tableTextLength(table) - current.length)
+  const value = text.slice(0, Math.max(0, Math.min(TABLE_LIMITS.maxCellLength, room)))
+  if (current === value) return table
   return {
     ...table,
     cells: table.cells.map((cells, r) =>
@@ -238,15 +248,43 @@ export function tableRowTint(table: TableData, row: number) {
 }
 
 /**
- * Lays a table out in a box. Each row is at least an even share of the box's
- * height and grows to fit its tallest cell.
+ * Splits `total` between rows. A row that needs more than an even share keeps
+ * what it needs; the others share the rest evenly. When the rows need more
+ * than `total` in all, each gets what it needs. Fitting the table's height to
+ * the result and laying it out again gives the same rows.
+ */
+export function shareRowHeights(needed: readonly number[], total: number): number[] {
+  const fixed = new Set<number>()
+  let remaining = total
+  for (;;) {
+    const free = needed.length - fixed.size
+    if (free === 0) break
+    const share = remaining / free
+    const overflowing = needed
+      .map((height, index) => ({ height, index }))
+      .filter(({ height, index }) => !fixed.has(index) && height > share)
+    if (overflowing.length === 0) break
+    for (const { height, index } of overflowing) {
+      fixed.add(index)
+      remaining -= height
+    }
+  }
+  const free = needed.length - fixed.size
+  const share = free > 0 ? Math.max(0, remaining) / free : 0
+  return needed.map((height, index) =>
+    fixed.has(index) ? height : Math.max(height, share),
+  )
+}
+
+/**
+ * Lays a table out in a box. Rows share the box's height, and a row grows to
+ * fit its tallest cell (see `shareRowHeights`).
  */
 export function layoutTable(
   table: TableData,
   box: { width: number; height: number },
   measureFor: (style: TextStyle) => MeasureText,
 ): TableLayout {
-  const rowCount = Math.max(1, table.cells.length)
   const padding = Math.max(6, Math.round(table.textStyle.fontSize * 0.45))
   const widths = normalizeColumnWidths(table.columnWidths)
   let x = 0
@@ -255,8 +293,6 @@ export function layoutTable(
     x += column.width
     return column
   })
-  const minRowHeight = Math.max(1, box.height / rowCount)
-
   const measured = table.cells.map((cells, row) => {
     const style = tableCellTextStyle(table, row)
     const measure = measureFor(style)
@@ -270,16 +306,14 @@ export function layoutTable(
     })
   })
 
+  const contentHeights = measured.map(
+    (cells) =>
+      Math.max(0, ...cells.map(({ layout }) => layout.contentHeight)) + padding * 2,
+  )
   let y = 0
-  const rows = measured.map((cells, row) => {
-    const content =
-      Math.max(0, ...cells.map(({ layout }) => layout.contentHeight)) + padding * 2
-    const entry = {
-      y,
-      height: Math.max(minRowHeight, content),
-      tint: tableRowTint(table, row),
-    }
-    y += entry.height
+  const rows = shareRowHeights(contentHeights, box.height).map((height, row) => {
+    const entry = { y, height, tint: tableRowTint(table, row) }
+    y += height
     return entry
   })
 

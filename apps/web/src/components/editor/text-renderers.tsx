@@ -17,6 +17,7 @@ import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeSvg, shadowFilter } from './shape-artwork'
 import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
 import { ChartNodeView } from './chart-node-view'
+import { TableNodeView } from './table-node-view'
 
 type TextLayoutResult =
   | { kind: 'plain'; layout: TextLayout; fontSize: number }
@@ -273,7 +274,14 @@ export function DomText({ node }: { node: TextNode }) {
   )
 }
 
-export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
+export function DomScene({
+  nodes,
+  editingTableCell,
+}: {
+  nodes: readonly SceneNode[]
+  /** The table cell being edited in place, if any, for a table node id. */
+  editingTableCell?: (nodeId: string) => { row: number; column: number } | null
+}) {
   const ordered = nodes
     .map((node, index) => ({ node, index }))
     .sort(
@@ -312,7 +320,7 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
           return (
             <div key={node.id} aria-hidden="true" style={style}>
               <div style={visualStyle}>
-                <DomScene nodes={node.children} />
+                <DomScene nodes={node.children} editingTableCell={editingTableCell} />
               </div>
             </div>
           )
@@ -344,6 +352,16 @@ export function DomScene({ nodes }: { nodes: readonly SceneNode[] }) {
 
         if (node.type === 'sticky') {
           return <DomSticky key={node.id} node={node} />
+        }
+
+        if (node.type === 'table') {
+          return (
+            <div key={node.id} style={style}>
+              <div style={visualStyle}>
+                <TableNodeView node={node} editingCell={editingTableCell?.(node.id)} />
+              </div>
+            </div>
+          )
         }
 
         return (
