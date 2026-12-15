@@ -1,12 +1,15 @@
 'use client'
 
-import { Add, Check, Copy, Edit2, Shapes3 } from 'reicon-react'
+import { Add, Check, More, Shapes3 } from 'reicon-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   colorShades,
   contrastRatio,
   copyPresentationStyle,
   DEFAULT_PRESENTATION_STYLE,
+  findFont,
+  fontRegistry,
+  primaryFamily,
   type PresentationStyleColors,
   type PresentationStyle,
   type StyleCategory,
@@ -18,8 +21,20 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@ui-sdk/react/dialog'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { Button } from '@/components/ui/button'
+import { ColorPicker } from '@/components/ui/color-picker'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { STYLE_CATEGORIES, STYLE_PRESETS } from '@/lib/styles/presets'
 import { readStyleLibrary, writeStyleLibrary } from '@/lib/styles/library'
 
@@ -219,8 +234,12 @@ export function StylesPanel({
                 {presets.map((preset) => (
                   <div
                     key={preset.id}
-                    className={`min-w-0 rounded-lg border bg-surface p-2 ${selectedPresetId === preset.id ? 'border-accent' : 'border-border'}`}
+                    className={`relative min-w-0 rounded-lg border bg-surface p-2 ${selectedPresetId === preset.id ? 'border-accent' : 'border-border'}`}
                   >
+                    <StyleCardMenu
+                      name={preset.name}
+                      onCopy={() => createStyle(preset)}
+                    />
                     <button
                       type="button"
                       aria-pressed={selectedPresetId === preset.id}
@@ -247,7 +266,7 @@ export function StylesPanel({
                           style={{ background: preset.colors.accentSecondary }}
                         />
                         {selectedPresetId === preset.id ? (
-                          <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-accent text-white">
+                          <span className="absolute left-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-accent text-white">
                             <Check size={12} weight="Filled" />
                           </span>
                         ) : null}
@@ -268,16 +287,6 @@ export function StylesPanel({
                         ))}
                       </span>
                     </button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="mt-1 h-7 w-full gap-1 px-1 text-[10px]"
-                      onClick={() => createStyle(preset)}
-                    >
-                      <Copy size={12} weight="Outline" />
-                      Customize a copy
-                    </Button>
                   </div>
                 ))}
               </div>
@@ -297,8 +306,13 @@ export function StylesPanel({
                   {customStyles.map((customStyle) => (
                     <div
                       key={customStyle.id}
-                      className={`min-w-0 rounded-lg border bg-surface p-2 ${selectedPresetId === customStyle.id ? 'border-accent' : 'border-border'}`}
+                      className={`relative min-w-0 rounded-lg border bg-surface p-2 ${selectedPresetId === customStyle.id ? 'border-accent' : 'border-border'}`}
                     >
+                      <StyleCardMenu
+                        name={customStyle.name}
+                        onCopy={() => createStyle(customStyle)}
+                        onEdit={() => editCustomStyle(customStyle)}
+                      />
                       <button
                         type="button"
                         aria-pressed={selectedPresetId === customStyle.id}
@@ -313,26 +327,6 @@ export function StylesPanel({
                           {customStyle.category}
                         </span>
                       </button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="mt-1 h-7 w-full gap-1 px-1 text-[10px]"
-                        onClick={() => editCustomStyle(customStyle)}
-                      >
-                        <Edit2 size={12} weight="Outline" />
-                        Edit style
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 w-full gap-1 px-1 text-[10px]"
-                        onClick={() => createStyle(customStyle)}
-                      >
-                        <Copy size={12} weight="Outline" />
-                        Make a copy
-                      </Button>
                     </div>
                   ))}
                 </div>
@@ -469,6 +463,109 @@ function TokenValue({ label, value }: { label: string; value: string }) {
         {value.toUpperCase()}
       </span>
     </div>
+  )
+}
+
+function StyleCardMenu({
+  name,
+  onCopy,
+  onEdit,
+}: {
+  name: string
+  onCopy: () => void
+  onEdit?: () => void
+}) {
+  return (
+    <Menu
+      onAction={(action) => {
+        if (action === 'copy') onCopy()
+        if (action === 'edit') onEdit?.()
+      }}
+    >
+      <MenuTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`${name} options`}
+            className="absolute right-2 top-2 z-10 size-7 bg-surface/90"
+          />
+        }
+      >
+        <More size={16} weight="Outline" />
+      </MenuTrigger>
+      <MenuContent className="kd-pop z-[100] min-w-44 rounded-lg border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg">
+        <MenuItem
+          value="copy"
+          className="flex min-h-9 cursor-default items-center rounded-md px-2.5 outline-none data-highlighted:bg-surface-muted"
+        >
+          Customize a copy
+        </MenuItem>
+        {onEdit ? (
+          <MenuItem
+            value="edit"
+            className="flex min-h-9 cursor-default items-center rounded-md px-2.5 outline-none data-highlighted:bg-surface-muted"
+          >
+            Edit style
+          </MenuItem>
+        ) : null}
+      </MenuContent>
+    </Menu>
+  )
+}
+
+function FontTokenSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  const selectedFont = findFont(value)
+  return (
+    <Select value={value} onValueChange={(next) => next && onChange(next)}>
+      <SelectTrigger aria-label={label} className="h-9 w-full text-xs">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {!selectedFont ? (
+          <>
+            <SelectGroup>
+              <SelectLabel>Current</SelectLabel>
+              <SelectItem value={value}>{primaryFamily(value)}</SelectItem>
+            </SelectGroup>
+            <SelectSeparator />
+          </>
+        ) : null}
+        {(
+          [
+            ['bundled', 'Core'],
+            ['catalogue', 'Catalogue'],
+            ['system', 'System'],
+          ] as const
+        ).map(([source, heading]) => {
+          const fonts = fontRegistry.filter((font) => font.source === source)
+          if (fonts.length === 0) return null
+          return (
+            <SelectGroup key={source}>
+              <SelectLabel>{heading}</SelectLabel>
+              {fonts.map((font) => (
+                <SelectItem
+                  key={font.id}
+                  value={font.stack}
+                  style={{ fontFamily: font.stack }}
+                >
+                  {font.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          )
+        })}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -621,6 +718,183 @@ function StyleBuilderDialog({
                     ))}
                   </div>
                 </div>
+                <div
+                  className="grid gap-4 border-t p-6 sm:grid-cols-2"
+                  style={{ borderColor: style.colors.border }}
+                >
+                  <div
+                    className="rounded-lg border p-4"
+                    style={{ borderColor: style.colors.border }}
+                  >
+                    <p
+                      className="mb-4 text-sm font-semibold"
+                      style={{
+                        color: style.colors.text,
+                        fontFamily: style.typography.heading,
+                      }}
+                    >
+                      Quarterly growth
+                    </p>
+                    <div className="flex h-28 items-end gap-3 border-b border-l px-3">
+                      {[
+                        [42, 28, 20],
+                        [56, 36, 24],
+                        [38, 48, 27],
+                        [68, 42, 32],
+                      ].map((stack, group) => (
+                        <div
+                          key={group}
+                          className="flex h-full flex-1 items-end gap-0.5"
+                        >
+                          {stack.map((height, segment) => (
+                            <span
+                              key={segment}
+                              className="w-full rounded-t-sm"
+                              style={{
+                                height: `${height}%`,
+                                background:
+                                  style.colors.chart[
+                                    (segment + group) % style.colors.chart.length
+                                  ],
+                              }}
+                            />
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div
+                    className="flex items-center gap-4 rounded-lg border p-4"
+                    style={{ borderColor: style.colors.border }}
+                  >
+                    <div
+                      aria-label="Sample chart palette"
+                      className="size-24 shrink-0 rounded-full"
+                      style={{
+                        background: `conic-gradient(${style.colors.chart
+                          .map((color, index, colors) => {
+                            const start = (index / colors.length) * 100
+                            const end = ((index + 1) / colors.length) * 100
+                            return `${color} ${start}% ${end}%`
+                          })
+                          .join(', ')})`,
+                      }}
+                    >
+                      <div
+                        className="m-auto mt-6 size-12 rounded-full"
+                        style={{ background: style.colors.surface }}
+                      />
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <p
+                        className="font-semibold"
+                        style={{
+                          color: style.colors.text,
+                          fontFamily: style.typography.heading,
+                        }}
+                      >
+                        Market mix
+                      </p>
+                      {style.colors.chart.slice(0, 4).map((color, index) => (
+                        <div
+                          key={`${color}-${index}`}
+                          className="flex items-center gap-2"
+                        >
+                          <span
+                            className="size-2 rounded-full"
+                            style={{ background: color }}
+                          />
+                          <span style={{ color: style.colors.mutedText }}>
+                            Region {index + 1}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div
+                    className="rounded-lg border p-4 sm:col-span-2"
+                    style={{ borderColor: style.colors.border }}
+                  >
+                    <p
+                      className="mb-3 text-sm font-semibold"
+                      style={{
+                        color: style.colors.text,
+                        fontFamily: style.typography.heading,
+                      }}
+                    >
+                      Engagement over time
+                    </p>
+                    <svg
+                      role="img"
+                      aria-label="Sample line graph showing engagement trends"
+                      viewBox="0 0 320 110"
+                      className="h-28 w-full overflow-visible"
+                    >
+                      {[20, 50, 80].map((y) => (
+                        <line
+                          key={y}
+                          x1="20"
+                          x2="310"
+                          y1={y}
+                          y2={y}
+                          stroke={style.colors.border}
+                          strokeDasharray="4 5"
+                        />
+                      ))}
+                      {[
+                        '32,82 82,62 132,69 182,40 232,48 292,22',
+                        '32,90 82,78 132,58 182,65 232,37 292,43',
+                      ].map((points, index) => (
+                        <polyline
+                          key={points}
+                          points={points}
+                          fill="none"
+                          stroke={style.colors.chart[index % style.colors.chart.length]}
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      ))}
+                    </svg>
+                  </div>
+                  <div
+                    className="overflow-hidden rounded-lg border sm:col-span-2"
+                    style={{ borderColor: style.colors.border }}
+                  >
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead
+                        style={{
+                          background: style.colors.text,
+                          color: style.colors.surface,
+                        }}
+                      >
+                        <tr>
+                          <th className="px-3 py-2">Team</th>
+                          <th className="px-3 py-2">Progress</th>
+                          <th className="px-3 py-2">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody style={{ color: style.colors.text }}>
+                        {['Research', 'Design'].map((team, index) => (
+                          <tr
+                            key={team}
+                            className="border-t"
+                            style={{ borderColor: style.colors.border }}
+                          >
+                            <td className="px-3 py-2">{team}</td>
+                            <td className="px-3 py-2">{72 - index * 18}%</td>
+                            <td
+                              className="px-3 py-2"
+                              style={{ color: style.colors.accent }}
+                            >
+                              {index === 0 ? 'On track' : 'In review'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
             </div>
             <div className="min-h-0 overflow-y-auto border-l border-border">
@@ -642,106 +916,92 @@ function StyleBuilderDialog({
                   <label className="text-xs font-semibold" htmlFor="style-category">
                     Category
                   </label>
-                  <select
-                    id="style-category"
+                  <Select
                     value={style.category}
-                    onChange={(event) =>
-                      onChange({
-                        ...style,
-                        category: event.target.value as StyleCategory,
-                      })
+                    onValueChange={(category) =>
+                      category &&
+                      onChange({ ...style, category: category as StyleCategory })
                     }
-                    className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm"
                   >
-                    {STYLE_CATEGORIES.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.label}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger id="style-category" aria-label="Style category">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {STYLE_CATEGORIES.map((category) => (
+                        <SelectItem key={category.id} value={category.id}>
+                          {category.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <section className="space-y-3">
                   <h3 className="text-xs font-semibold">Style colors</h3>
                   {COLOR_TOKENS.map(([key, label]) => (
-                    <label
+                    <div
                       key={key}
                       className="flex items-center justify-between gap-3 text-xs"
                     >
                       <span>{label}</span>
-                      <span className="flex items-center gap-2">
-                        <code className="font-mono text-[10px] text-foreground-muted">
-                          {style.colors[key].toUpperCase()}
-                        </code>
-                        <input
-                          aria-label={`${label} color`}
-                          type="color"
-                          value={style.colors[key]}
-                          onChange={(event) => updateColor(key, event.target.value)}
-                          className="size-9 cursor-pointer rounded-md border border-border bg-background p-1"
-                        />
-                      </span>
-                    </label>
+                      <ColorPicker
+                        label={`${label} color`}
+                        value={style.colors[key]}
+                        onChange={(value) => updateColor(key, value)}
+                      />
+                    </div>
                   ))}
                   <div className="space-y-2 border-t border-border pt-3">
                     <h4 className="text-xs font-semibold">Chart colors</h4>
                     {style.colors.chart.map((color, index) => (
-                      <label
+                      <div
                         key={`chart-${index}`}
                         className="flex items-center justify-between gap-3 text-xs"
                       >
                         <span>Chart color {index + 1}</span>
-                        <span className="flex items-center gap-2">
-                          <code className="font-mono text-[10px] text-foreground-muted">
-                            {color.toUpperCase()}
-                          </code>
-                          <input
-                            aria-label={`Chart color ${index + 1}`}
-                            type="color"
-                            value={color}
-                            onChange={(event) => {
-                              const chart = [...style.colors.chart]
-                              chart[index] = event.target.value
-                              onChange({
-                                ...style,
-                                colors: { ...style.colors, chart },
-                              })
-                            }}
-                            className="size-9 cursor-pointer rounded-md border border-border bg-background p-1"
-                          />
-                        </span>
-                      </label>
+                        <ColorPicker
+                          label={`Chart color ${index + 1}`}
+                          value={color}
+                          onChange={(value) => {
+                            const chart = [...style.colors.chart]
+                            chart[index] = value
+                            onChange({ ...style, colors: { ...style.colors, chart } })
+                          }}
+                        />
+                      </div>
                     ))}
                   </div>
                 </section>
                 <section className="space-y-3 border-t border-border pt-4">
                   <h3 className="text-xs font-semibold">Style fonts</h3>
-                  <label className="grid gap-1.5 text-xs">
+                  <div className="grid gap-1.5 text-xs">
                     Heading font
-                    <Input
+                    <FontTokenSelect
+                      label="Heading font"
                       value={style.typography.heading}
-                      onChange={(event) =>
+                      onChange={(heading) =>
                         onChange({
                           ...style,
                           typography: {
                             ...style.typography,
-                            heading: event.target.value,
+                            heading,
                           },
                         })
                       }
                     />
-                  </label>
-                  <label className="grid gap-1.5 text-xs">
+                  </div>
+                  <div className="grid gap-1.5 text-xs">
                     Body font
-                    <Input
+                    <FontTokenSelect
+                      label="Body font"
                       value={style.typography.body}
-                      onChange={(event) =>
+                      onChange={(body) =>
                         onChange({
                           ...style,
-                          typography: { ...style.typography, body: event.target.value },
+                          typography: { ...style.typography, body },
                         })
                       }
                     />
-                  </label>
+                  </div>
                 </section>
               </div>
             </div>
