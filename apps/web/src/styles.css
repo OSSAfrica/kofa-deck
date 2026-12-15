@@ -442,11 +442,8 @@ a:focus-visible {
 
 .kd-animate-phase-panel {
   grid-area: 1 / 1;
-  opacity: 1;
   transform: translateX(0);
-  transition:
-    opacity 140ms var(--ease-out),
-    transform 140ms var(--ease-out);
+  transition: transform 200ms var(--ease-in-out);
 }
 .kd-animate-phase-stack {
   display: grid;
@@ -456,19 +453,15 @@ a:focus-visible {
 }
 .kd-animate-phase-panel[data-starting-style][data-activation-direction='right'] {
   transform: translateX(12px);
-  opacity: 0;
 }
 .kd-animate-phase-panel[data-ending-style][data-activation-direction='right'] {
   transform: translateX(-12px);
-  opacity: 0;
 }
 .kd-animate-phase-panel[data-starting-style][data-activation-direction='left'] {
   transform: translateX(-12px);
-  opacity: 0;
 }
 .kd-animate-phase-panel[data-ending-style][data-activation-direction='left'] {
   transform: translateX(12px);
-  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -477,8 +470,7 @@ a:focus-visible {
   .kd-sidebar-panel,
   .kd-animate-phase-panel {
     transform: none;
-    transition-property: opacity;
-    transition-duration: 120ms;
+    transition: none;
   }
   .kd-sidebar-shell[data-dock-closing] {
     opacity: 0;
