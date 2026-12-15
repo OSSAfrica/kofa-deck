@@ -36,7 +36,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 - Status: Complete
 - Files: `apps/web/src/components/workspace/media-picker.tsx`, `apps/web/src/components/workspace/icon-set-browser.tsx`, `apps/web/src/components/workspace/illustration-pack-browser.tsx`, new `apps/web/src/components/workspace/directional-presence.tsx`, `apps/web/src/styles.css`, this note
-- Result: A shared transition keeps the outgoing media view mounted while the incoming view pushes it away. Main media sections move vertically based on navigation order; sticker groups and icon/illustration collections move horizontally, with back navigation reversing direction. Reduced motion skips the movement.
+- Result: A shared transition places outgoing and incoming media views edge-to-edge on one moving track, so they push each other through the clipped viewport without overlapping. Main sections move vertically by navigation order; sticker groups and icon/illustration collections move horizontally, with back navigation reversing direction. Reduced motion skips movement and clears the outgoing view immediately.
 - Verification: Web TypeScript, formatting, and `git diff --check` pass. Browser interaction was not checked.
 
 ### Enter/Exit animation tab transitions — Codex

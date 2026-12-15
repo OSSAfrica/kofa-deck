@@ -57,13 +57,32 @@ export function DirectionalPresence({
       return () => cancelAnimationFrame(frame)
     }
 
-    const timeout = window.setTimeout(() => {
-      setTransition((current) =>
-        current?.viewKey === transition.viewKey ? null : current,
-      )
-    }, 240)
+    const timeout = window.setTimeout(
+      () => {
+        setTransition((current) =>
+          current?.viewKey === transition.viewKey ? null : current,
+        )
+      },
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240,
+    )
     return () => window.clearTimeout(timeout)
   }, [transition])
+
+  const incomingPanel = (
+    <div className="kd-directional-presence-panel" data-panel="incoming">
+      {children}
+    </div>
+  )
+  const outgoingPanel = transition ? (
+    <div
+      className="kd-directional-presence-panel"
+      data-panel="outgoing"
+      inert
+      aria-hidden="true"
+    >
+      {transition.children}
+    </div>
+  ) : null
 
   return (
     <div
@@ -72,18 +91,19 @@ export function DirectionalPresence({
       data-direction={direction}
       data-phase={transition?.phase}
     >
-      {transition ? (
-        <div
-          className="kd-directional-presence-panel"
-          data-panel="outgoing"
-          inert
-          aria-hidden="true"
-        >
-          {transition.children}
-        </div>
-      ) : null}
-      <div className="kd-directional-presence-panel" data-panel="incoming">
-        {children}
+      <div className="kd-directional-presence-track">
+        {direction === 'forward' ? (
+          <>
+            {outgoingPanel}
+            {incomingPanel}
+          </>
+        ) : (
+          <>
+            {transition ? incomingPanel : null}
+            {outgoingPanel}
+            {!transition ? incomingPanel : null}
+          </>
+        )}
       </div>
     </div>
   )
