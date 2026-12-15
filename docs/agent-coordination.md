@@ -36,8 +36,8 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 - Status: Complete
 - Files: `apps/web/src/components/workspace/media-picker.tsx`, `apps/web/src/components/workspace/icon-set-browser.tsx`, `apps/web/src/components/workspace/illustration-pack-browser.tsx`, new `apps/web/src/components/workspace/directional-presence.tsx`, `apps/web/src/styles.css`, this note
-- Result: A shared transition places outgoing and incoming media views edge-to-edge on one moving track, so they push each other through the clipped viewport without overlapping. Main sections move vertically by navigation order; sticker groups and icon/illustration collections move horizontally, with back navigation reversing direction. Reduced motion skips movement and clears the outgoing view immediately.
-- Verification: Web TypeScript, formatting, and `git diff --check` pass. Browser interaction was not checked.
+- Result: A shared transition places outgoing and incoming media views edge-to-edge on one moving track, so they push each other through the clipped viewport without overlapping. Stable keyed panel identities preserve section state while the panels reorder for reverse navigation, avoiding remount flashes. Main sections move vertically by navigation order; sticker groups and icon/illustration collections move horizontally, with back navigation reversing direction. Reduced motion skips movement and clears the outgoing view immediately.
+- Verification: Web TypeScript, production build, all 290 tests, formatting, and `git diff --check` pass. Browser interaction was unavailable because Chrome remote debugging was not enabled and the browser automation socket could not be created in the restricted home directory.
 
 ### Enter/Exit animation tab transitions — Codex
 

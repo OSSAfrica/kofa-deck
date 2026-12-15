@@ -11,6 +11,7 @@ type PreviousView = {
 
 type TransitionView = {
   viewKey: string
+  previousKey: string
   children: ReactNode
   phase: Phase
 }
@@ -36,6 +37,7 @@ export function DirectionalPresence({
     previousView.current = { viewKey, children }
     setTransition({
       viewKey,
+      previousKey: previous.viewKey,
       children: previous.children,
       phase: 'prepare',
     })
@@ -69,12 +71,13 @@ export function DirectionalPresence({
   }, [transition])
 
   const incomingPanel = (
-    <div className="kd-directional-presence-panel" data-panel="incoming">
+    <div key={viewKey} className="kd-directional-presence-panel" data-panel="incoming">
       {children}
     </div>
   )
   const outgoingPanel = transition ? (
     <div
+      key={transition.previousKey}
       className="kd-directional-presence-panel"
       data-panel="outgoing"
       inert
