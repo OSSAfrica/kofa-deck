@@ -80,6 +80,15 @@ export const SlideRail = memo(function SlideRail({
   const labels = Object.fromEntries(
     slides.map((slide, index) => [slide.id, `Slide ${index + 1}: ${slide.title}`]),
   )
+  const requestDelete = useCallback(
+    (id: string) => {
+      if (slides.length <= 1) return
+      const index = slides.findIndex((slide) => slide.id === id)
+      const target = slides[index]
+      if (target) setDeletingSlide({ id, title: target.title, index })
+    },
+    [slides],
+  )
 
   useLayoutEffect(() => {
     const currentIds = new Set(slides.map((slide) => slide.id))
@@ -130,11 +139,11 @@ export const SlideRail = memo(function SlideRail({
       if (!payload) return
 
       if (action === 'duplicate') duplicate(payload.id)
-      if (action === 'delete') setDeletingSlide(payload)
+      if (action === 'delete') requestDelete(payload.id)
       if (action === 'move-up') reorderSlide(payload.id, payload.index - 1)
       if (action === 'move-down') reorderSlide(payload.id, payload.index + 1)
     },
-    [duplicate, menu, remove, reorderSlide],
+    [duplicate, menu, remove, reorderSlide, requestDelete],
   )
 
   return (
@@ -176,6 +185,7 @@ export const SlideRail = memo(function SlideRail({
                     helpId={helpId}
                     onSelect={select}
                     onRename={rename}
+                    onRequestDelete={requestDelete}
                   />
                 </MenuContextTrigger>
               )
@@ -275,6 +285,7 @@ const SlideRailItem = memo(function SlideRailItem({
   helpId,
   onSelect,
   onRename,
+  onRequestDelete,
 }: {
   slide: Slide
   format: Size
@@ -284,6 +295,7 @@ const SlideRailItem = memo(function SlideRailItem({
   helpId: string
   onSelect: (id: string) => void
   onRename: (id: string, title: string | null) => void
+  onRequestDelete: (id: string) => void
 }) {
   return (
     <SlideOrderItem
@@ -291,6 +303,18 @@ const SlideRailItem = memo(function SlideRailItem({
       aria-label={`Slide ${index + 1}: ${slide.title}`}
       aria-describedby={helpId}
       className={`group relative touch-none select-none rounded-md p-1.5 transition-colors cursor-grab active:cursor-grabbing data-dragging:z-10 data-dragging:cursor-grabbing data-dragging:translate-x-[var(--drag-x,0)] data-dragging:translate-y-[var(--drag-y,0)] data-dragging:shadow-lg data-moving:ring-1 data-moving:ring-accent ${selected ? 'bg-surface-muted' : 'hover:bg-surface-muted/70'}`}
+      onKeyDownCapture={(event) => {
+        if (event.key !== 'Delete' && event.key !== 'Backspace') return
+        if (
+          event.target instanceof HTMLElement &&
+          (event.target.isContentEditable ||
+            event.target.closest('input, textarea, [contenteditable="true"]'))
+        )
+          return
+        event.preventDefault()
+        event.stopPropagation()
+        onRequestDelete(slide.id)
+      }}
     >
       <button
         aria-label={`Select slide ${index + 1}: ${slide.title}`}
