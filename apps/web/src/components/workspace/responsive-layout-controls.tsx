@@ -163,7 +163,7 @@ export function ResponsiveLayoutControls({
           <div
             role="group"
             aria-label="Responsive preview width"
-            className="flex items-center rounded-md border border-border p-0.5"
+            className="relative isolate flex items-center rounded-md border border-border p-0.5"
           >
             <SegmentedHighlight
               activeIndex={VIEWPORTS.findIndex(({ width }) => width === previewWidth)}
