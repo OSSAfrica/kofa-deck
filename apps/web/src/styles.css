@@ -282,17 +282,33 @@ a:focus-visible {
   .kd-directional-presence-track {
   transform: translateX(-100%);
 }
+.kd-directional-presence[data-axis='horizontal'][data-phase='prepare'][data-direction='forward']
+  .kd-directional-presence-track {
+  transform: translateX(0);
+}
 .kd-directional-presence[data-axis='vertical'][data-phase='prepare'][data-direction='backward']
   .kd-directional-presence-track {
   transform: translateY(-100%);
+}
+.kd-directional-presence[data-axis='vertical'][data-phase='prepare'][data-direction='forward']
+  .kd-directional-presence-track {
+  transform: translateY(0);
 }
 .kd-directional-presence[data-axis='horizontal'][data-phase='run'][data-direction='forward']
   .kd-directional-presence-track {
   transform: translateX(-100%);
 }
+.kd-directional-presence[data-axis='horizontal'][data-phase='run'][data-direction='backward']
+  .kd-directional-presence-track {
+  transform: translateX(0);
+}
 .kd-directional-presence[data-axis='vertical'][data-phase='run'][data-direction='forward']
   .kd-directional-presence-track {
   transform: translateY(-100%);
+}
+.kd-directional-presence[data-axis='vertical'][data-phase='run'][data-direction='backward']
+  .kd-directional-presence-track {
+  transform: translateY(0);
 }
 .kd-sticker-toast {
   animation: kd-sticker-toast-in 220ms var(--ease-out) both;
