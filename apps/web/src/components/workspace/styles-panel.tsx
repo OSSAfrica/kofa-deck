@@ -1,6 +1,6 @@
 'use client'
 
-import { Add, Check, More, Shapes3 } from 'reicon-react'
+import { Add, Check, ChevronDown, More, Shapes3 } from 'reicon-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   colorShades,
@@ -22,19 +22,20 @@ import {
   DialogTitle,
 } from '@ui-sdk/react/dialog'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
-import { Button } from '@/components/ui/button'
-import { ColorPicker } from '@/components/ui/color-picker'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
   SelectGroup,
+  SelectGroupLabel,
   SelectItem,
   SelectLabel,
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
+} from '@ui-sdk/react/select'
+import { Button } from '@/components/ui/button'
+import { ColorPicker } from '@/components/ui/color-picker'
+import { Input } from '@/components/ui/input'
 import { STYLE_CATEGORIES, STYLE_PRESETS } from '@/lib/styles/presets'
 import { readStyleLibrary, writeStyleLibrary } from '@/lib/styles/library'
 
@@ -529,15 +530,23 @@ function FontTokenSelect({
     <Select value={value} onValueChange={(next) => next && onChange(next)}>
       <SelectTrigger aria-label={label} className="h-9 w-full text-xs">
         <SelectValue />
+        <ChevronDown size={14} weight="Outline" aria-hidden="true" />
       </SelectTrigger>
-      <SelectContent className="z-[110]">
+      <SelectContent className="kd-pop max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-md border border-border bg-surface p-1 text-foreground shadow-lg outline-none">
         {!selectedFont ? (
           <>
             <SelectGroup>
-              <SelectLabel>Current</SelectLabel>
-              <SelectItem value={value}>{primaryFamily(value)}</SelectItem>
+              <SelectGroupLabel className="px-2 py-1.5 text-[10px] font-semibold">
+                Current
+              </SelectGroupLabel>
+              <SelectItem
+                value={value}
+                className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-xs outline-none data-highlighted:bg-surface-muted"
+              >
+                {primaryFamily(value)}
+              </SelectItem>
             </SelectGroup>
-            <SelectSeparator />
+            <SelectSeparator className="mx-1 my-1 h-px bg-border" />
           </>
         ) : null}
         {(
@@ -551,11 +560,14 @@ function FontTokenSelect({
           if (fonts.length === 0) return null
           return (
             <SelectGroup key={source}>
-              <SelectLabel>{heading}</SelectLabel>
+              <SelectGroupLabel className="px-2 py-1.5 text-[10px] font-semibold">
+                {heading}
+              </SelectGroupLabel>
               {fonts.map((font) => (
                 <SelectItem
                   key={font.id}
                   value={font.stack}
+                  className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-xs outline-none data-highlighted:bg-surface-muted data-selected:font-medium"
                   style={{ fontFamily: font.stack }}
                 >
                   {font.label}
@@ -923,12 +935,22 @@ function StyleBuilderDialog({
                       onChange({ ...style, category: category as StyleCategory })
                     }
                   >
-                    <SelectTrigger id="style-category" aria-label="Style category">
+                    <SelectLabel className="sr-only">Style category</SelectLabel>
+                    <SelectTrigger
+                      id="style-category"
+                      aria-label="Style category"
+                      className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-2 text-xs text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
                       <SelectValue />
+                      <ChevronDown size={14} weight="Outline" aria-hidden="true" />
                     </SelectTrigger>
-                    <SelectContent className="z-[110]">
+                    <SelectContent className="kd-pop max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-md border border-border bg-surface p-1 text-foreground shadow-lg outline-none">
                       {STYLE_CATEGORIES.map((category) => (
-                        <SelectItem key={category.id} value={category.id}>
+                        <SelectItem
+                          key={category.id}
+                          value={category.id}
+                          className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-xs outline-none data-highlighted:bg-surface-muted data-selected:font-medium"
+                        >
                           {category.label}
                         </SelectItem>
                       ))}
