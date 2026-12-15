@@ -454,18 +454,18 @@ function IconButton({
       onClick={onSelect}
       className="group grid aspect-square min-w-0 grid-rows-[1fr_auto] place-items-center rounded-xl border border-border bg-surface p-2 text-foreground transition hover:border-ring hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
     >
-      <span className="grid min-h-0 place-items-center">
+      <span className="grid min-h-0 place-items-center text-foreground">
         {icon.kind === 'phosphor' ? (
           <icon.icon.Icon
             size={38}
-            color="#282925"
+            color="currentColor"
             weight={pack.weight as PhosphorWeight}
             aria-hidden="true"
           />
         ) : pack.weight === 'Outline' || pack.weight === 'Filled' ? (
           <icon.icon.Icon
             size={38}
-            color="#282925"
+            color="currentColor"
             weight={pack.weight}
             strokeWidth={pack.strokeWidth}
             aria-hidden="true"
@@ -473,7 +473,7 @@ function IconButton({
         ) : (
           <IconComponent
             size={38}
-            color="#282925"
+            color="currentColor"
             stroke={pack.stroke}
             aria-hidden="true"
           />

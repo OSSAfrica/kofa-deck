@@ -329,13 +329,15 @@ function ArtworkCard({
       onClick={onSelect}
       className="group grid aspect-square min-w-0 grid-rows-[1fr_auto] place-items-center overflow-hidden rounded-lg border border-border bg-surface p-2 text-foreground transition hover:border-ring hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
     >
-      <img
-        src={artwork.src}
-        alt=""
-        loading="lazy"
-        className="size-full min-h-0 object-contain"
-      />
-      <span className="max-w-full truncate text-[10px] leading-4 text-foreground-muted">
+      <span className="grid size-full min-h-0 place-items-center overflow-hidden rounded-md bg-[#f3f0e7] p-1">
+        <img
+          src={artwork.src}
+          alt=""
+          loading="lazy"
+          className="size-full min-h-0 object-contain"
+        />
+      </span>
+      <span className="mt-1 max-w-full truncate text-[10px] leading-4 text-foreground-muted">
         {busy ? (
           <span className="inline-flex items-center gap-1">
             <Loader

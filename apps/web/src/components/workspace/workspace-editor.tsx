@@ -322,7 +322,11 @@ function ShapePreview({
     geometry,
     fill,
     ...(fill === 'transparent'
-      ? { style: { stroke: { color: '#454957', width: 3, style: 'solid' as const } } }
+      ? {
+          style: {
+            stroke: { color: 'currentColor', width: 3, style: 'solid' as const },
+          },
+        }
       : {}),
     visible: true,
     locked: false,
@@ -3851,14 +3855,14 @@ export function WorkspaceEditor({
                             key={color.value}
                             type="button"
                             variant="ghost"
-                            className="h-20 flex-col items-start justify-start gap-2 border border-border p-3 text-[10px]"
+                            className="h-20 flex-col items-start justify-start gap-2 border border-border p-3 text-[10px] text-[#282925] hover:text-[#282925]"
                             style={{ background: color.value }}
                             onClick={() => {
                               addNode('sticky', { fill: color.value })
                               setShapePickerOpen(false)
                             }}
                           >
-                            <span className="text-[9px] text-black/45">
+                            <span className="text-[9px] text-black/65">
                               Add a note…
                             </span>
                             {color.name}
@@ -4068,7 +4072,7 @@ export function WorkspaceEditor({
                                 tabIndex={0}
                                 render={
                                   <CanvasFrame
-                                    className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-4 data-panning:!cursor-grab active:data-panning:!cursor-grabbing"
+                                    className="h-full w-full focus-visible:outline-none data-panning:!cursor-grab active:data-panning:!cursor-grabbing"
                                     style={{
                                       cursor: textToolActive
                                         ? CANVAS_CURSORS.text
