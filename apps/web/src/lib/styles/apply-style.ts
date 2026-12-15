@@ -98,7 +98,10 @@ export function applyPresentationStyle(
       case 'chart':
         return {
           ...node,
-          categoryColors: [...colors],
+          // The persistence schema requires one category color per category.
+          categoryColors: node.categories.map(
+            (_, index) => colors[index % colors.length]!,
+          ),
           series: node.series.map((series, index) => ({
             ...series,
             color: colors[index % colors.length]!,
@@ -164,5 +167,23 @@ export function applyPresentationStyle(
       background: style.colors.background,
       root: slide.root.map(applyNode),
     })),
+  }
+}
+
+/** Keep the palette, but shift its accents and chart colors through the deck. */
+export function rotatePresentationStyle(
+  style: PresentationStyle,
+  id: string,
+): PresentationStyle {
+  const chart = style.colors.chart
+  return {
+    ...structuredClone(style),
+    id,
+    colors: {
+      ...style.colors,
+      accent: style.colors.accentSecondary,
+      accentSecondary: style.colors.accent,
+      chart: [...chart.slice(1), chart[0]!],
+    },
   }
 }

@@ -248,7 +248,10 @@ import { TablePanel } from './panels/table-panel'
 import { ContinuityPanel } from './panels/continuity-panel'
 import { fitChangedTables } from '@/lib/tables/fit'
 import { tableMeasureFor } from '@/lib/tables/measure'
-import { applyPresentationStyle } from '@/lib/styles/apply-style'
+import {
+  applyPresentationStyle,
+  rotatePresentationStyle,
+} from '@/lib/styles/apply-style'
 import { ChartPanel } from './panels/chart-panel'
 import { ChartDataPanel } from './panels/chart-data-panel'
 import {
@@ -1106,6 +1109,12 @@ export function WorkspaceEditor({
     },
     [commitDocument],
   )
+  const rotateStyleColors = useCallback(() => {
+    const current = documentRef.current
+    setStyleRevertTarget(current.style)
+    const style = rotatePresentationStyle(current.style, crypto.randomUUID())
+    commitDocument((document) => applyPresentationStyle(document, style))
+  }, [commitDocument])
   /**
    * After inserting something, put the keyboard on the canvas, so Delete,
    * arrow nudge and Mod+D act on the new element at once instead of on the
@@ -4405,6 +4414,7 @@ export function WorkspaceEditor({
                           currentStyle={document.style}
                           revertTarget={styleRevertTarget}
                           onApply={applyStyle}
+                          onRotate={rotateStyleColors}
                           onRevert={revertStyle}
                         />
                       </div>

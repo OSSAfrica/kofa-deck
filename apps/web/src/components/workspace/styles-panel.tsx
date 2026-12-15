@@ -16,11 +16,13 @@ export function StylesPanel({
   currentStyle,
   revertTarget,
   onApply,
+  onRotate,
   onRevert,
 }: {
   currentStyle: PresentationStyle
   revertTarget: PresentationStyle | null
   onApply: (style: PresentationStyle) => void
+  onRotate: () => void
   onRevert: (style: PresentationStyle) => void
 }) {
   const [category, setCategory] = useState<string>('all')
@@ -237,21 +239,35 @@ export function StylesPanel({
         </div>
 
         <div className="sticky bottom-0 z-10 border-t border-border bg-surface/95 p-4 backdrop-blur">
-          <Button
-            type="button"
-            className="w-full"
-            disabled={!chosen}
-            onClick={() => {
-              if (!chosen) return
-              if (isApplied) {
-                onRevert(previousStyle ?? DEFAULT_PRESENTATION_STYLE)
-                return
-              }
-              apply(chosen)
-            }}
-          >
-            {!chosen ? 'Choose a style' : isApplied ? 'Revert style' : 'Apply style'}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              className="min-w-0 flex-1 px-2"
+              disabled={!chosen}
+              onClick={() => {
+                if (!chosen) return
+                if (isApplied) {
+                  onRevert(previousStyle ?? DEFAULT_PRESENTATION_STYLE)
+                  return
+                }
+                apply(chosen)
+              }}
+            >
+              {!chosen ? 'Choose a style' : isApplied ? 'Revert style' : 'Apply style'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0 px-2"
+              aria-label="Rotate style colors across the deck"
+              onClick={() => {
+                setPreviousStyle(currentStyle)
+                onRotate()
+              }}
+            >
+              Rotate colors
+            </Button>
+          </div>
         </div>
       </div>
     </div>
