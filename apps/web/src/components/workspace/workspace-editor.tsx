@@ -610,6 +610,11 @@ export function WorkspaceEditor({
   const activePanel = useWorkspaceStore((state) => state.activePanel)
   const activePanelIndex = PANEL_TABS.findIndex((tab) => tab.panel === activePanel)
   const viewport = useWorkspaceStore((state) => state.viewport)
+  const viewportRef = useRef(viewport)
+  viewportRef.current = viewport
+  const boxesRef = useRef<
+    Record<string, { x: number; y: number; width: number; height: number }>
+  >({})
   const selectSlide = useWorkspaceStore((state) => state.selectSlide)
   const selectNode = useWorkspaceStore((state) => state.selectNode)
   const selectNodes = useWorkspaceStore((state) => state.selectNodes)
@@ -1461,6 +1466,7 @@ export function WorkspaceEditor({
    */
   const [appearingIds, setAppearingIds] = useState<ReadonlySet<string>>(() => new Set())
   const appearTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastPastedIds = useRef<string[]>([])
 
   /** Rotation and rotated-resize drags (canvas): one undo step each. */
   const rotateGesture = useRef<
@@ -1795,6 +1801,7 @@ export function WorkspaceEditor({
     [commitDocument, selectedNodeIds, slide.id],
   )
 
+  const altDragCopy = useRef(false)
   const copySelection = useCallback(() => {
     const currentSlide = documentRef.current.slides.find((item) => item.id === slide.id)
     if (!currentSlide || selectedNodeIds.length === 0) return false
@@ -1811,7 +1818,9 @@ export function WorkspaceEditor({
           entry.node,
         ),
         parentId: entry.parents.at(-1)?.id ?? null,
-        offset: worldDeltaToParent(entry, { x: 20, y: 20 }),
+        offset: altDragCopy.current
+          ? { x: 0, y: 0 }
+          : worldDeltaToParent(entry, { x: 20, y: 20 }),
       }))
     if (entries.length === 0) return false
 
@@ -1942,6 +1951,7 @@ export function WorkspaceEditor({
     })
 
     if (committed) {
+      lastPastedIds.current = insertedIds
       selectNodes(insertedIds)
       focusCanvasSoon()
     }
@@ -1952,6 +1962,136 @@ export function WorkspaceEditor({
     if (!copySelection()) return false
     return pasteSelection()
   }, [copySelection, pasteSelection])
+
+  const duplicateForAltDrag = useCallback(
+    (id: string, event: PointerEvent) => {
+      if (
+        !selectedNodeIds.includes(id) ||
+        selectedNodeIds.some((nodeId) => {
+          const entry = findNode(slide.root, nodeId)
+          return !entry || isEffectivelyLocked(entry)
+        })
+      )
+        return false
+      const originalDocument = documentRef.current
+      const originalIds = [...selectedNodeIds]
+      let duplicateIds: string[] = []
+      let duplicateMode = false
+      const start = { x: event.clientX, y: event.clientY }
+      let moved = false
+      let finished = false
+      const activeIds = () => (duplicateMode ? duplicateIds : originalIds)
+      const changeMode = (duplicate: boolean) => {
+        if (finished || duplicateMode === duplicate) return
+        commitDocument(() => originalDocument, { mode: 'replace' })
+        setDragDraft(null)
+        duplicateMode = false
+        selectNodes(originalIds)
+        if (!duplicate) return
+        altDragCopy.current = true
+        const created = duplicateSelection()
+        altDragCopy.current = false
+        if (!created) return
+        duplicateIds = [...lastPastedIds.current]
+        duplicateMode = true
+      }
+      const move = (moveEvent: PointerEvent) => {
+        const first = activeIds()[0]
+        const entry = first
+          ? findNode(
+              documentRef.current.slides.find((item) => item.id === slide.id)!.root,
+              first,
+            )
+          : undefined
+        const origin = first
+          ? (boxesRef.current[first] ?? (entry ? worldFrame(entry) : undefined))
+          : undefined
+        if (!first || !origin) return
+        const zoom = Math.max(0.05, viewportRef.current.zoom)
+        const dx = (moveEvent.clientX - start.x) / zoom
+        const dy = (moveEvent.clientY - start.y) / zoom
+        if (Math.hypot(dx, dy) > 2) moved = true
+        setDragDraft({
+          key: first,
+          box: { ...origin, x: origin.x + dx, y: origin.y + dy },
+          guides: [],
+        })
+      }
+      const cleanup = () => {
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', end, true)
+        window.removeEventListener('pointercancel', onCancel, true)
+        window.removeEventListener('keydown', onKeyDown, true)
+        window.removeEventListener('keyup', onKeyUp, true)
+      }
+      const end = (upEvent: PointerEvent) => {
+        if (finished) return
+        finished = true
+        cleanup()
+        const zoom = Math.max(0.05, viewportRef.current.zoom)
+        const dx = (upEvent.clientX - start.x) / zoom
+        const dy = (upEvent.clientY - start.y) / zoom
+        setDragDraft(null)
+        const finalIds = activeIds()
+        if (moved && (dx || dy)) {
+          commitDocument(
+            (current) => {
+              let updated = current
+              const root = () =>
+                updated.slides.find((item) => item.id === slide.id)?.root
+              for (const nodeId of finalIds) {
+                const entry = root() ? findNode(root()!, nodeId) : undefined
+                if (!entry || isEffectivelyLocked(entry)) continue
+                const localDelta = worldDeltaToParent(entry, { x: dx, y: dy })
+                updated = updateNodeDeep(updated, nodeId, (node) => ({
+                  ...node,
+                  transform: {
+                    ...node.transform,
+                    x: node.transform.x + localDelta.x,
+                    y: node.transform.y + localDelta.y,
+                  },
+                }))
+              }
+              return updated
+            },
+            { mode: duplicateMode ? 'replace' : 'push' },
+          )
+        }
+        selectNodes(finalIds)
+        focusCanvasSoon()
+      }
+      const onCancel = (cancelEvent: PointerEvent) => end(cancelEvent)
+      const onKeyDown = (keyEvent: KeyboardEvent) => {
+        if (keyEvent.key === 'Alt' && !keyEvent.repeat) changeMode(true)
+      }
+      const onKeyUp = (keyEvent: KeyboardEvent) => {
+        if (keyEvent.key === 'Alt') changeMode(false)
+      }
+      changeMode(event.altKey)
+      if (!duplicateMode) return false
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', end, true)
+      window.addEventListener('pointercancel', onCancel, true)
+      window.addEventListener('keydown', onKeyDown, true)
+      window.addEventListener('keyup', onKeyUp, true)
+      return true
+    },
+    [
+      commitDocument,
+      duplicateSelection,
+      focusCanvasSoon,
+      selectNodes,
+      selectedNodeIds,
+      slide.id,
+      slide.root,
+    ],
+  )
+  const altDragHandlerRef = useRef(duplicateForAltDrag)
+  altDragHandlerRef.current = duplicateForAltDrag
+  const handleAltDrag = useCallback(
+    (id: string, event: PointerEvent) => altDragHandlerRef.current(id, event),
+    [],
+  )
 
   const nudge = (event: KeyboardEvent, x: number, y: number) => {
     if (!canHandleWorkspaceShortcut(event) || !nudgeSelection(x, y)) return
@@ -3313,6 +3453,7 @@ export function WorkspaceEditor({
    * While a selected element is dragged (moved, not resized), how far the
    * drag has gone, so the other selected elements' outlines follow live.
    */
+  boxesRef.current = boxes
   const groupDragOffset = useMemo(() => {
     const origin = dragDraft ? boxes[dragDraft.key] : undefined
     if (!dragDraft || !origin || !selectedNodeIds.includes(dragDraft.key)) return null
@@ -3904,6 +4045,7 @@ export function WorkspaceEditor({
                         selectedIds={selectedNodeIds}
                         lockedIds={lockedIds}
                         onSelectedIdsChange={selectNodes}
+                        onAltDrag={handleAltDrag}
                         viewport={viewport}
                         onBoxesChange={updateNodeBoxes}
                         onDraftChange={(draft) => setDragDraft(draft)}

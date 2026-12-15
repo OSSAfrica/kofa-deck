@@ -61,6 +61,7 @@ type CanvasOptions = {
   viewport: Viewport
   onBoxesChange: (boxes: Record<string, Box>) => void
   onSelectedIdsChange: (ids: string[]) => void
+  onAltDrag?: (id: string, event: PointerEvent) => boolean
   onViewportChange: (viewport: Viewport) => void
   /**
    * The box being dragged or resized, on every move, and null when the
@@ -102,6 +103,7 @@ export const canvasPrimitive = definePrimitive({
     viewport: 'value',
     onBoxesChange: 'callback',
     onSelectedIdsChange: 'callback',
+    onAltDrag: 'callback',
     onViewportChange: 'callback',
     onDraftChange: 'callback',
     page: 'value',
@@ -240,6 +242,8 @@ export const canvasPrimitive = definePrimitive({
     return {
       selection,
       isPartOfSelection,
+      onAltDrag: (id: string, event: PointerEvent) =>
+        context.store.get().onAltDrag?.(id, event) ?? false,
       startMarquee,
       pansFrom,
       holdSpace,
@@ -294,7 +298,7 @@ export const canvasPrimitive = definePrimitive({
       attrs: () => ({
         tabindex: '0',
         'aria-label':
-          'Presentation canvas. Drag empty space to select, scroll or hold Space and drag to pan, and use Control or Command with the wheel to zoom.',
+          'Presentation canvas. Drag empty space to select, Alt-drag an element to duplicate it, scroll or hold Space and drag to pan, and use Control or Command with the wheel to zoom.',
         style: css({ position: 'relative', overflow: 'clip', 'touch-action': 'none' }),
       }),
       live: live((state) => ({ 'data-panning': state.panning ? '' : undefined })),
@@ -356,6 +360,14 @@ export const canvasPrimitive = definePrimitive({
         pointerdown: (event, { el, api, props }) => {
           // Space or the middle button pans instead; the canvas frame handles it.
           if (api.pansFrom(event)) return
+          if (event.altKey && event.button === 0) {
+            const handled = api.onAltDrag(props.id, event)
+            if (handled) {
+              event.preventDefault()
+              event.stopPropagation()
+              return
+            }
+          }
           const details = { reason: 'item-press' as const, event }
           if (event.shiftKey) {
             api.selection.extend(props.id, {
