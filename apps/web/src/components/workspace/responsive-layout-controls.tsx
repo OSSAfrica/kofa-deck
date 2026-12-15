@@ -192,7 +192,7 @@ export function ResponsiveLayoutControls({
         type="button"
         variant="ghost"
         size="sm"
-        className="w-full text-xs text-foreground-muted"
+        className="mt-3 w-full text-xs text-foreground-muted"
         onClick={() => {
           onPreviewChange(null)
           onChange(undefined)
