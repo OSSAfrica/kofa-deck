@@ -134,6 +134,7 @@ import {
   setDeckTransition,
   setSlideTransition,
   resolveTextStyle,
+  resolveResponsiveSlideLayout,
   styleAt,
 } from '@kofa/engine'
 import { useMeasure } from '@uidotdev/usehooks'
@@ -232,6 +233,7 @@ import type { ShadowPreset } from './panels/panel-parts'
 import { panelStyles } from './panels/panel-styles'
 import { Field } from './panels/panel-parts'
 import { SlideRail } from './slide-rail'
+import { ResponsiveLayoutControls } from './responsive-layout-controls'
 import { StylesPanel } from './styles-panel'
 import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
 import {
@@ -670,6 +672,9 @@ export function WorkspaceEditor({
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [chartDataOpen, setChartDataOpen] = useState(false)
   const [chartDataController] = useState(createResizableController)
+  const [responsivePreviewWidth, setResponsivePreviewWidth] = useState<number | null>(
+    null,
+  )
   useEffect(() => setTitleDraft(document.title), [document.title])
   useEffect(() => {
     try {
@@ -686,6 +691,13 @@ export function WorkspaceEditor({
   }, [document.id, document.format.height, document.format.width])
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
+  const responsivePreview = useMemo(
+    () =>
+      responsivePreviewWidth !== null
+        ? resolveResponsiveSlideLayout(slide, responsivePreviewWidth)
+        : null,
+    [responsivePreviewWidth, slide],
+  )
   const presentSlide = document.slides.findIndex((item) => item.id === slide.id) + 1
   const previewFrame = useCanvasPreview(slide)
   const hasAnimationTimeline = useMemo(
@@ -4292,6 +4304,75 @@ export function WorkspaceEditor({
                               />
                             </Menu>
                           </div>
+                          {responsivePreview ? (
+                            <section
+                              aria-label={`${responsivePreviewWidth}px responsive slide preview`}
+                              className="absolute left-1/2 top-3 z-50 w-fit max-w-[calc(100%-24px)] -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface shadow-[0_16px_48px_rgba(22,30,28,0.22)]"
+                            >
+                              <div className="flex h-10 items-center gap-3 border-b border-border px-3">
+                                <span className="text-xs font-medium">
+                                  Responsive preview · {responsivePreviewWidth}px
+                                </span>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="ml-auto h-7 px-2 text-xs"
+                                  onClick={() => setResponsivePreviewWidth(null)}
+                                >
+                                  Close
+                                </Button>
+                              </div>
+                              <div
+                                className="overflow-auto bg-surface-muted p-3"
+                                style={{
+                                  maxHeight: Math.max(
+                                    160,
+                                    (stageSize.height ?? 500) - 72,
+                                  ),
+                                  maxWidth: Math.max(
+                                    180,
+                                    (stageSize.width ?? 640) - 24,
+                                  ),
+                                }}
+                              >
+                                {(() => {
+                                  const scale = Math.min(
+                                    1,
+                                    Math.max(
+                                      0.1,
+                                      ((stageSize.width ?? 640) - 48) /
+                                        responsivePreview.width,
+                                    ),
+                                  )
+                                  return (
+                                    <div
+                                      className="relative mx-auto overflow-hidden ring-1 ring-black/10"
+                                      style={{
+                                        width: responsivePreview.width * scale,
+                                        height: Math.max(
+                                          80,
+                                          responsivePreview.height * scale,
+                                        ),
+                                        background: cssFill(slide.background),
+                                      }}
+                                    >
+                                      <div
+                                        style={{
+                                          width: responsivePreview.width,
+                                          height: responsivePreview.height,
+                                          transform: `scale(${scale})`,
+                                          transformOrigin: 'top left',
+                                        }}
+                                      >
+                                        <DomScene nodes={responsivePreview.root} />
+                                      </div>
+                                    </div>
+                                  )
+                                })()}
+                              </div>
+                            </section>
+                          ) : null}
                         </div>
                         {rotationBadge ? (
                           <div
@@ -5042,6 +5123,29 @@ export function WorkspaceEditor({
                                 )
                               }
                             />
+                            <div className="border-t border-border pt-4">
+                              <ResponsiveLayoutControls
+                                layout={slide.responsiveLayout}
+                                previewWidth={responsivePreviewWidth}
+                                onChange={(responsiveLayout) => {
+                                  if (!responsiveLayout) setResponsivePreviewWidth(null)
+                                  commitDocument((current) => ({
+                                    ...current,
+                                    slides: current.slides.map((item) =>
+                                      item.id === slide.id
+                                        ? {
+                                            ...item,
+                                            ...(responsiveLayout
+                                              ? { responsiveLayout }
+                                              : { responsiveLayout: undefined }),
+                                          }
+                                        : item,
+                                    ),
+                                  }))
+                                }}
+                                onPreviewChange={setResponsivePreviewWidth}
+                              />
+                            </div>
                           </section>
                         )}
                       </div>

@@ -1,0 +1,205 @@
+import type { ResponsiveLayout } from '@kofa/engine'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Field, PanelSection, SegmentedHighlight } from './panels/panel-parts'
+import { panelStyles } from './panels/panel-styles'
+
+type LayoutMode = 'vertical' | 'horizontal' | 'grid'
+
+const VIEWPORTS = [
+  { width: 360, label: 'Mobile' },
+  { width: 768, label: 'Tablet' },
+  { width: 1024, label: 'Desktop' },
+] as const
+
+const layoutForMode = (mode: LayoutMode, gap = 24, padding = 24): ResponsiveLayout => {
+  if (mode === 'horizontal') {
+    return {
+      type: 'stack',
+      direction: 'horizontal',
+      gap,
+      padding,
+      breakpoints: [
+        { minWidth: 0, direction: 'vertical' },
+        { minWidth: 640, direction: 'horizontal' },
+      ],
+    }
+  }
+  if (mode === 'grid') {
+    return {
+      type: 'grid',
+      columns: 3,
+      gap,
+      padding,
+      breakpoints: [
+        { minWidth: 0, columns: 1 },
+        { minWidth: 640, columns: 2 },
+        { minWidth: 960, columns: 3 },
+      ],
+    }
+  }
+  return { type: 'stack', direction: 'vertical', gap, padding }
+}
+
+function getLayoutMode(layout: ResponsiveLayout): LayoutMode {
+  if (layout.type === 'grid') return 'grid'
+  return layout.direction === 'horizontal' ? 'horizontal' : 'vertical'
+}
+
+export function ResponsiveLayoutControls({
+  layout,
+  previewWidth,
+  onChange,
+  onPreviewChange,
+}: {
+  layout?: ResponsiveLayout
+  previewWidth: number | null
+  onChange: (layout?: ResponsiveLayout) => void
+  onPreviewChange: (width: number | null) => void
+}) {
+  if (!layout) {
+    return (
+      <PanelSection title="Responsive layout">
+        <p className={panelStyles.helper}>
+          Adapt this slide to mobile, tablet and desktop widths.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full"
+          onClick={() => onChange(layoutForMode('vertical'))}
+        >
+          Create responsive layout
+        </Button>
+        <p className={panelStyles.helper}>
+          Your current freeform arrangement stays saved and can be restored by removing
+          the responsive layout.
+        </p>
+      </PanelSection>
+    )
+  }
+
+  const mode = getLayoutMode(layout)
+  const setMode = (nextMode: LayoutMode) =>
+    onChange(layoutForMode(nextMode, layout.gap, layout.padding ?? 0))
+  const setSpacing = (key: 'gap' | 'padding', value: number) =>
+    onChange({ ...layout, [key]: value })
+
+  return (
+    <>
+      <PanelSection title="Responsive layout">
+        <p className={panelStyles.helper}>
+          Preview a reflowed version without changing the slide canvas.
+        </p>
+        <Field label="Arrangement">
+          <div
+            role="radiogroup"
+            aria-label="Responsive layout type"
+            className="relative isolate flex rounded-md border border-border p-0.5"
+          >
+            <SegmentedHighlight
+              activeIndex={mode === 'horizontal' ? 1 : mode === 'grid' ? 2 : 0}
+              count={3}
+            />
+            {(
+              [
+                ['vertical', 'Stack'],
+                ['horizontal', 'Row'],
+                ['grid', 'Grid'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={mode === value}
+                onClick={() => setMode(value)}
+                className={`relative z-10 flex-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${mode === value ? 'text-background' : 'text-foreground-muted hover:text-foreground'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Gap">
+            <Input
+              aria-label="Layout gap"
+              className="h-8 text-xs tabular-nums"
+              type="number"
+              min={0}
+              max={160}
+              value={layout.gap}
+              onChange={(event) =>
+                setSpacing(
+                  'gap',
+                  Math.max(0, Math.min(160, Number(event.target.value) || 0)),
+                )
+              }
+            />
+          </Field>
+          <Field label="Padding">
+            <Input
+              aria-label="Layout padding"
+              className="h-8 text-xs tabular-nums"
+              type="number"
+              min={0}
+              max={240}
+              value={layout.padding ?? 0}
+              onChange={(event) =>
+                setSpacing(
+                  'padding',
+                  Math.max(0, Math.min(240, Number(event.target.value) || 0)),
+                )
+              }
+            />
+          </Field>
+        </div>
+      </PanelSection>
+
+      <PanelSection title="Preview">
+        <Field label="Viewport width">
+          <div
+            role="group"
+            aria-label="Responsive preview width"
+            className="flex items-center rounded-md border border-border p-0.5"
+          >
+            <SegmentedHighlight
+              activeIndex={VIEWPORTS.findIndex(({ width }) => width === previewWidth)}
+              count={VIEWPORTS.length}
+            />
+            {VIEWPORTS.map(({ width, label }) => (
+              <button
+                key={width}
+                type="button"
+                aria-pressed={previewWidth === width}
+                onClick={() => onPreviewChange(previewWidth === width ? null : width)}
+                className={`relative z-10 flex h-8 min-w-0 flex-1 items-center justify-center rounded px-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${previewWidth === width ? 'text-background' : 'text-foreground-muted hover:text-foreground'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        {previewWidth !== null ? (
+          <p className={panelStyles.helper} aria-live="polite">
+            Read-only preview at {previewWidth}px. The original slide remains unchanged.
+          </p>
+        ) : null}
+      </PanelSection>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="w-full text-xs text-foreground-muted"
+        onClick={() => {
+          onPreviewChange(null)
+          onChange(undefined)
+        }}
+      >
+        Remove responsive layout
+      </Button>
+    </>
+  )
+}

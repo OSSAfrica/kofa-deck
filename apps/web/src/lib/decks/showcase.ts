@@ -340,6 +340,7 @@ function createShowcase(): PresentationDocument {
     id: 'kofa-showcase',
     title: 'Good ideas, in motion',
     format: { type: 'fixed', width: 960, height: 540 },
+    style: structuredClone(rendererFixture.style),
     defaultTransition: {
       type: 'push',
       direction: 'left',

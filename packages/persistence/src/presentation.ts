@@ -13,7 +13,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 17
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 18
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -157,6 +157,11 @@ export const presentationMigrations: readonly Migration[] = [
       schemaVersion: 17,
       style: structuredClone(DEFAULT_PRESENTATION_STYLE),
     }),
+  },
+  {
+    // 17 → 18: responsive stack and grid layout metadata.
+    from: 17,
+    migrate: (document) => ({ ...document, schemaVersion: 18 }),
   },
 ]
 
@@ -552,6 +557,71 @@ function isValidTransition(value: unknown): boolean {
   )
 }
 
+function isValidResponsiveLayout(value: unknown): boolean {
+  if (!isObject(value) || !['stack', 'grid'].includes(value.type as string))
+    return false
+  if (!Number.isFinite(value.gap) || (value.gap as number) < 0) return false
+  if (
+    value.padding !== undefined &&
+    (!Number.isFinite(value.padding) || (value.padding as number) < 0)
+  )
+    return false
+  if (
+    value.direction !== undefined &&
+    !['horizontal', 'vertical'].includes(value.direction as string)
+  )
+    return false
+  if (
+    value.columns !== undefined &&
+    (!Number.isInteger(value.columns) ||
+      (value.columns as number) < 1 ||
+      (value.columns as number) > 24)
+  )
+    return false
+  if (value.type === 'grid' && value.direction !== undefined) return false
+  if (value.breakpoints === undefined) return true
+  if (!Array.isArray(value.breakpoints)) return false
+  let previousWidth = -1
+  return value.breakpoints.every((rule) => {
+    if (
+      !isObject(rule) ||
+      !Number.isInteger(rule.minWidth) ||
+      (rule.minWidth as number) < 0 ||
+      (rule.minWidth as number) <= previousWidth
+    )
+      return false
+    previousWidth = rule.minWidth as number
+    return (
+      (rule.direction === undefined ||
+        (value.type === 'stack' &&
+          ['horizontal', 'vertical'].includes(rule.direction as string))) &&
+      (rule.columns === undefined ||
+        (Number.isInteger(rule.columns) &&
+          (rule.columns as number) >= 1 &&
+          (rule.columns as number) <= 24)) &&
+      (rule.gap === undefined ||
+        (Number.isFinite(rule.gap) && (rule.gap as number) >= 0)) &&
+      (rule.padding === undefined ||
+        (Number.isFinite(rule.padding) && (rule.padding as number) >= 0))
+    )
+  })
+}
+
+function isValidResponsiveLayoutItem(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (isObject(value) &&
+      (value.grow === undefined ||
+        (Number.isFinite(value.grow) && (value.grow as number) >= 0)) &&
+      (value.minWidth === undefined ||
+        (Number.isFinite(value.minWidth) && (value.minWidth as number) >= 0)) &&
+      (value.minHeight === undefined ||
+        (Number.isFinite(value.minHeight) && (value.minHeight as number) >= 0)) &&
+      (value.aspectRatio === undefined ||
+        (Number.isFinite(value.aspectRatio) && (value.aspectRatio as number) > 0)))
+  )
+}
+
 /**
  * Checks one node and, for groups, its children: every node has an id, a
  * known type and a finite transform; ids are unique within the slide; groups
@@ -562,7 +632,8 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
   if (!isObject(value) || typeof value.id !== 'string' || ids.has(value.id))
     return false
   ids.add(value.id)
-  if (!isTransform(value.transform)) return false
+  if (!isTransform(value.transform) || !isValidResponsiveLayoutItem(value.layoutItem))
+    return false
   switch (value.type) {
     case 'text':
       return (
@@ -588,6 +659,7 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
     case 'group':
       return (
         depth < MAX_GROUP_DEPTH &&
+        (value.layout === undefined || isValidResponsiveLayout(value.layout)) &&
         Array.isArray(value.children) &&
         value.children.length > 0 &&
         value.children.every((child) => isValidNode(child, ids, depth + 1))
@@ -703,6 +775,8 @@ export function isPresentationDocument(
       if (
         !isObject(slide) ||
         typeof slide.id !== 'string' ||
+        (slide.responsiveLayout !== undefined &&
+          !isValidResponsiveLayout(slide.responsiveLayout)) ||
         !isValidFill(slide.background) ||
         !Array.isArray(slide.root)
       )

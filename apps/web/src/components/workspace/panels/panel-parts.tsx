@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from 'react'
 import { Input } from '@/components/ui/input'
@@ -42,6 +43,30 @@ export function PanelSection({
       </h3>
       {children}
     </section>
+  )
+}
+
+export function SegmentedHighlight({
+  activeIndex,
+  count,
+  style,
+}: {
+  activeIndex: number
+  count: number
+  style?: CSSProperties
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className="segmented-highlight pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 z-0 rounded bg-foreground"
+      style={{
+        ...style,
+        width: `calc((100% - 4px) / ${count})`,
+        transform:
+          activeIndex < 0 ? 'translateX(0)' : `translateX(${activeIndex * 100}%)`,
+        visibility: activeIndex < 0 ? 'hidden' : 'visible',
+      }}
+    />
   )
 }
 

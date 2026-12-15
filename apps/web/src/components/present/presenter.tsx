@@ -9,6 +9,7 @@ import {
   evaluateSlideTransition,
   transitionBetween,
   transitionDuration,
+  resolveResponsiveSlideLayout,
   type ContinuityPlan,
   type PresentationDocument,
   type SceneNode,
@@ -24,6 +25,7 @@ import { collectAssetIds } from '@kofa/persistence'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { useAssetUrls } from '@/lib/assets/asset-context'
 import { SvgFillRect } from '@/lib/fills'
+import { Button } from '@/components/ui/button'
 
 const HUD_IDLE_MS = 2200
 
@@ -70,6 +72,18 @@ function withoutCharts(slide: Slide): Slide {
   return { ...slide, root: withoutChartNodes(slide.root) }
 }
 
+function nodeTransforms(nodes: readonly SceneNode[]) {
+  const transforms = new Map<string, SceneNode['transform']>()
+  const visit = (items: readonly SceneNode[]) => {
+    for (const node of items) {
+      transforms.set(node.id, node.transform)
+      if (node.type === 'group') visit(node.children)
+    }
+  }
+  visit(nodes)
+  return transforms
+}
+
 /** The slide after its entrances have settled and its exits have finished. */
 function exitedPose(slide: Slide): Slide {
   return poseSlide(settledPose(slide), exitDuration(slide), { clickTimes: [] }, 'exit')
@@ -114,8 +128,18 @@ export function Presenter({
   const [now, setNow] = useState(0)
   const [reduceMotion, setReduceMotion] = useState(false)
   const [hudVisible, setHudVisible] = useState(true)
+  const [viewportWidth, setViewportWidth] = useState(960)
+  const presentRoot = useRef<HTMLElement>(null)
   const textLines = useCanvasTextLines()
   const assetUrls = useAssetUrls()
+
+  useEffect(() => {
+    const updateWidth = () =>
+      setViewportWidth(Math.max(320, Math.min(7680, window.innerWidth)))
+    updateWidth()
+    window.addEventListener('resize', updateWidth)
+    return () => window.removeEventListener('resize', updateWidth)
+  }, [])
 
   // Decode the pictures on this slide and its neighbours ahead of time, so
   // none pops in during a transition (ADR 0014).
@@ -210,6 +234,11 @@ export function Presenter({
       onSlideChange?.(to)
       const time = performance.now()
       setNow(time)
+      if (slides[from]!.responsiveLayout || slides[to]!.responsiveLayout) {
+        setIndex(to)
+        setTimeline({ startedAt: time, clickTimes: [] })
+        return
+      }
       if (live.current.reduceMotion) {
         setIndex(to)
         setTimeline({ startedAt: time, clickTimes: [] })
@@ -365,6 +394,42 @@ export function Presenter({
   }, [forward, go, onExit, showHud, slides.length])
 
   const slide = slides[index]!
+  const responsiveViewport = useMemo(
+    () =>
+      slide.responsiveLayout
+        ? resolveResponsiveSlideLayout(slide, viewportWidth)
+        : null,
+    [slide, viewportWidth],
+  )
+  const renderSlide = useMemo(() => {
+    if (!responsiveViewport) return slide
+    const original = nodeTransforms(slide.root)
+    const resolved = nodeTransforms(responsiveViewport.root)
+    return {
+      ...slide,
+      root: responsiveViewport.root,
+      timeline: {
+        ...slide.timeline,
+        tracks: slide.timeline.tracks.map((track) => {
+          if (track.property !== 'x' && track.property !== 'y') return track
+          const before = original.get(track.targetNodeId)
+          const after = resolved.get(track.targetNodeId)
+          if (!before || !after) return track
+          const offset = after[track.property] - before[track.property]
+          return {
+            ...track,
+            keyframes: track.keyframes.map((keyframe) => ({
+              ...keyframe,
+              value: keyframe.value + offset,
+            })),
+          }
+        }),
+      },
+    }
+  }, [responsiveViewport, slide])
+  useEffect(() => {
+    presentRoot.current?.scrollTo({ top: 0, behavior: 'instant' })
+  }, [index])
   const schedule = useMemo(
     () => ({ clickTimes: timeline.clickTimes }),
     [timeline.clickTimes],
@@ -398,17 +463,18 @@ export function Presenter({
     if (transition) return null
     if (timeline.exitStartedAt !== undefined) {
       return poseSlide(
-        settledPose(slide),
+        settledPose(renderSlide),
         now - timeline.exitStartedAt,
         { clickTimes: [] },
         'exit',
       )
     }
     const time = reduceMotion ? timelineEnd(slide, schedule) : now - timeline.startedAt
-    return poseSlide(slide, time, schedule)
+    return poseSlide(renderSlide, time, schedule)
   }, [
     now,
     reduceMotion,
+    renderSlide,
     schedule,
     slide,
     timeline.exitStartedAt,
@@ -416,22 +482,31 @@ export function Presenter({
     transition,
   ])
 
-  const { width, height } = deck.format
+  const width = responsiveViewport?.width ?? deck.format.width
+  const height = responsiveViewport
+    ? Math.max(320, responsiveViewport.height)
+    : deck.format.height
   const position = transition?.to ?? index
   const steps = clickStepCount(slides[position]!)
   const stepsFired = transition ? 0 : timeline.clickTimes.length
+  const responsive = !!slide.responsiveLayout
 
   return (
     <main
-      className="fixed inset-0 select-none bg-[#141412]"
+      ref={presentRoot}
+      className={`fixed inset-0 select-none bg-[#141412] ${responsive ? 'overflow-y-auto' : 'overflow-hidden'}`}
       style={{ cursor: hudVisible ? 'default' : 'none' }}
       onMouseMove={showHud}
-      onClick={forward}
+      onClick={responsive ? undefined : forward}
       aria-roledescription="presentation"
     >
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="absolute inset-0 h-full w-full"
+        className={
+          responsive
+            ? 'block h-auto min-h-dvh w-full'
+            : 'absolute inset-0 h-full w-full'
+        }
         role="img"
         aria-label={`Slide ${position + 1} of ${slides.length}: ${slides[position]!.title}`}
         data-step={`${stepsFired}/${steps}`}
@@ -497,9 +572,43 @@ export function Presenter({
           ) : null}
         </span>
         <span className="rounded-full bg-black/45 px-3 py-1.5 backdrop-blur-sm max-[640px]:hidden">
-          ← → or click to move · F fullscreen · Esc to exit
+          {responsive
+            ? 'Scroll to read · ← → to move · Esc to exit'
+            : '← → or click to move · F fullscreen · Esc to exit'}
         </span>
       </div>
+      {responsive ? (
+        <div className="fixed right-4 top-4 z-10 flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="border-white/20 bg-black/60 text-white hover:bg-black/80 hover:text-white"
+            aria-label="Previous slide"
+            disabled={index === 0}
+            onClick={(event) => {
+              event.stopPropagation()
+              go(index - 1)
+            }}
+          >
+            Previous
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="border-white/20 bg-black/60 text-white hover:bg-black/80 hover:text-white"
+            aria-label="Next slide"
+            disabled={index === slides.length - 1}
+            onClick={(event) => {
+              event.stopPropagation()
+              forward()
+            }}
+          >
+            Next
+          </Button>
+        </div>
+      ) : null}
       <p className="sr-only" aria-live="polite">
         Slide {position + 1} of {slides.length}
         {steps > 0 ? `, step ${stepsFired} of ${steps}` : ''}

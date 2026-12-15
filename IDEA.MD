@@ -1386,6 +1386,12 @@ Stacks, grids, constraints and fixed-to-responsive conversions.
 
 Acceptance: Predictable reflow without unexpected content loss.
 
+Responsive layouts are the next product workstream. The first engine slice
+defines responsive stack/grid semantics while keeping saved freeform geometry
+intact. The editor now supports per-slide stack/grid settings and a read-only
+viewport preview. Constraint editing, fixed-to-responsive conversion and
+responsive presentation output remain outstanding.
+
 **POC-07 — Local-first**
 
 Yjs persistence, offline updates and recovery after reload.

@@ -10,7 +10,7 @@ import {
   Play,
   Slash,
 } from 'reicon-react'
-import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import {
   Collapsible,
   CollapsiblePanel,
@@ -127,14 +127,16 @@ export function AnimatePanel({
           >
             <TabsList
               aria-label="Animation type"
-              className="grid grid-cols-2 rounded-lg border border-border p-0.5"
+              className="relative isolate grid grid-cols-2 rounded-lg border border-border p-0.5"
+              style={phaseStyle(phase)}
             >
+              <TabsIndicator className="animate-phase-indicator" />
               {(['enter', 'exit'] as const).map((value) => (
                 <TabsTab
                   key={value}
                   value={value}
                   style={phaseStyle(value)}
-                  className="rounded-md px-3 py-1.5 text-xs font-medium text-foreground-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-selected:bg-[color-mix(in_srgb,var(--phase)_12%,transparent)] data-selected:text-(--phase)"
+                  className="relative z-10 rounded-md px-3 py-1.5 text-xs font-medium text-foreground-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-selected:text-(--phase)"
                 >
                   {PHASE_LABEL[value]}
                 </TabsTab>

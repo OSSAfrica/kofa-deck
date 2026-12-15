@@ -28,6 +28,29 @@ export type BaseSceneNode = {
   visible: boolean
   locked: boolean
   transform: Transform
+  layoutItem?: ResponsiveLayoutItem
+}
+export type ResponsiveLayoutDirection = 'horizontal' | 'vertical'
+export type ResponsiveLayout = {
+  type: 'stack' | 'grid'
+  direction?: ResponsiveLayoutDirection
+  columns?: number
+  gap: number
+  padding?: number
+  breakpoints?: ResponsiveLayoutBreakpoint[]
+}
+export type ResponsiveLayoutBreakpoint = {
+  minWidth: number
+  direction?: ResponsiveLayoutDirection
+  columns?: number
+  gap?: number
+  padding?: number
+}
+export type ResponsiveLayoutItem = {
+  grow?: number
+  minWidth?: number
+  minHeight?: number
+  aspectRatio?: number
 }
 export type TextNode = BaseSceneNode & {
   type: 'text'
@@ -91,7 +114,11 @@ export type StickyNoteNode = BaseSceneNode & {
   shadow?: ShapeStyle['shadow']
 }
 /** Children use group-local coordinates (ADR 0008). */
-export type GroupNode = BaseSceneNode & { type: 'group'; children: SceneNode[] }
+export type GroupNode = BaseSceneNode & {
+  type: 'group'
+  children: SceneNode[]
+  layout?: ResponsiveLayout
+}
 /** Color-editable built-in artwork keeps its semantic palette with the image. */
 export type IllustrationAppearance = {
   id: 'presenter'
@@ -176,9 +203,10 @@ export type Slide = {
   background: Fill
   timeline: AnimationTimeline
   transition?: SlideTransition
+  responsiveLayout?: ResponsiveLayout
 }
 export type PresentationDocument = {
-  schemaVersion: 17
+  schemaVersion: 18
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -187,8 +215,10 @@ export type PresentationDocument = {
   slides: Slide[]
 }
 
+export { resolveResponsiveSlideLayout } from './responsive-layout.ts'
+
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 17,
+  schemaVersion: 18,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
