@@ -6,6 +6,7 @@ import { collectAssetIds } from '@kofa/persistence'
 import { KofaLogo } from '@/components/brand/kofa-logo'
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { waitForTextLayouts } from '@/components/editor/text-renderers'
 import { SvgFillRect } from '@/lib/fills'
 import { Button } from '@/components/ui/button'
 import { useAssetUrls } from '@/lib/assets/asset-context'
@@ -78,12 +79,20 @@ export function PrintDeck({
   useEffect(() => {
     if (loaded.state !== 'ready' || !autoPrint || printed.current) return
     printed.current = true
-    // Two frames: let the slides and their images paint before printing.
+    let active = true
+    let first = 0
     let second = 0
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => window.print())
+    void waitForTextLayouts(document).then(() => {
+      if (!active) return
+      // Two frames: let measured text and images paint before printing.
+      first = requestAnimationFrame(() => {
+        second = requestAnimationFrame(() => {
+          if (active) window.print()
+        })
+      })
     })
     return () => {
+      active = false
       cancelAnimationFrame(first)
       cancelAnimationFrame(second)
     }
@@ -174,7 +183,10 @@ export function PrintDeck({
             print dialog
           </p>
         </div>
-        <Button className="ml-auto gap-1.5" onClick={() => window.print()}>
+        <Button
+          className="ml-auto gap-1.5"
+          onClick={() => void waitForTextLayouts(document).then(() => window.print())}
+        >
           <Printer size={16} aria-hidden />
           Print or save as PDF
         </Button>

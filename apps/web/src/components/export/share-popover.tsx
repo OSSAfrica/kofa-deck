@@ -12,6 +12,7 @@ import {
   PopoverTrigger,
 } from '@ui-sdk/react/popover'
 import { SvgScene } from '@/components/editor/svg-scene'
+import { waitForTextLayouts } from '@/components/editor/text-renderers'
 import { SvgFillRect } from '@/lib/fills'
 import { Button } from '@/components/ui/button'
 import { useAssetUrls } from '@/lib/assets/asset-context'
@@ -199,6 +200,7 @@ function SlideImageExport({
           const images = container.current?.querySelectorAll('image').length ?? 0
           return assetIds.size === 0 || images >= countImages(deck)
         })
+        await waitForTextLayouts(container.current ?? document)
         // The screenshot step can't load our blob: URLs, so give each
         // picture its bytes directly before capturing.
         await inlineImages(container.current)

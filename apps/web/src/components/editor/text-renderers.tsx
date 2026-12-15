@@ -24,8 +24,41 @@ import { ChartNodeView } from './chart-node-view'
 import { TableNodeView } from './table-node-view'
 
 type TextLayoutResult =
-  | { kind: 'plain'; layout: TextLayout; fontSize: number }
-  | { kind: 'rich'; layout: RichTextLayout; fontSize: number }
+  | {
+      kind: 'plain'
+      layout: TextLayout
+      fontSize: number
+      fontMetricsReady: boolean
+    }
+  | {
+      kind: 'rich'
+      layout: RichTextLayout
+      fontSize: number
+      fontMetricsReady: boolean
+    }
+
+function canvasFontMetrics(context: CanvasRenderingContext2D, fontSize: number) {
+  const measured = context.measureText('Hg')
+  const ascent = Number.isFinite(measured.fontBoundingBoxAscent)
+    ? measured.fontBoundingBoxAscent
+    : measured.actualBoundingBoxAscent
+  const descent = Number.isFinite(measured.fontBoundingBoxDescent)
+    ? measured.fontBoundingBoxDescent
+    : measured.actualBoundingBoxDescent
+  return Number.isFinite(ascent) && Number.isFinite(descent) && ascent + descent > 0
+    ? { ascent, descent }
+    : { ascent: fontSize * 0.8, descent: fontSize * 0.2 }
+}
+
+/** Wait until export text has been re-measured with the loaded browser fonts. */
+export async function waitForTextLayouts(root: ParentNode, timeoutMs = 3000) {
+  const deadline = performance.now() + timeoutMs
+  while (root.querySelector('[data-text-layout-ready="false"]')) {
+    if (performance.now() >= deadline) return false
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+  }
+  return true
+}
 
 export function useTextLayout(node: TextNode) {
   const [browserReady, setBrowserReady] = useState(false)
@@ -71,11 +104,7 @@ export function useTextLayout(node: TextNode) {
         metrics = { ascent: fontSize * 0.8, descent: fontSize * 0.2 }
         if (!context) return
         context.font = `${typography.fontWeight} ${fontSize}px ${typography.fontFamily}`
-        const fontMetrics = context.measureText('Hg')
-        metrics = {
-          ascent: fontMetrics.fontBoundingBoxAscent,
-          descent: fontMetrics.fontBoundingBoxDescent,
-        }
+        metrics = canvasFontMetrics(context, fontSize)
       }
       const layout = () =>
         layoutText(
@@ -104,6 +133,7 @@ export function useTextLayout(node: TextNode) {
         kind: 'plain',
         layout: result,
         fontSize,
+        fontMetricsReady: browserReady,
       } satisfies TextLayoutResult
     }
 
@@ -117,11 +147,7 @@ export function useTextLayout(node: TextNode) {
     const metrics = context
       ? (style: ResolvedTextStyle) => {
           context.font = cssFont(style)
-          const measured = context.measureText('Hg')
-          return {
-            ascent: measured.fontBoundingBoxAscent,
-            descent: measured.fontBoundingBoxDescent,
-          }
+          return canvasFontMetrics(context, style.fontSize)
         }
       : undefined
 
@@ -161,6 +187,7 @@ export function useTextLayout(node: TextNode) {
       kind: 'rich',
       layout,
       fontSize,
+      fontMetricsReady: browserReady,
     } satisfies TextLayoutResult
   }, [
     browserReady,
@@ -184,6 +211,7 @@ export function DomText({ node }: { node: TextNode }) {
     const { layout } = result
     return (
       <div
+        data-text-layout-ready={result.fontMetricsReady}
         style={{
           color: node.fill,
           fontFamily: node.typography.fontFamily,
@@ -192,6 +220,7 @@ export function DomText({ node }: { node: TextNode }) {
           letterSpacing: `${node.typography.letterSpacing * fontScale}px`,
           lineHeight: `${layout.lineHeight}px`,
           textAlign: node.typography.textAlign,
+          whiteSpace: 'pre',
         }}
       >
         {layout.lines.map((line, index) => (
@@ -207,6 +236,7 @@ export function DomText({ node }: { node: TextNode }) {
 
   return (
     <div
+      data-text-layout-ready={result.fontMetricsReady}
       style={{
         color: node.fill,
         fontFamily: node.typography.fontFamily,
@@ -653,12 +683,14 @@ export function SvgText({ node }: { node: TextNode }) {
 
     return (
       <text
+        data-text-layout-ready={result.fontMetricsReady}
         x={x}
         y={node.transform.y + layout.baselineOffset}
         fill={node.fill}
         fontFamily={node.typography.fontFamily}
         fontSize={result.fontSize}
         fontWeight={node.typography.fontWeight}
+        xmlSpace="preserve"
         letterSpacing={`${node.typography.letterSpacing * (result.fontSize / node.typography.fontSize)}px`}
         dominantBaseline="alphabetic"
         textAnchor={anchor}
@@ -675,7 +707,7 @@ export function SvgText({ node }: { node: TextNode }) {
   const { layout } = result
 
   return (
-    <g>
+    <g data-text-layout-ready={result.fontMetricsReady}>
       {layout.lines.map((line, index) => (
         <text
           key={index}

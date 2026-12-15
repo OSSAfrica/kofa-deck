@@ -92,13 +92,31 @@ See ADRs 0024 and 0025 and the completion notes in
   were verified through editing, Present and PDF export. None, Fade, Push,
   Cover and Smart move were selected in the editor and played through in
   Present. Chart resize hit areas remain 24×24 CSS px when zoomed out and
-  44×44 for coarse pointers; a narrow-screen drag was verified. Typography
-  parity across editor/Present/export remains to verify. Fix issues found
-  along the flow.
+  44×44 for coarse pointers; a narrow-screen drag was verified. The editor and
+  SVG Present/export paths share measured text layout. Plain text preserves
+  the whitespace used by measurement, export waits for font-based layout, and
+  canvas font metrics have a browser-safe fallback. A visual cross-browser
+  typography comparison remains. Fix issues found along the flow.
 - **Typography portability:** confirm downloaded catalogue fonts remain
   available offline and match between the editor, Present and export.
-- **Media workflows:** after the core flow is reliable, add real import/source
-  connections and video support.
+- **Responsive presentations (POC-06, now in progress):** establish responsive
+  stack/grid semantics, a pure viewport-width resolver, per-slide layout
+  controls and read-only mobile/tablet/desktop preview without changing saved
+  freeform geometry. Present mode now reflows opted-in slides to the browser
+  width and supports vertical scrolling. Next add constraint editing,
+  fixed-to-responsive conversion and responsive export. Transitions across
+  responsive slides currently navigate directly; add layout-aware transitions
+  after responsive geometry is editable. Require predictable reflow without
+  content loss.
+- **Media workflows:** after the responsive layout slice, add real
+  import/source connections and video support.
+- **Later AI phase — custom interactive slide elements:** working label
+  “Studio Blocks” (product name open). Users can choose a curated starting
+  point or describe an element such as a puzzle, carousel, sound experience or
+  mini-game. The agent reports progress, creates an editable result with a
+  contextual design panel, and supports refinement through controls or the
+  agent. Build from validated primitives; keep every change inspectable and
+  undoable.
 
 The earlier cursor, chart-catalog, data-dock and micro-interaction milestones
 are complete. Other completed work includes nested groups, images and offline
@@ -112,6 +130,6 @@ custom slide sizes.
 - Desktop packaging and native APIs.
 - Mobile companion.
 - Cloud accounts, hosted sync and multiplayer.
-- AI generation and provider configuration.
+- AI generation and provider configuration, including Studio Blocks.
 - PowerPoint export.
 - TanStack Oracle until the core editor and playback flows stabilize.

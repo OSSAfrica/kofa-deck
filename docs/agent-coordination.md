@@ -28,8 +28,16 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0018: Codex, editable charts (accepted)
 - 0019: Codex, chart variants, reveal motion and data editor sizing (accepted)
 - 0026: Codex, image appearance and links (accepted)
+- 0028: Codex, responsive stack and grid semantics (draft)
 
 ## Recently completed
+
+### Shared sliding selection indicators — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/responsive-layout-controls.tsx`, `apps/web/src/components/workspace/panels/panel-parts.tsx`, `apps/web/src/components/workspace/panels/animate-panel.tsx`, `apps/web/src/styles.css`, this note
+- Result: The responsive preview widths now use the shared sliding segmented highlight. Animate → Enter/Exit uses UI SDK `TabsIndicator` with the same spatial selection treatment and phase colors; the indicator honors reduced motion and skips its initial placement transition.
+- Verification: Web TypeScript check, formatting, and `git diff --check` pass. Browser interaction was not checked.
 
 ### Settings page — Codex
 
@@ -110,11 +118,26 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ## Active work
 
-### Typography parity review — Codex
+### Responsive layout engine foundation — Codex
 
 - Status: In progress
-- Files: `apps/web/src/components/editor/text-renderers.tsx`, this note
-- Scope: Compare shared text layout in the DOM editor and SVG Present/print/image export paths; fix discrepancies found and record remaining environment limits.
+- Files: `packages/engine/src/index.ts`, new `packages/engine/src/responsive-layout.ts`, `packages/persistence/src/presentation.ts`, `apps/web/src/lib/decks/showcase.ts`, new `apps/web/src/components/workspace/responsive-layout-controls.tsx`, `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/components/present/presenter.tsx`, `IDEA.MD`, `IMPLEMENTATION_PLAN.md`, `README.md`, new `docs/adr/0028-responsive-layout-semantics.md`, this note
+- Scope: Add saved stack/grid rules, deterministic width-based layout resolution, schema 17→18 migration and structural validation. Per-slide controls, read-only viewport preview and responsive reflow in Present leave authored canvas geometry intact. Constraint editing, finer fixed-to-responsive conversion and responsive export remain.
+- Verification: Persistence and web TypeScript checks pass. `git diff --check` passes. Tests and browser interaction were not run.
+
+### AI-generated custom blocks and responsive-layout sequencing — Codex
+
+- Status: Complete
+- Files: `IDEA.MD`, `IMPLEMENTATION_PLAN.md`, `README.md`, this note
+- Result: Recorded a Pitch-inspired future AI capability: users choose a curated starting point or prompt for an interactive slide element, track its progress, and refine the editable result through contextual controls or the agent. The working label is Studio Blocks; Custom Elements and Kofa Creations are alternatives pending a final name. Responsive presentations are explicitly scheduled after the current reliability/media plan.
+- Verification: Oxfmt and `git diff --check` pass. No application code changed.
+
+### Typography parity review — Codex
+
+- Status: Complete; live browser comparison remains outstanding
+- Files: `apps/web/src/components/editor/text-renderers.tsx`, `apps/web/src/components/export/print-deck.tsx`, `apps/web/src/components/export/share-popover.tsx`, `IMPLEMENTATION_PLAN.md`, `README.md`, this note
+- Result: The DOM and SVG text renderers share the same measured line layout. Plain text now preserves measured whitespace in both output modes. Canvas metric reads have a finite fallback for browsers without usable font bounding metrics. Print/PDF and PNG export wait for SVG text measurement to complete before output. Updated the roadmap to record the implemented parity fixes and remaining visual browser check.
+- Verification: Web and persistence TypeScript checks, production build, formatting and `git diff --check` pass. Tests were not run. A live visual comparison could not be done because Chrome DevTools is unavailable in this environment.
 
 ### Image blur and radius sliders — Codex
 

@@ -224,6 +224,22 @@ Example instructions users should be able to give it:
 
 Every resulting operation should be inspectable and undoable.
 
+#### AI-created custom slide elements
+
+During the AI phase, users should be able to add a purpose-built interactive
+element to a slide by choosing a curated starting point or describing what they
+want. Examples include puzzles, carousels, sound experiences and mini-games.
+The agent should show its progress, add the result as an editable slide element,
+and provide a contextual design panel. Users can refine it with those controls
+or ask the agent for changes. Build these elements from supported, validated
+primitives rather than executing arbitrary generated code from a presentation.
+All generated changes must remain inspectable and undoable.
+
+Working label: **Studio Blocks**. Other candidates are **Custom Elements**
+(clearest) and **Kofa Creations** (most brandable); choose the final product name
+before implementing the AI feature.
+Reference for the interaction model: [Create anything with Pitch](https://help.pitch.com/en/articles/16987482-create-anything-with-pitch).
+
 ### **FR-06 — Collaboration and sharing**
 
 P0 includes cloud synchronization, read-only presentation links and basic sharing. Real-time multiplayer architecture should exist from the beginning, with the full collaborative editing experience, comments, version history and granular permissions developed in P1.
