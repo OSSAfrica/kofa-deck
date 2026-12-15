@@ -442,26 +442,29 @@ a:focus-visible {
 
 .kd-animate-phase-panel {
   grid-area: 1 / 1;
+  min-width: 0;
   transform: translateX(0);
   transition: transform 200ms var(--ease-in-out);
 }
 .kd-animate-phase-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: clip;
 }
 .kd-animate-phase-panel[data-activation-direction='none'] {
   transition: none;
 }
 .kd-animate-phase-panel[data-starting-style][data-activation-direction='right'] {
-  transform: translateX(12px);
+  transform: translateX(100%);
 }
 .kd-animate-phase-panel[data-ending-style][data-activation-direction='right'] {
-  transform: translateX(-12px);
+  transform: translateX(-100%);
 }
 .kd-animate-phase-panel[data-starting-style][data-activation-direction='left'] {
-  transform: translateX(-12px);
+  transform: translateX(-100%);
 }
 .kd-animate-phase-panel[data-ending-style][data-activation-direction='left'] {
-  transform: translateX(12px);
+  transform: translateX(100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
