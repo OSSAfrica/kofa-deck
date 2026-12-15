@@ -62,6 +62,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { IllustrationAppearance } from '@kofa/engine'
 import { MediaEmptyIllustration } from './media-empty-illustration'
 import { MediaBrowserSkeleton } from './media-browser-skeleton'
+import { DirectionalPresence } from './directional-presence'
 import { StickerUploadToast } from './sticker-upload-toast'
 
 const IconSetBrowser = lazy(() => import('./icon-set-browser'))
@@ -579,203 +580,162 @@ export function MediaPicker({
               </DialogClose>
             </header>
 
-            <div
-              key={section}
-              className={`kd-media-panel kd-media-panel-enter-${sectionDirection}`}
-              onDragEnter={(event) => {
-                if (
-                  !['Images', 'Stickers'].includes(section) ||
-                  !event.dataTransfer.types.includes('Files')
-                )
-                  return
-                event.preventDefault()
-                dragDepth.current += 1
-                setIsDragOverMedia(true)
-              }}
-              onDragOver={(event) => {
-                if (
-                  ['Images', 'Stickers'].includes(section) &&
-                  event.dataTransfer.types.includes('Files')
-                ) {
-                  event.preventDefault()
-                  event.dataTransfer.dropEffect = 'copy'
-                }
-              }}
-              onDragLeave={(event) => {
-                if (!['Images', 'Stickers'].includes(section)) return
-                dragDepth.current = Math.max(0, dragDepth.current - 1)
-                if (dragDepth.current === 0) setIsDragOverMedia(false)
-              }}
-              onDrop={(event) => {
-                if (!['Images', 'Stickers'].includes(section)) return
-                event.preventDefault()
-                dragDepth.current = 0
-                setIsDragOverMedia(false)
-                void upload(Array.from(event.dataTransfer.files))
-              }}
+            <DirectionalPresence
+              viewKey={section}
+              direction={sectionDirection}
+              axis="vertical"
+              className="flex-1"
             >
-              {section === 'Icon sets' ? (
-                <Suspense fallback={<MediaBrowserSkeleton kind="icons" />}>
-                  <IconSetBrowser
-                    query={query}
-                    onSelectIcon={(asset) => {
-                      onSelectAsset(asset)
-                      setOpen(false)
-                    }}
-                  />
-                </Suspense>
-              ) : null}
+              <div
+                className="kd-media-panel"
+                onDragEnter={(event) => {
+                  if (
+                    !['Images', 'Stickers'].includes(section) ||
+                    !event.dataTransfer.types.includes('Files')
+                  )
+                    return
+                  event.preventDefault()
+                  dragDepth.current += 1
+                  setIsDragOverMedia(true)
+                }}
+                onDragOver={(event) => {
+                  if (
+                    ['Images', 'Stickers'].includes(section) &&
+                    event.dataTransfer.types.includes('Files')
+                  ) {
+                    event.preventDefault()
+                    event.dataTransfer.dropEffect = 'copy'
+                  }
+                }}
+                onDragLeave={(event) => {
+                  if (!['Images', 'Stickers'].includes(section)) return
+                  dragDepth.current = Math.max(0, dragDepth.current - 1)
+                  if (dragDepth.current === 0) setIsDragOverMedia(false)
+                }}
+                onDrop={(event) => {
+                  if (!['Images', 'Stickers'].includes(section)) return
+                  event.preventDefault()
+                  dragDepth.current = 0
+                  setIsDragOverMedia(false)
+                  void upload(Array.from(event.dataTransfer.files))
+                }}
+              >
+                {section === 'Icon sets' ? (
+                  <Suspense fallback={<MediaBrowserSkeleton kind="icons" />}>
+                    <IconSetBrowser
+                      query={query}
+                      onSelectIcon={(asset) => {
+                        onSelectAsset(asset)
+                        setOpen(false)
+                      }}
+                    />
+                  </Suspense>
+                ) : null}
 
-              {section === 'Illustrations' ? (
-                <Suspense fallback={<MediaBrowserSkeleton kind="illustrations" />}>
-                  <IllustrationPackBrowser
-                    query={query}
-                    onSelectIllustration={(asset) => {
-                      onSelectAsset(asset)
-                      setOpen(false)
-                    }}
-                  />
-                </Suspense>
-              ) : null}
+                {section === 'Illustrations' ? (
+                  <Suspense fallback={<MediaBrowserSkeleton kind="illustrations" />}>
+                    <IllustrationPackBrowser
+                      query={query}
+                      onSelectIllustration={(asset) => {
+                        onSelectAsset(asset)
+                        setOpen(false)
+                      }}
+                    />
+                  </Suspense>
+                ) : null}
 
-              {(section === 'Images' || section === 'Stickers') && (
-                <>
-                  {section === 'Stickers' ? (
-                    <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-muted/50 p-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold">
-                          Create your own sticker pack
-                        </p>
-                        <p className="mt-1 text-[11px] leading-4 text-foreground-muted">
-                          Put static or animated images and a manifest in a ZIP. The
-                          template shows the folder layout and fields to fill in.
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={downloadPackTemplate}
-                      >
-                        Download template
-                      </Button>
-                      <a
-                        href="https://www.assetpolish.com/animated-icons/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs text-foreground-muted underline-offset-4 hover:text-foreground hover:underline"
-                      >
-                        Browse CC0 animated art
-                      </a>
-                    </div>
-                  ) : null}
-                  <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-                    {loading ? (
-                      // Measured from the loaded library: the same grid, 4:3 tiles.
-                      <SkeletonRegion
-                        label="Loading your library…"
-                        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-                      >
-                        {Array.from({ length: 8 }, (_, index) => (
-                          <Skeleton key={index} className="aspect-4/3 rounded-lg" />
-                        ))}
-                      </SkeletonRegion>
-                    ) : loadError ? (
-                      <div className="grid min-h-full place-items-center px-8 py-10 text-center">
-                        <p
-                          role="alert"
-                          className="max-w-sm text-sm leading-6 text-foreground-muted"
+                {(section === 'Images' || section === 'Stickers') && (
+                  <>
+                    {section === 'Stickers' ? (
+                      <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-muted/50 p-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold">
+                            Create your own sticker pack
+                          </p>
+                          <p className="mt-1 text-[11px] leading-4 text-foreground-muted">
+                            Put static or animated images and a manifest in a ZIP. The
+                            template shows the folder layout and fields to fill in.
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={downloadPackTemplate}
                         >
-                          Your local library could not be opened. Try again in a moment.
-                        </p>
-                      </div>
-                    ) : filteredAssets.length > 0 ? (
-                      section === 'Stickers' ? (
-                        <div
-                          key={activeStickerGroupId ?? 'sticker-groups'}
-                          className={`kd-media-panel kd-media-panel-horizontal-${stickerGroupDirection}`}
+                          Download template
+                        </Button>
+                        <a
+                          href="https://www.assetpolish.com/animated-icons/"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs text-foreground-muted underline-offset-4 hover:text-foreground hover:underline"
                         >
-                          {activeStickerGroup ? (
-                            <section
-                              aria-labelledby={`sticker-pack-${activeStickerGroup.id}`}
-                            >
-                              <header className="mb-3 flex items-center gap-3">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="shrink-0 px-2"
-                                  onClick={() => {
-                                    setStickerGroupDirection('backward')
-                                    setActiveStickerGroupId(null)
-                                  }}
-                                >
-                                  <ArrowLeft size={15} aria-hidden="true" />
-                                  All stickers
-                                </Button>
-                                <h3
-                                  id={`sticker-pack-${activeStickerGroup.id}`}
-                                  className="min-w-0 flex-1 truncate text-sm font-semibold"
-                                >
-                                  {activeStickerGroup.name}
-                                  {activeStickerGroup.pack?.creator &&
-                                  activeStickerGroup.pack.source ? (
-                                    <a
-                                      href={activeStickerGroup.pack.source}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="ml-2 inline-flex items-center gap-1 font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
-                                    >
-                                      by {activeStickerGroup.pack.creator}
-                                      <ArrowUpRight size={12} aria-hidden="true" />
-                                      <span className="sr-only">
-                                        {' '}
-                                        (opens in a new tab)
-                                      </span>
-                                    </a>
-                                  ) : null}
-                                </h3>
-                                {activeStickerGroup.pack ? (
-                                  <span className="shrink-0 rounded-md bg-surface-muted px-2 py-1 text-[10px] font-medium text-foreground-muted">
-                                    {activeStickerGroup.pack.license}
-                                  </span>
-                                ) : null}
-                              </header>
-                              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                                {activeStickerGroup.assets.map((asset) => (
-                                  <MediaAssetCard
-                                    key={asset.assetId}
-                                    asset={asset}
-                                    onSelect={() => {
-                                      onSelectAsset(asset)
-                                      setOpen(false)
-                                    }}
-                                    onRemove={() => setDeletingAsset(asset)}
-                                  />
-                                ))}
-                              </div>
-                            </section>
-                          ) : (
-                            <div className="space-y-6">
-                              {stickerGroups.map((group) => (
+                          Browse CC0 animated art
+                        </a>
+                      </div>
+                    ) : null}
+                    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+                      {loading ? (
+                        // Measured from the loaded library: the same grid, 4:3 tiles.
+                        <SkeletonRegion
+                          label="Loading your library…"
+                          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+                        >
+                          {Array.from({ length: 8 }, (_, index) => (
+                            <Skeleton key={index} className="aspect-4/3 rounded-lg" />
+                          ))}
+                        </SkeletonRegion>
+                      ) : loadError ? (
+                        <div className="grid min-h-full place-items-center px-8 py-10 text-center">
+                          <p
+                            role="alert"
+                            className="max-w-sm text-sm leading-6 text-foreground-muted"
+                          >
+                            Your local library could not be opened. Try again in a
+                            moment.
+                          </p>
+                        </div>
+                      ) : filteredAssets.length > 0 ? (
+                        section === 'Stickers' ? (
+                          <DirectionalPresence
+                            viewKey={activeStickerGroupId ?? 'sticker-groups'}
+                            direction={stickerGroupDirection}
+                            axis="horizontal"
+                          >
+                            <div className="kd-media-panel">
+                              {activeStickerGroup ? (
                                 <section
-                                  key={group.id}
-                                  aria-labelledby={`sticker-pack-${group.id}`}
+                                  aria-labelledby={`sticker-pack-${activeStickerGroup.id}`}
                                 >
                                   <header className="mb-3 flex items-center gap-3">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="shrink-0 px-2"
+                                      onClick={() => {
+                                        setStickerGroupDirection('backward')
+                                        setActiveStickerGroupId(null)
+                                      }}
+                                    >
+                                      <ArrowLeft size={15} aria-hidden="true" />
+                                      All stickers
+                                    </Button>
                                     <h3
-                                      id={`sticker-pack-${group.id}`}
+                                      id={`sticker-pack-${activeStickerGroup.id}`}
                                       className="min-w-0 flex-1 truncate text-sm font-semibold"
                                     >
-                                      {group.name}{' '}
-                                      {group.pack?.creator && group.pack.source ? (
+                                      {activeStickerGroup.name}
+                                      {activeStickerGroup.pack?.creator &&
+                                      activeStickerGroup.pack.source ? (
                                         <a
-                                          href={group.pack.source}
+                                          href={activeStickerGroup.pack.source}
                                           target="_blank"
                                           rel="noreferrer"
-                                          className="inline-flex items-center gap-1 font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
+                                          className="ml-2 inline-flex items-center gap-1 font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
                                         >
-                                          by {group.pack.creator}
+                                          by {activeStickerGroup.pack.creator}
                                           <ArrowUpRight size={12} aria-hidden="true" />
                                           <span className="sr-only">
                                             {' '}
@@ -784,27 +744,14 @@ export function MediaPicker({
                                         </a>
                                       ) : null}
                                     </h3>
-                                    {group.pack ? (
+                                    {activeStickerGroup.pack ? (
                                       <span className="shrink-0 rounded-md bg-surface-muted px-2 py-1 text-[10px] font-medium text-foreground-muted">
-                                        {group.pack.license}
+                                        {activeStickerGroup.pack.license}
                                       </span>
                                     ) : null}
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      className="shrink-0 px-2"
-                                      onClick={() => {
-                                        setStickerGroupDirection('forward')
-                                        setActiveStickerGroupId(group.id)
-                                      }}
-                                    >
-                                      More
-                                      <ChevronRight size={14} aria-hidden="true" />
-                                    </Button>
                                   </header>
                                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                                    {group.assets.slice(0, 4).map((asset) => (
+                                    {activeStickerGroup.assets.map((asset) => (
                                       <MediaAssetCard
                                         key={asset.assetId}
                                         asset={asset}
@@ -817,116 +764,183 @@ export function MediaPicker({
                                     ))}
                                   </div>
                                 </section>
-                              ))}
+                              ) : (
+                                <div className="space-y-6">
+                                  {stickerGroups.map((group) => (
+                                    <section
+                                      key={group.id}
+                                      aria-labelledby={`sticker-pack-${group.id}`}
+                                    >
+                                      <header className="mb-3 flex items-center gap-3">
+                                        <h3
+                                          id={`sticker-pack-${group.id}`}
+                                          className="min-w-0 flex-1 truncate text-sm font-semibold"
+                                        >
+                                          {group.name}{' '}
+                                          {group.pack?.creator && group.pack.source ? (
+                                            <a
+                                              href={group.pack.source}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                              className="inline-flex items-center gap-1 font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
+                                            >
+                                              by {group.pack.creator}
+                                              <ArrowUpRight
+                                                size={12}
+                                                aria-hidden="true"
+                                              />
+                                              <span className="sr-only">
+                                                {' '}
+                                                (opens in a new tab)
+                                              </span>
+                                            </a>
+                                          ) : null}
+                                        </h3>
+                                        {group.pack ? (
+                                          <span className="shrink-0 rounded-md bg-surface-muted px-2 py-1 text-[10px] font-medium text-foreground-muted">
+                                            {group.pack.license}
+                                          </span>
+                                        ) : null}
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          className="shrink-0 px-2"
+                                          onClick={() => {
+                                            setStickerGroupDirection('forward')
+                                            setActiveStickerGroupId(group.id)
+                                          }}
+                                        >
+                                          More
+                                          <ChevronRight size={14} aria-hidden="true" />
+                                        </Button>
+                                      </header>
+                                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                                        {group.assets.slice(0, 4).map((asset) => (
+                                          <MediaAssetCard
+                                            key={asset.assetId}
+                                            asset={asset}
+                                            onSelect={() => {
+                                              onSelectAsset(asset)
+                                              setOpen(false)
+                                            }}
+                                            onRemove={() => setDeletingAsset(asset)}
+                                          />
+                                        ))}
+                                      </div>
+                                    </section>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </DirectionalPresence>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                            {filteredAssets.map((asset) => (
+                              <MediaAssetCard
+                                key={asset.assetId}
+                                asset={asset}
+                                onSelect={() => {
+                                  onSelectAsset(asset)
+                                  setOpen(false)
+                                }}
+                                onRemove={() => setDeletingAsset(asset)}
+                              />
+                            ))}
+                          </div>
+                        )
+                      ) : (
+                        <div className="flex min-h-full flex-col items-center justify-center px-8 text-center">
+                          {!query ? (
+                            <MediaEmptyIllustration className="mb-1" />
+                          ) : (
+                            <div className="grid size-20 place-items-center rounded-3xl bg-surface-muted text-foreground-faint">
+                              <Gallery size={34} weight="Outline" />
                             </div>
                           )}
+                          <h3 className="mt-6 text-lg font-semibold">
+                            {query
+                              ? 'No matching media'
+                              : section === 'Stickers'
+                                ? 'No stickers yet'
+                                : 'Your image library is empty'}
+                          </h3>
+                          <p className="mt-2 max-w-sm text-sm leading-6 text-foreground-muted">
+                            {query
+                              ? 'Try a different search.'
+                              : section === 'Stickers'
+                                ? 'Upload a static or animated image, or import a ZIP sticker pack with its metadata.'
+                                : 'Upload an image from your device. It stays on this device and works offline.'}
+                          </p>
+                          {!query ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="mt-5"
+                              onClick={() => inputRef.current?.click()}
+                            >
+                              {section === 'Stickers'
+                                ? 'Upload a sticker'
+                                : 'Upload an image'}
+                            </Button>
+                          ) : null}
                         </div>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {section === 'Videos' ? (
+                  <EmptyIntegration
+                    title="Video support is coming"
+                    description="Video assets need their own playback and offline-storage flow. Your image library is ready to use today."
+                  />
+                ) : null}
+
+                {section !== 'Images' &&
+                section !== 'Illustrations' &&
+                section !== 'Videos' &&
+                section !== 'Stickers' &&
+                section !== 'Icon sets' ? (
+                  <EmptyIntegration
+                    title={`${section} is coming later`}
+                    description={
+                      INTEGRATION_COPY[section] ??
+                      'This media source is not connected yet.'
+                    }
+                  />
+                ) : null}
+                {['Images', 'Stickers'].includes(section) && isDragOverMedia ? (
+                  <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-surface/95 text-center shadow-lg">
+                    <div className="space-y-2 px-6">
+                      {section === 'Stickers' ? (
+                        <Sticker
+                          size={30}
+                          weight="Outline"
+                          className="mx-auto text-accent"
+                        />
                       ) : (
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                          {filteredAssets.map((asset) => (
-                            <MediaAssetCard
-                              key={asset.assetId}
-                              asset={asset}
-                              onSelect={() => {
-                                onSelectAsset(asset)
-                                setOpen(false)
-                              }}
-                              onRemove={() => setDeletingAsset(asset)}
-                            />
-                          ))}
-                        </div>
-                      )
-                    ) : (
-                      <div className="flex min-h-full flex-col items-center justify-center px-8 text-center">
-                        {!query ? (
-                          <MediaEmptyIllustration className="mb-1" />
-                        ) : (
-                          <div className="grid size-20 place-items-center rounded-3xl bg-surface-muted text-foreground-faint">
-                            <Gallery size={34} weight="Outline" />
-                          </div>
-                        )}
-                        <h3 className="mt-6 text-lg font-semibold">
-                          {query
-                            ? 'No matching media'
-                            : section === 'Stickers'
-                              ? 'No stickers yet'
-                              : 'Your image library is empty'}
-                        </h3>
-                        <p className="mt-2 max-w-sm text-sm leading-6 text-foreground-muted">
-                          {query
-                            ? 'Try a different search.'
-                            : section === 'Stickers'
-                              ? 'Upload a static or animated image, or import a ZIP sticker pack with its metadata.'
-                              : 'Upload an image from your device. It stays on this device and works offline.'}
-                        </p>
-                        {!query ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="mt-5"
-                            onClick={() => inputRef.current?.click()}
-                          >
-                            {section === 'Stickers'
-                              ? 'Upload a sticker'
-                              : 'Upload an image'}
-                          </Button>
-                        ) : null}
-                      </div>
-                    )}
+                        <Gallery
+                          size={30}
+                          weight="Outline"
+                          className="mx-auto text-accent"
+                        />
+                      )}
+                      <p className="text-sm font-semibold">
+                        {section === 'Stickers'
+                          ? 'Drop images to add them as stickers'
+                          : 'Drop images to add them'}
+                      </p>
+                      <p className="text-xs text-foreground-muted">
+                        {section === 'Stickers'
+                          ? 'Static and animated images are supported'
+                          : 'Animated images are saved in Stickers'}
+                      </p>
+                    </div>
                   </div>
-                </>
-              )}
-
-              {section === 'Videos' ? (
-                <EmptyIntegration
-                  title="Video support is coming"
-                  description="Video assets need their own playback and offline-storage flow. Your image library is ready to use today."
-                />
-              ) : null}
-
-              {section !== 'Images' &&
-              section !== 'Illustrations' &&
-              section !== 'Videos' &&
-              section !== 'Stickers' &&
-              section !== 'Icon sets' ? (
-                <EmptyIntegration
-                  title={`${section} is coming later`}
-                  description={
-                    INTEGRATION_COPY[section] ??
-                    'This media source is not connected yet.'
-                  }
-                />
-              ) : null}
-              {['Images', 'Stickers'].includes(section) && isDragOverMedia ? (
-                <div className="pointer-events-none absolute inset-3 z-20 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-surface/95 text-center shadow-lg">
-                  <div className="space-y-2 px-6">
-                    {section === 'Stickers' ? (
-                      <Sticker
-                        size={30}
-                        weight="Outline"
-                        className="mx-auto text-accent"
-                      />
-                    ) : (
-                      <Gallery
-                        size={30}
-                        weight="Outline"
-                        className="mx-auto text-accent"
-                      />
-                    )}
-                    <p className="text-sm font-semibold">
-                      {section === 'Stickers'
-                        ? 'Drop images to add them as stickers'
-                        : 'Drop images to add them'}
-                    </p>
-                    <p className="text-xs text-foreground-muted">
-                      {section === 'Stickers'
-                        ? 'Static and animated images are supported'
-                        : 'Animated images are saved in Stickers'}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-            </div>
+                ) : null}
+              </div>
+            </DirectionalPresence>
           </section>
         </DialogContent>
       </Dialog>

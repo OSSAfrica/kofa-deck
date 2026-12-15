@@ -4,6 +4,7 @@ import ArrowUpRight from 'reicon-react/icons/ArrowUpRight'
 import Loader from 'reicon-react/icons/Loader'
 import { Button } from '@/components/ui/button'
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
+import { DirectionalPresence } from './directional-presence'
 import { getAssetStore } from '@/lib/assets/asset-storage'
 import {
   renderCatalogIconSvg,
@@ -263,132 +264,136 @@ export default function IconSetBrowser({
   }
 
   return (
-    <section
-      key={selectedPackId ?? 'all-icon-sets'}
-      className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5 kd-media-panel-horizontal-${direction}`}
+    <DirectionalPresence
+      viewKey={selectedPackId ?? 'all-icon-sets'}
+      direction={direction}
+      axis="horizontal"
+      className="flex min-h-0 flex-1"
     >
-      {selectedPack ? (
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="px-2"
-            onClick={() => {
-              setDirection('backward')
-              setSelectedPackId(null)
-            }}
-          >
-            <ChevronLeft size={15} aria-hidden="true" />
-            All icon sets
-          </Button>
-          <h3 className="min-w-0 truncate text-sm font-semibold">
-            {selectedPack.title}
-          </h3>
-          <a
-            href={selectedPack.sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
-          >
-            by {selectedPack.author}
-            <ArrowUpRight size={12} aria-hidden="true" />
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        </div>
-      ) : null}
-      {searchingAll ? (
-        <IconCatalogSkeleton
-          label="Searching all icon packs…"
-          groups={selectedPack ? 1 : 3}
-        />
-      ) : visiblePacks.every((pack) => filteredIcons[pack.id].length === 0) ? (
-        <div className="grid min-h-0 flex-1 place-items-center px-5 py-8 text-center text-sm text-foreground-muted">
-          No icons match “{query}”.
-        </div>
-      ) : selectedPack && loadingPackId === selectedPack.id ? (
-        <IconCatalogSkeleton label={`Loading ${selectedPack.title}…`} />
-      ) : selectedPack ? (
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-          {filteredIcons[selectedPack.id].map((icon) => (
-            <IconButton
-              key={icon.name}
-              icon={icon}
-              pack={selectedPack}
-              disabled={addingIcon}
-              onSelect={() => void addIcon(selectedPack, icon)}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {ICON_PACKS.map((pack) => {
-            const icons = filteredIcons[pack.id].slice(0, ICON_PREVIEW_COUNT)
-            if (icons.length === 0) return null
-            return (
-              <section key={pack.id} aria-labelledby={`icon-pack-${pack.id}`}>
-                <header className="mb-3 flex items-center gap-3">
-                  <h3
-                    id={`icon-pack-${pack.id}`}
-                    className="min-w-0 flex-1 truncate text-sm font-semibold"
-                  >
-                    {pack.title}{' '}
-                    <a
-                      href={pack.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
-                    >
-                      by {pack.author}
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </a>
-                  </h3>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="shrink-0 px-2"
-                    onClick={() => void openPack(pack)}
-                  >
-                    More
-                    <ChevronRight size={14} aria-hidden="true" />
-                  </Button>
-                </header>
-                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-                  {icons.map((icon) => (
-                    <IconButton
-                      key={icon.name}
-                      icon={icon}
-                      pack={pack}
-                      disabled={addingIcon}
-                      onSelect={() => void addIcon(pack, icon)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )
-          })}
-        </div>
-      )}
-      {addingIcon ? (
-        <p
-          role="status"
-          className="flex items-center justify-center gap-2 py-3 text-xs text-foreground-muted"
-        >
-          <Loader
-            size={15}
-            aria-hidden="true"
-            className="animate-spin motion-reduce:animate-none"
+      <section className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5">
+        {selectedPack ? (
+          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="px-2"
+              onClick={() => {
+                setDirection('backward')
+                setSelectedPackId(null)
+              }}
+            >
+              <ChevronLeft size={15} aria-hidden="true" />
+              All icon sets
+            </Button>
+            <h3 className="min-w-0 truncate text-sm font-semibold">
+              {selectedPack.title}
+            </h3>
+            <a
+              href={selectedPack.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
+            >
+              by {selectedPack.author}
+              <ArrowUpRight size={12} aria-hidden="true" />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </div>
+        ) : null}
+        {searchingAll ? (
+          <IconCatalogSkeleton
+            label="Searching all icon packs…"
+            groups={selectedPack ? 1 : 3}
           />
-          <span>Adding icon…</span>
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="py-3 text-center text-xs text-accent-strong">
-          {error}
-        </p>
-      ) : null}
-    </section>
+        ) : visiblePacks.every((pack) => filteredIcons[pack.id].length === 0) ? (
+          <div className="grid min-h-0 flex-1 place-items-center px-5 py-8 text-center text-sm text-foreground-muted">
+            No icons match “{query}”.
+          </div>
+        ) : selectedPack && loadingPackId === selectedPack.id ? (
+          <IconCatalogSkeleton label={`Loading ${selectedPack.title}…`} />
+        ) : selectedPack ? (
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+            {filteredIcons[selectedPack.id].map((icon) => (
+              <IconButton
+                key={icon.name}
+                icon={icon}
+                pack={selectedPack}
+                disabled={addingIcon}
+                onSelect={() => void addIcon(selectedPack, icon)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {ICON_PACKS.map((pack) => {
+              const icons = filteredIcons[pack.id].slice(0, ICON_PREVIEW_COUNT)
+              if (icons.length === 0) return null
+              return (
+                <section key={pack.id} aria-labelledby={`icon-pack-${pack.id}`}>
+                  <header className="mb-3 flex items-center gap-3">
+                    <h3
+                      id={`icon-pack-${pack.id}`}
+                      className="min-w-0 flex-1 truncate text-sm font-semibold"
+                    >
+                      {pack.title}{' '}
+                      <a
+                        href={pack.sourceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
+                      >
+                        by {pack.author}
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                    </h3>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0 px-2"
+                      onClick={() => void openPack(pack)}
+                    >
+                      More
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </Button>
+                  </header>
+                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+                    {icons.map((icon) => (
+                      <IconButton
+                        key={icon.name}
+                        icon={icon}
+                        pack={pack}
+                        disabled={addingIcon}
+                        onSelect={() => void addIcon(pack, icon)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+        )}
+        {addingIcon ? (
+          <p
+            role="status"
+            className="flex items-center justify-center gap-2 py-3 text-xs text-foreground-muted"
+          >
+            <Loader
+              size={15}
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
+            <span>Adding icon…</span>
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="py-3 text-center text-xs text-accent-strong">
+            {error}
+          </p>
+        ) : null}
+      </section>
+    </DirectionalPresence>
   )
 }
 

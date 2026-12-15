@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, ArrowUpRight } from 'reicon-react'
 import Loader from 'reicon-react/icons/Loader'
 import { Button } from '@/components/ui/button'
+import { DirectionalPresence } from './directional-presence'
 import { getAssetStore } from '@/lib/assets/asset-storage'
 import packData from '@/lib/illustrations/packs.json'
 
@@ -118,189 +119,193 @@ export default function IllustrationPackBrowser({
   })).filter((group) => group.sets.length > 0)
 
   return (
-    <section
-      key={selectedSetId ?? 'all-packs'}
-      className={`kd-media-panel kd-media-panel-horizontal-${direction}`}
+    <DirectionalPresence
+      viewKey={selectedSetId ?? 'all-packs'}
+      direction={direction}
+      axis="horizontal"
+      className="flex min-h-0 flex-1"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
-        <div className="mb-5 rounded-xl border border-accent/20 bg-accent/5 p-4">
-          <p className="text-sm font-semibold">Open illustration packs</p>
-          <p className="mt-1 text-xs leading-5 text-foreground-muted">
-            These selected collections are published under CC0. You can use and modify
-            them freely; Kofa shows the artists and source links for provenance. Review
-            the source license before using other packs.
-          </p>
-        </div>
+      <section className="kd-media-panel">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+          <div className="mb-5 rounded-xl border border-accent/20 bg-accent/5 p-4">
+            <p className="text-sm font-semibold">Open illustration packs</p>
+            <p className="mt-1 text-xs leading-5 text-foreground-muted">
+              These selected collections are published under CC0. You can use and modify
+              them freely; Kofa shows the artists and source links for provenance.
+              Review the source license before using other packs.
+            </p>
+          </div>
 
-        {selectedSet ? (
-          <div className="mb-4 flex items-center gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="shrink-0 px-2"
-              onClick={() => {
-                setDirection('backward')
-                setSelectedSetId(null)
-              }}
-            >
-              <ArrowLeft size={15} aria-hidden="true" />
-              All packs
-            </Button>
-            <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
-              {selectedSet.set.name}{' '}
-              <a
-                href={selectedSet.pack.source}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
+          {selectedSet ? (
+            <div className="mb-4 flex items-center gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="shrink-0 px-2"
+                onClick={() => {
+                  setDirection('backward')
+                  setSelectedSetId(null)
+                }}
               >
-                by {selectedSet.pack.artist}
-                <ArrowUpRight size={12} aria-hidden="true" />
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </h3>
-          </div>
-        ) : null}
+                <ArrowLeft size={15} aria-hidden="true" />
+                All packs
+              </Button>
+              <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
+                {selectedSet.set.name}{' '}
+                <a
+                  href={selectedSet.pack.source}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
+                >
+                  by {selectedSet.pack.artist}
+                  <ArrowUpRight size={12} aria-hidden="true" />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </h3>
+            </div>
+          ) : null}
 
-        {selectedSet ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {selectedArtworks.map((artwork) => (
-              <ArtworkCard
-                key={artwork.id}
-                artwork={artwork}
-                disabled={addingId !== null}
-                busy={addingId === artwork.id}
-                onSelect={() => void addArtwork(selectedSet.pack, artwork)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="space-y-7">
-            {packGroups.map(({ pack, sets: groupSets }) => (
-              <section key={pack.id} aria-labelledby={`illustration-pack-${pack.id}`}>
-                <header className="mb-3 flex items-start gap-3">
-                  <div className="min-w-0 flex-1">
-                    <h3
-                      id={`illustration-pack-${pack.id}`}
-                      className="text-sm font-semibold"
-                    >
-                      {pack.name}{' '}
-                      <a
-                        href={pack.source}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
+          {selectedSet ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {selectedArtworks.map((artwork) => (
+                <ArtworkCard
+                  key={artwork.id}
+                  artwork={artwork}
+                  disabled={addingId !== null}
+                  busy={addingId === artwork.id}
+                  onSelect={() => void addArtwork(selectedSet.pack, artwork)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-7">
+              {packGroups.map(({ pack, sets: groupSets }) => (
+                <section key={pack.id} aria-labelledby={`illustration-pack-${pack.id}`}>
+                  <header className="mb-3 flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <h3
+                        id={`illustration-pack-${pack.id}`}
+                        className="text-sm font-semibold"
                       >
-                        by {pack.artist}
-                        <ArrowUpRight size={12} aria-hidden="true" />
-                        <span className="sr-only"> (opens in a new tab)</span>
-                      </a>
-                    </h3>
-                    <p className="mt-1 text-xs text-foreground-muted">
-                      {pack.description}
-                    </p>
-                  </div>
-                  <span className="rounded-md bg-surface-muted px-2 py-1 text-[10px] font-medium text-foreground-muted">
-                    {pack.license}
-                  </span>
-                </header>
-                {groupSets.map(({ set }) => {
-                  const artworks = set.artworks.filter(matches)
-                  return (
-                    <div
-                      key={set.id}
-                      className="mb-4 rounded-xl border border-border bg-background p-3"
-                    >
-                      <div className="mb-3 flex items-center gap-3">
-                        <h4 className="min-w-0 flex-1 truncate text-xs font-semibold">
-                          {set.name}
-                          <span className="ml-2 font-normal text-foreground-muted">
-                            {set.artworks.length} illustrations
-                          </span>
-                        </h4>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="shrink-0 px-2"
-                          onClick={() => {
-                            setDirection('forward')
-                            setSelectedSetId(set.id)
-                          }}
+                        {pack.name}{' '}
+                        <a
+                          href={pack.source}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-normal text-foreground-muted underline decoration-transparent underline-offset-4 transition hover:text-foreground hover:decoration-current"
                         >
-                          More <ArrowUpRight size={14} aria-hidden="true" />
-                        </Button>
-                      </div>
-                      {artworks.length ? (
-                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-                          {artworks.slice(0, 6).map((artwork) => (
-                            <ArtworkCard
-                              key={artwork.id}
-                              artwork={artwork}
-                              disabled={addingId !== null}
-                              busy={addingId === artwork.id}
-                              onSelect={() => void addArtwork(pack, artwork)}
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="py-5 text-center text-xs text-foreground-muted">
-                          No illustrations match “{query}”.
-                        </p>
-                      )}
+                          by {pack.artist}
+                          <ArrowUpRight size={12} aria-hidden="true" />
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      </h3>
+                      <p className="mt-1 text-xs text-foreground-muted">
+                        {pack.description}
+                      </p>
                     </div>
-                  )
-                })}
-                <p className="text-[10px] text-foreground-muted">
-                  <a
-                    href={pack.source}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline-offset-4 hover:text-foreground hover:underline"
-                  >
-                    Source: {pack.name}
-                  </a>
-                  {' · '}
-                  <a
-                    href={pack.licenseUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline-offset-4 hover:text-foreground hover:underline"
-                  >
-                    License
-                  </a>
+                    <span className="rounded-md bg-surface-muted px-2 py-1 text-[10px] font-medium text-foreground-muted">
+                      {pack.license}
+                    </span>
+                  </header>
+                  {groupSets.map(({ set }) => {
+                    const artworks = set.artworks.filter(matches)
+                    return (
+                      <div
+                        key={set.id}
+                        className="mb-4 rounded-xl border border-border bg-background p-3"
+                      >
+                        <div className="mb-3 flex items-center gap-3">
+                          <h4 className="min-w-0 flex-1 truncate text-xs font-semibold">
+                            {set.name}
+                            <span className="ml-2 font-normal text-foreground-muted">
+                              {set.artworks.length} illustrations
+                            </span>
+                          </h4>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="shrink-0 px-2"
+                            onClick={() => {
+                              setDirection('forward')
+                              setSelectedSetId(set.id)
+                            }}
+                          >
+                            More <ArrowUpRight size={14} aria-hidden="true" />
+                          </Button>
+                        </div>
+                        {artworks.length ? (
+                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+                            {artworks.slice(0, 6).map((artwork) => (
+                              <ArtworkCard
+                                key={artwork.id}
+                                artwork={artwork}
+                                disabled={addingId !== null}
+                                busy={addingId === artwork.id}
+                                onSelect={() => void addArtwork(pack, artwork)}
+                              />
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="py-5 text-center text-xs text-foreground-muted">
+                            No illustrations match “{query}”.
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+                  <p className="text-[10px] text-foreground-muted">
+                    <a
+                      href={pack.source}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline-offset-4 hover:text-foreground hover:underline"
+                    >
+                      Source: {pack.name}
+                    </a>
+                    {' · '}
+                    <a
+                      href={pack.licenseUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline-offset-4 hover:text-foreground hover:underline"
+                    >
+                      License
+                    </a>
+                  </p>
+                </section>
+              ))}
+              {normalizedQuery && packGroups.length === 0 ? (
+                <p className="py-12 text-center text-sm text-foreground-muted">
+                  No illustrations match “{query}”.
                 </p>
-              </section>
-            ))}
-            {normalizedQuery && packGroups.length === 0 ? (
-              <p className="py-12 text-center text-sm text-foreground-muted">
-                No illustrations match “{query}”.
-              </p>
-            ) : null}
-          </div>
-        )}
+              ) : null}
+            </div>
+          )}
 
-        {addingId ? (
-          <p
-            role="status"
-            className="flex items-center justify-center gap-2 py-3 text-xs text-foreground-muted"
-          >
-            <Loader
-              size={15}
-              aria-hidden="true"
-              className="animate-spin motion-reduce:animate-none"
-            />
-            Adding illustration…
-          </p>
-        ) : null}
-        {error ? (
-          <p role="alert" className="py-3 text-center text-xs text-accent-strong">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    </section>
+          {addingId ? (
+            <p
+              role="status"
+              className="flex items-center justify-center gap-2 py-3 text-xs text-foreground-muted"
+            >
+              <Loader
+                size={15}
+                aria-hidden="true"
+                className="animate-spin motion-reduce:animate-none"
+              />
+              Adding illustration…
+            </p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="py-3 text-center text-xs text-accent-strong">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      </section>
+    </DirectionalPresence>
   )
 }
 
