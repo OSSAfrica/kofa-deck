@@ -3,7 +3,10 @@ import type { AnimationTimeline } from './motion.ts'
 import type { SlideTransition } from './slide-transitions.ts'
 import type { TableData } from './table.ts'
 import type { ImageCrop } from './image-crop.ts'
+import { DEFAULT_PRESENTATION_STYLE, type PresentationStyle } from './styles.ts'
 import { updateNodeDeep } from './scene-graph.ts'
+
+export * from './styles.ts'
 
 export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
@@ -175,19 +178,21 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 16
+  schemaVersion: 17
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
+  style: PresentationStyle
   defaultTransition?: SlideTransition
   slides: Slide[]
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 16,
+  schemaVersion: 17,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },
+  style: structuredClone(DEFAULT_PRESENTATION_STYLE),
   slides: [
     {
       id: 'slide-01',

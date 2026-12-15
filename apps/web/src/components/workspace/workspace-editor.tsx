@@ -7,6 +7,7 @@ import {
   Grid2,
   ChevronRight,
   Copy,
+  Designtools,
   DocumentCopy,
   Edit2,
   Gallery,
@@ -108,6 +109,7 @@ import {
   type HistoryCommitOptions,
   type FontDefinition,
   type PresentationDocument,
+  type PresentationStyle,
   type ChartNode,
   type TableNode,
   type ImageNode,
@@ -230,6 +232,7 @@ import type { ShadowPreset } from './panels/panel-parts'
 import { panelStyles } from './panels/panel-styles'
 import { Field } from './panels/panel-parts'
 import { SlideRail } from './slide-rail'
+import { StylesPanel } from './styles-panel'
 import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
 import {
   clipboardImageFiles,
@@ -245,6 +248,7 @@ import { TablePanel } from './panels/table-panel'
 import { ContinuityPanel } from './panels/continuity-panel'
 import { fitChangedTables } from '@/lib/tables/fit'
 import { tableMeasureFor } from '@/lib/tables/measure'
+import { applyPresentationStyle } from '@/lib/styles/apply-style'
 import { ChartPanel } from './panels/chart-panel'
 import { ChartDataPanel } from './panels/chart-data-panel'
 import {
@@ -390,7 +394,8 @@ type ShapeCategory = 'Essential' | 'Lines' | 'Sticky notes' | 'Buttons' | 'Proce
 const TAB_STEP_PX = 44
 
 const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] = [
-  { panel: 'design', label: 'Design', Icon: Sliders },
+  { panel: 'design', label: 'Design', Icon: Designtools },
+  { panel: 'styles', label: 'Styles', Icon: Shapes3 },
   { panel: 'layers', label: 'Layers', Icon: Layers },
   { panel: 'animate', label: 'Animate', Icon: Play },
   { panel: 'transition', label: 'Transition', Icon: Presentation2 },
@@ -611,6 +616,9 @@ export function WorkspaceEditor({
   const [history, setHistory] = useState(() => createHistory(document))
   const historyRef = useRef(history)
   const documentRef = useRef(document)
+  const [styleRevertTarget, setStyleRevertTarget] = useState<PresentationStyle | null>(
+    null,
+  )
   const editGroup = useRef(false)
   const nodeClipboard = useRef<NodeClipboard | null>(null)
   const pendingNodePaste = useRef(false)
@@ -1085,6 +1093,19 @@ export function WorkspaceEditor({
     },
     [commitDocument],
   )
+  const applyStyle = useCallback(
+    (style: PresentationStyle) => {
+      setStyleRevertTarget(documentRef.current.style)
+      commitDocument((current) => applyPresentationStyle(current, style))
+    },
+    [commitDocument],
+  )
+  const revertStyle = useCallback(
+    (style: PresentationStyle) => {
+      commitDocument((current) => applyPresentationStyle(current, style))
+    },
+    [commitDocument],
+  )
   /**
    * After inserting something, put the keyboard on the canvas, so Delete,
    * arrow nudge and Mod+D act on the new element at once instead of on the
@@ -1367,6 +1388,10 @@ export function WorkspaceEditor({
     ) => {
       const nextHistory = transition(historyRef.current)
       if (nextHistory === historyRef.current) return
+      const previousStyle = historyRef.current.present.style
+      if (nextHistory.present.style.id !== previousStyle.id) {
+        setStyleRevertTarget(previousStyle)
+      }
 
       historyRef.current = nextHistory
       documentRef.current = nextHistory.present
@@ -2369,7 +2394,7 @@ export function WorkspaceEditor({
     const nextSlide = {
       id: crypto.randomUUID(),
       title: `Slide ${current.slides.length + 1}`,
-      background: '#fbfaf7',
+      background: current.style.colors.background,
       root: [] as SceneNode[],
       timeline: { tracks: [] },
     }
@@ -2484,7 +2509,7 @@ export function WorkspaceEditor({
             type,
             name: textPreset.name,
             text: textPreset.text,
-            fill: '#282925',
+            fill: document.style.colors.text,
             ...(textPreset.list
               ? {
                   paragraphs: [
@@ -2508,7 +2533,12 @@ export function WorkspaceEditor({
               zIndex: nodes.length,
             },
             typography: {
-              fontFamily: 'Instrument Sans, sans-serif',
+              fontFamily:
+                options.textPreset === 'title' ||
+                options.textPreset === 'headline' ||
+                options.textPreset === 'subheadline'
+                  ? document.style.typography.heading
+                  : document.style.typography.body,
               fontSize: textPreset.fontSize,
               fontWeight: textPreset.fontWeight,
               lineHeight: textPreset.lineHeight,
@@ -2523,10 +2553,10 @@ export function WorkspaceEditor({
               type: 'sticky',
               name: 'Sticky note',
               text: 'Add a note…',
-              fill: options.fill ?? '#fff099',
-              textColor: '#282925',
+              fill: options.fill ?? document.style.colors.surface,
+              textColor: document.style.colors.text,
               typography: {
-                fontFamily: 'Instrument Sans, sans-serif',
+                fontFamily: document.style.typography.body,
                 fontSize: 20,
                 fontWeight: 400,
                 lineHeight: 1.3,
@@ -2561,7 +2591,7 @@ export function WorkspaceEditor({
                     'Rectangle'),
               fill: options.outline
                 ? 'transparent'
-                : (options.fill ?? SHAPE_COLORS[1].value),
+                : (options.fill ?? document.style.colors.accent),
               geometry: options.shape ?? 'rectangle',
               visible: true,
               locked: false,
@@ -2578,7 +2608,7 @@ export function WorkspaceEditor({
                 ...(options.shape === 'line'
                   ? {
                       stroke: {
-                        color: options.fill ?? '#3f4350',
+                        color: options.fill ?? document.style.colors.accent,
                         width: 3,
                         style: options.lineStyle ?? 'solid',
                       },
@@ -2655,7 +2685,10 @@ export function WorkspaceEditor({
       valueLabel: chart.valueLabel,
       categories: chart.categories,
       ...(chart.categoryColors ? { categoryColors: chart.categoryColors } : {}),
-      series: chart.series,
+      series: chart.series.map((series, index) => ({
+        ...series,
+        color: document.style.colors.chart[index % document.style.colors.chart.length],
+      })),
       transform: {
         x: 150,
         y: 110,
@@ -4366,7 +4399,16 @@ export function WorkspaceEditor({
                   </div>
 
                   <PanelPresence panelKey={sidebarPanel ?? 'closed'}>
-                    {sidebarPanel === 'design' ? (
+                    {sidebarPanel === 'styles' ? (
+                      <div className="min-h-0 flex-1">
+                        <StylesPanel
+                          currentStyle={document.style}
+                          revertTarget={styleRevertTarget}
+                          onApply={applyStyle}
+                          onRevert={revertStyle}
+                        />
+                      </div>
+                    ) : sidebarPanel === 'design' ? (
                       <div className={panelStyles.body}>
                         {isMultiSelection ? (
                           <MultiSelectionPanel

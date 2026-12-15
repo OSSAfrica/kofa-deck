@@ -1,4 +1,9 @@
-import { rendererFixture, type PresentationDocument, type Slide } from './index.ts'
+import {
+  DEFAULT_PRESENTATION_STYLE,
+  rendererFixture,
+  type PresentationDocument,
+  type Slide,
+} from './index.ts'
 
 /**
  * Whole-deck helpers for the deck library (ADR 0013). Pure: ids come from
@@ -37,6 +42,7 @@ export function createBlankDocument(options: {
     id: options.id,
     title: options.title?.trim() || DEFAULT_DECK_TITLE,
     format: options.format ?? DEFAULT_FORMAT,
+    style: structuredClone(DEFAULT_PRESENTATION_STYLE),
     slides: [createBlankSlide(options.slideId)],
   }
 }

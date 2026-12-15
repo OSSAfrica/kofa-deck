@@ -1,6 +1,8 @@
 import {
   IMAGE_CROP_MAX_ZOOM,
   TABLE_LIMITS,
+  DEFAULT_PRESENTATION_STYLE,
+  isPresentationStyle,
   isValidSlideSize,
   type PresentationDocument,
 } from '@kofa/engine'
@@ -11,7 +13,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 16
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 17
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -146,6 +148,15 @@ export const presentationMigrations: readonly Migration[] = [
     // 15 → 16: image appearance, links and reversible slide backgrounds.
     from: 15,
     migrate: (document) => ({ ...document, schemaVersion: 16 }),
+  },
+  {
+    // 16 → 17: presentation-wide style tokens.
+    from: 16,
+    migrate: (document) => ({
+      ...document,
+      schemaVersion: 17,
+      style: structuredClone(DEFAULT_PRESENTATION_STYLE),
+    }),
   },
 ]
 
@@ -682,6 +693,7 @@ export function isPresentationDocument(
   return (
     document.schemaVersion === PRESENTATION_SCHEMA_VERSION &&
     typeof document.title === 'string' &&
+    isPresentationStyle(document.style) &&
     isObject(document.format) &&
     document.format.type === 'fixed' &&
     isValidSlideSize(document.format) &&
