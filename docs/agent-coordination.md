@@ -32,6 +32,13 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ## Recently completed
 
+### Enter/Exit animation tab transitions — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/panels/animate-panel.tsx`, `apps/web/src/styles.css`, this note
+- Result: Enter and Exit panels overlap in one grid cell and slide horizontally according to UI SDK activation direction. Initial placement does not animate, and reduced-motion preferences suppress translation.
+- Verification: Web TypeScript check, formatting, and `git diff --check` pass. Browser interaction was not checked.
+
 ### Shared sliding selection indicators — Codex
 
 - Status: Complete

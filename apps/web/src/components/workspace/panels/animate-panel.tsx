@@ -142,17 +142,19 @@ export function AnimatePanel({
                 </TabsTab>
               ))}
             </TabsList>
-            {(['enter', 'exit'] as const).map((value) => (
-              <TabsPanel key={value} value={value} className="kd-animate-phase-panel">
-                <ElementAnimation
-                  slide={slide}
-                  node={selectedNode}
-                  phase={value}
-                  onUpdateSlide={onUpdateSlide}
-                  onPlay={() => play(slide.id, selectedNode.id, value)}
-                />
-              </TabsPanel>
-            ))}
+            <div className="kd-animate-phase-stack" data-slot="stack">
+              {(['enter', 'exit'] as const).map((value) => (
+                <TabsPanel key={value} value={value} className="kd-animate-phase-panel">
+                  <ElementAnimation
+                    slide={slide}
+                    node={selectedNode}
+                    phase={value}
+                    onUpdateSlide={onUpdateSlide}
+                    onPlay={() => play(slide.id, selectedNode.id, value)}
+                  />
+                </TabsPanel>
+              ))}
+            </div>
           </Tabs>
         ) : (
           <p className="text-xs leading-relaxed text-foreground-muted">
