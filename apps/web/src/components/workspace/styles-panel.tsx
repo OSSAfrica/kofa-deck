@@ -38,6 +38,7 @@ import { ColorPicker } from '@/components/ui/color-picker'
 import { Input } from '@/components/ui/input'
 import { STYLE_CATEGORIES, STYLE_PRESETS } from '@/lib/styles/presets'
 import { readStyleLibrary, writeStyleLibrary } from '@/lib/styles/library'
+import { rotatePresentationStyle } from '@/lib/styles/apply-style'
 
 const COLOR_TOKENS: Array<[keyof Omit<PresentationStyleColors, 'chart'>, string]> = [
   ['background', 'Background'],
@@ -528,8 +529,11 @@ function FontTokenSelect({
   const selectedFont = findFont(value)
   return (
     <Select value={value} onValueChange={(next) => next && onChange(next)}>
-      <SelectTrigger aria-label={label} className="h-9 w-full text-xs">
-        <SelectValue />
+      <SelectTrigger
+        aria-label={label}
+        className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-2 text-xs text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring [&>span]:line-clamp-1"
+      >
+        <SelectValue className="min-w-0 flex-1 text-left" />
         <ChevronDown size={14} weight="Outline" aria-hidden="true" />
       </SelectTrigger>
       <SelectContent className="kd-pop max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-md border border-border bg-surface p-1 text-foreground shadow-lg outline-none">
@@ -662,6 +666,14 @@ function StyleBuilderDialog({
                 copy.
               </DialogDescription>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onChange(rotatePresentationStyle(style, style.id))}
+            >
+              Rotate colors
+            </Button>
           </header>
           <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_370px]">
             <div
@@ -941,7 +953,7 @@ function StyleBuilderDialog({
                       aria-label="Style category"
                       className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-2 text-xs text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <SelectValue />
+                      <SelectValue className="min-w-0 flex-1 text-left" />
                       <ChevronDown size={14} weight="Outline" aria-hidden="true" />
                     </SelectTrigger>
                     <SelectContent className="kd-pop max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-md border border-border bg-surface p-1 text-foreground shadow-lg outline-none">
