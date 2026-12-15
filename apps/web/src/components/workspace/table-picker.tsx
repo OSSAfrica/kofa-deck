@@ -20,10 +20,16 @@ const ROWS = 6
  */
 export function TablePicker({
   onSelect,
+  open: controlledOpen,
+  onOpenChange: onControlledOpenChange,
 }: {
   onSelect: (size: { rows: number; columns: number }) => void
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
+  const open = controlledOpen ?? uncontrolledOpen
+  const setOpen = onControlledOpenChange ?? setUncontrolledOpen
   const [size, setSize] = useState({ rows: 2, columns: 4 })
   const grid = useRef<HTMLDivElement>(null)
 

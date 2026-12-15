@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun, Check } from 'reicon-react'
+import { Check, Monitor, Moon, Sun } from 'reicon-react'
 import {
   Menu,
   MenuContent,
@@ -8,7 +8,7 @@ import {
   MenuTrigger,
 } from '@ui-sdk/react/menu'
 import { Button } from '@/components/ui/button'
-import { useTheme, type ThemePreference } from './theme-provider'
+import { type ThemePreference, useTheme } from './theme-provider'
 
 const OPTIONS: {
   value: ThemePreference

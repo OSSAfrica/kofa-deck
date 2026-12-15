@@ -6,6 +6,7 @@ import {
   findNode,
   normalizeGroup,
   updateNodeDeep,
+  type IllustrationAppearance,
   type PresentationDocument,
   walkNodes,
 } from '@kofa/engine'
@@ -18,11 +19,21 @@ import {
   ingestImage,
 } from '@/lib/assets/ingest'
 import { getAssetStore } from '@/lib/assets/asset-storage'
+import {
+  addMediaLibraryAssets,
+  announceStickerUpload,
+} from '@/lib/assets/media-library'
 import { createPlacedImageNode } from '@/lib/assets/image-placement'
 import { Button } from '@/components/ui/button'
 
 export type ImageDropPoint = { x: number; y: number }
-export type ImportedImage = { fileName: string; image: IngestedImage }
+export type ImportedImage = {
+  fileName: string
+  image: IngestedImage
+  illustration?: IllustrationAppearance
+  alt?: string
+  icon?: boolean
+}
 export type ImageImportOptions = { preserveAnimation?: boolean }
 
 /** Clipboard implementations expose image files either in `files` or `items`. */
@@ -73,17 +84,24 @@ export function useImageInsertion({
           (highest, node) => Math.max(highest, node.transform.zIndex),
           -1,
         ) + 1
-      const imageNodes = imported.map(({ fileName, image }, index) =>
-        createPlacedImageNode({
-          fileName,
-          image,
-          id: crypto.randomUUID(),
-          slideSize,
-          point,
-          parentGroups,
-          zIndex: startZ + index,
-          stackIndex: index,
-        }),
+      const imageNodes = imported.map(
+        ({ fileName, image, illustration, alt, icon }, index) => {
+          const node = createPlacedImageNode({
+            fileName,
+            image,
+            id: crypto.randomUUID(),
+            slideSize,
+            point,
+            parentGroups,
+            zIndex: startZ + index,
+            stackIndex: index,
+          })
+          return {
+            ...node,
+            ...(icon ? { icon: true } : {}),
+            ...(illustration ? { illustration, alt: alt ?? node.alt } : {}),
+          }
+        },
       )
 
       const next = parent
@@ -112,6 +130,9 @@ export function useImageInsertion({
       mime: string
       natural: { width: number; height: number }
       name?: string
+      illustration?: IllustrationAppearance
+      alt?: string
+      icon?: boolean
     }) => {
       onImages(
         [
@@ -122,7 +143,11 @@ export function useImageInsertion({
               mime: asset.mime,
               natural: asset.natural,
               created: false,
+              animated: false,
             },
+            illustration: asset.illustration,
+            alt: asset.alt,
+            icon: asset.icon,
           },
         ],
         null,
@@ -163,6 +188,8 @@ export function useImageReplacement({
                 ...node,
                 assetId: replacement.assetId,
                 natural: replacement.natural,
+                illustration: undefined,
+                icon: undefined,
               }
             : node,
         ),
@@ -216,6 +243,20 @@ export function useImageImporter(
             console.error('Could not add image', error)
           }
         }
+      }
+
+      const regularIds = imported
+        .filter(({ image }) => !image.animated)
+        .map(({ image }) => image.assetId)
+      const stickerIds = imported
+        .filter(({ image }) => image.animated)
+        .map(({ image }) => image.assetId)
+      try {
+        await addMediaLibraryAssets(regularIds, 'image')
+        await addMediaLibraryAssets(stickerIds, 'sticker')
+        announceStickerUpload(stickerIds.length)
+      } catch {
+        // Insertion should still work if optional library indexing is unavailable.
       }
 
       if (imported.length > 0) onImages(imported, point)

@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Add, ChevronRight, Clock, Folder, More, Search } from 'reicon-react'
+import {
+  Add,
+  ChevronRight,
+  Clock,
+  Edit2,
+  Folder,
+  More,
+  Search,
+  Trash,
+} from 'reicon-react'
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -14,6 +23,7 @@ import {
   MenuContent,
   MenuContextTrigger,
   MenuItem,
+  MenuItemIcon,
   MenuSeparator,
   MenuSub,
   MenuSubContent,
@@ -51,6 +61,7 @@ import {
   loadHomeOrganization,
   PERSONAL_WORKSPACE_ID,
   saveHomeOrganization,
+  type LocalWorkspace,
   type HomeOrganization,
 } from '@/lib/decks/workspaces'
 
@@ -76,6 +87,11 @@ export function DeckLibrary() {
     deckWorkspaceIds: {},
   })
   const [workspaceDraft, setWorkspaceDraft] = useState<string | null>(null)
+  const [renamingWorkspace, setRenamingWorkspace] = useState<string | null>(null)
+  const [workspaceRenameDraft, setWorkspaceRenameDraft] = useState('')
+  const [deletingWorkspace, setDeletingWorkspace] = useState<LocalWorkspace | null>(
+    null,
+  )
   const [search, setSearch] = useState('')
   useRememberedDeckCount('decks' in library ? library.decks.length : null)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -139,6 +155,39 @@ export function DeckLibrary() {
       activeWorkspaceId: workspace.id,
     })
     setWorkspaceDraft(null)
+  }
+
+  const renameWorkspace = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const name = workspaceRenameDraft.trim()
+    if (!name || !renamingWorkspace) return
+    updateOrganization({
+      ...organization,
+      workspaces: organization.workspaces.map((workspace) =>
+        workspace.id === renamingWorkspace ? { ...workspace, name } : workspace,
+      ),
+    })
+    setRenamingWorkspace(null)
+    setWorkspaceRenameDraft('')
+  }
+
+  const removeWorkspace = (workspace: LocalWorkspace) => {
+    const nextActiveWorkspaceId =
+      organization.activeWorkspaceId === workspace.id
+        ? ALL_WORKSPACES_ID
+        : organization.activeWorkspaceId
+    const deckWorkspaceIds = Object.fromEntries(
+      Object.entries(organization.deckWorkspaceIds).map(([deckId, workspaceId]) => [
+        deckId,
+        workspaceId === workspace.id ? PERSONAL_WORKSPACE_ID : workspaceId,
+      ]),
+    )
+    updateOrganization({
+      ...organization,
+      workspaces: organization.workspaces.filter((item) => item.id !== workspace.id),
+      activeWorkspaceId: nextActiveWorkspaceId,
+      deckWorkspaceIds,
+    })
   }
 
   const assignDeck = (deckId: string, workspaceId: string) => {
@@ -270,34 +319,136 @@ export function DeckLibrary() {
             </button>
           </div>
           <nav aria-label="Workspaces" className="mt-1 space-y-0.5">
-            {organization.workspaces.map((workspace) => (
-              <button
-                key={workspace.id}
-                type="button"
-                onClick={() => selectWorkspace(workspace.id)}
-                aria-current={
-                  organization.activeWorkspaceId === workspace.id ? 'page' : undefined
-                }
-                className={cn(
-                  'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors',
-                  organization.activeWorkspaceId === workspace.id
-                    ? 'bg-surface-muted font-medium'
-                    : 'text-foreground-muted hover:bg-surface-muted hover:text-foreground',
-                )}
-              >
-                <Folder size={17} aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
-                <span className="text-xs tabular-nums text-foreground-faint">
-                  {library.state === 'ready'
-                    ? library.decks.filter(
-                        (deck) =>
-                          (organization.deckWorkspaceIds[deck.id] ??
-                            PERSONAL_WORKSPACE_ID) === workspace.id,
-                      ).length
-                    : ''}
-                </span>
-              </button>
-            ))}
+            {organization.workspaces.map((workspace) => {
+              const deckCount =
+                library.state === 'ready'
+                  ? library.decks.filter(
+                      (deck) =>
+                        (organization.deckWorkspaceIds[deck.id] ??
+                          PERSONAL_WORKSPACE_ID) === workspace.id,
+                    ).length
+                  : 0
+              const isRenaming = renamingWorkspace === workspace.id
+              return (
+                <Menu
+                  key={workspace.id}
+                  onAction={(action) => {
+                    if (action === 'rename') {
+                      setWorkspaceRenameDraft(workspace.name)
+                      setRenamingWorkspace(workspace.id)
+                    } else if (
+                      action === 'delete' &&
+                      workspace.id !== PERSONAL_WORKSPACE_ID
+                    ) {
+                      setDeletingWorkspace(workspace)
+                    }
+                  }}
+                >
+                  <div className="group flex items-center gap-1">
+                    {isRenaming ? (
+                      <form
+                        onSubmit={renameWorkspace}
+                        className="flex h-10 min-w-0 flex-1 items-center gap-1 rounded-lg border border-ring bg-background p-1 pl-2 focus-within:ring-2 focus-within:ring-ring/20"
+                      >
+                        <label
+                          htmlFor={`rename-workspace-${workspace.id}`}
+                          className="sr-only"
+                        >
+                          Workspace name
+                        </label>
+                        <input
+                          id={`rename-workspace-${workspace.id}`}
+                          autoFocus
+                          value={workspaceRenameDraft}
+                          onChange={(event) =>
+                            setWorkspaceRenameDraft(event.currentTarget.value)
+                          }
+                          maxLength={48}
+                          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2"
+                          onClick={() => {
+                            setRenamingWorkspace(null)
+                            setWorkspaceRenameDraft('')
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          className="h-7 px-2"
+                          disabled={!workspaceRenameDraft.trim()}
+                        >
+                          Save
+                        </Button>
+                      </form>
+                    ) : (
+                      <MenuContextTrigger
+                        tabIndex={0}
+                        render={
+                          <button
+                            type="button"
+                            onClick={() => selectWorkspace(workspace.id)}
+                            aria-current={
+                              organization.activeWorkspaceId === workspace.id
+                                ? 'page'
+                                : undefined
+                            }
+                            className={cn(
+                              'flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors',
+                              organization.activeWorkspaceId === workspace.id
+                                ? 'bg-surface-muted font-medium'
+                                : 'text-foreground-muted hover:bg-surface-muted hover:text-foreground',
+                            )}
+                          />
+                        }
+                      >
+                        <Folder size={17} aria-hidden />
+                        <span className="min-w-0 flex-1 truncate">
+                          {workspace.name}
+                        </span>
+                        <span className="text-xs tabular-nums text-foreground-faint">
+                          {library.state === 'ready' ? deckCount : ''}
+                        </span>
+                      </MenuContextTrigger>
+                    )}
+                    {!isRenaming ? (
+                      <MenuTrigger
+                        aria-label={`More actions for ${workspace.name}`}
+                        className="grid size-8 shrink-0 place-items-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <More size={16} aria-hidden />
+                      </MenuTrigger>
+                    ) : null}
+                  </div>
+                  <MenuContent className="kd-pop z-50 min-w-44 rounded-md border border-border bg-surface p-1 text-foreground shadow-lg outline-none">
+                    <MenuItem value="rename" className={MENU_ITEM}>
+                      <MenuItemIcon className="mr-2 text-foreground-muted">
+                        <Edit2 size={14} aria-hidden />
+                      </MenuItemIcon>
+                      Rename workspace
+                    </MenuItem>
+                    <MenuSeparator className="my-1 h-px bg-border" />
+                    <MenuItem
+                      value="delete"
+                      destructive
+                      disabled={workspace.id === PERSONAL_WORKSPACE_ID}
+                      className={MENU_ITEM}
+                    >
+                      <MenuItemIcon className="mr-2 text-accent-strong">
+                        <Trash size={14} aria-hidden />
+                      </MenuItemIcon>
+                      Delete workspace…
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
+              )
+            })}
           </nav>
           {workspaceDraft !== null ? (
             <form
@@ -485,6 +636,49 @@ export function DeckLibrary() {
               render={<Button className="bg-accent-strong hover:bg-accent" />}
             >
               Delete
+            </AlertDialogClose>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deletingWorkspace !== null}
+        onOpenChange={(open, details) => {
+          const workspace = deletingWorkspace
+          if (open) return
+          setDeletingWorkspace(null)
+          if (workspace && details.returnValue === 'confirm') {
+            removeWorkspace(workspace)
+          }
+        }}
+      >
+        <AlertDialogBackdrop className="fixed inset-0 z-40 bg-black/30" />
+        <AlertDialogContent className="fixed left-1/2 top-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl border border-border bg-surface p-5 shadow-xl">
+          <div className="space-y-1.5">
+            <AlertDialogTitle className="text-base font-semibold">
+              Delete “{deletingWorkspace?.name}” workspace?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-foreground-muted">
+              {deletingWorkspace &&
+              library.state === 'ready' &&
+              library.decks.filter(
+                (deck) =>
+                  (organization.deckWorkspaceIds[deck.id] ?? PERSONAL_WORKSPACE_ID) ===
+                  deletingWorkspace.id,
+              ).length > 0
+                ? 'Its presentations will be moved to Personal. No presentations will be deleted.'
+                : 'This removes the workspace from this device. No presentations will be deleted.'}
+            </AlertDialogDescription>
+          </div>
+          <div className="flex justify-end gap-2">
+            <AlertDialogClose render={<Button variant="outline" />}>
+              Cancel
+            </AlertDialogClose>
+            <AlertDialogClose
+              value="confirm"
+              render={<Button className="bg-accent-strong hover:bg-accent" />}
+            >
+              Delete workspace
             </AlertDialogClose>
           </div>
         </AlertDialogContent>

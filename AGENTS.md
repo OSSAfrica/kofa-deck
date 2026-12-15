@@ -11,6 +11,7 @@
 - Use Reicon React icons for interface icons. Choose Outline or Filled by context. Add Duotone when the installed `reicon-react` release exposes it; the current published package only types and renders Outline and Filled even though the catalog marks Duotone beta.
 - Use UI SDK behaviors when a component needs richer interaction, such as viewport pan/zoom, object resizing, keyboard selection, popups, or reorder. Before implementing one, follow `agent-skills/ui-sdk/SKILL.md` if available. Once the package is installed, read `node_modules/@ui-sdk/react/docs/llms.txt` and the task-specific component docs. The official skill install is `npx skills@latest add vercel-labs/ui --skill ui-sdk`.
 - Reusable cross-agent skills are in `agent-skills/`. `.claude/skills` and `.opencode/skills` point there. Load a relevant `SKILL.md` before its workstream.
+- Follow `docs/design/loading-states.md` when adding or changing loading feedback; choose the pattern that matches the scope and progress information available.
 
 ## Current installed skills
 

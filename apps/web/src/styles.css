@@ -242,6 +242,65 @@ a:focus-visible {
 .kd-dialog[data-ending-style] {
   transition-duration: 150ms;
 }
+.kd-media-panel {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+.kd-media-panel-enter-forward {
+  animation: kd-media-enter-down 160ms var(--ease-out) both;
+}
+.kd-media-panel-enter-backward {
+  animation: kd-media-enter-up 160ms var(--ease-out) both;
+}
+@keyframes kd-media-enter-down {
+  from {
+    transform: translateY(12px);
+  }
+}
+@keyframes kd-media-enter-up {
+  from {
+    transform: translateY(-12px);
+  }
+}
+.kd-media-panel-horizontal-forward {
+  animation: kd-media-enter-right 180ms var(--ease-out) both;
+}
+.kd-media-panel-horizontal-backward {
+  animation: kd-media-enter-left 180ms var(--ease-out) both;
+}
+.kd-sticker-toast {
+  animation: kd-sticker-toast-in 220ms var(--ease-out) both;
+}
+.kd-sticker-toast[data-state='exit'] {
+  animation: kd-sticker-toast-out 180ms var(--ease-out) both;
+  pointer-events: none;
+}
+@keyframes kd-sticker-toast-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@keyframes kd-sticker-toast-out {
+  to {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@keyframes kd-media-enter-right {
+  from {
+    transform: translateX(18px);
+  }
+}
+@keyframes kd-media-enter-left {
+  from {
+    transform: translateX(-18px);
+  }
+}
 .kd-backdrop {
   transition: opacity var(--duration-dialog) var(--ease-out);
 }
@@ -339,8 +398,7 @@ a:focus-visible {
 .kd-sidebar-shell[data-dock-closing] {
   opacity: 1;
   transform: translateX(100%);
-  transition:
-    transform 150ms var(--ease-in-out);
+  transition: transform 150ms var(--ease-in-out);
   pointer-events: none;
 }
 .kd-sidebar-shell > div {
@@ -466,6 +524,20 @@ a:focus-visible {
   }
   .kd-press:active:not(:disabled) {
     scale: 1;
+  }
+  .kd-media-panel-enter-forward,
+  .kd-media-panel-enter-backward,
+  .kd-media-panel-horizontal-forward,
+  .kd-media-panel-horizontal-backward {
+    animation: none;
+  }
+  .kd-sticker-toast,
+  .kd-sticker-toast[data-state='exit'] {
+    animation: none;
+    transition: opacity 120ms var(--ease-out);
+  }
+  .kd-sticker-toast[data-state='exit'] {
+    opacity: 0;
   }
   @keyframes kd-pop-in {
     from {

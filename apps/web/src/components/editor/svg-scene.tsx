@@ -1,13 +1,15 @@
 import { memo } from 'react'
-import { imageCropRect, type ImageNode, type SceneNode } from '@kofa/engine'
+import type { ImageNode, SceneNode } from '@kofa/engine'
 import { SvgText } from '@/components/editor/text-renderers'
 import { ChartNodeView } from '@/components/editor/chart-node-view'
 import { SvgTableNode } from '@/components/editor/table-node-view'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { ShapeArtwork, shadowFilter, shapeViewBox } from './shape-artwork'
+import { ImageArtwork } from './image-artwork'
 import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
 import { renderNodeChartSvg } from '@/lib/charts/chart-definition'
 import { SvgFillDefinition, svgFillId } from '@/lib/fills'
+import { presenterDataUrl } from '@/lib/illustrations/presenter'
 
 /**
  * Recursive SVG rendering of scene nodes (ADR 0008). Groups become nested
@@ -109,10 +111,14 @@ export const SvgSceneNode = memo(function SvgSceneNode({
   }
 
   if (node.type === 'image') {
+    const link = safeImageLink(node.link)
     return (
       <g
         transform={rotate}
         opacity={opacity === 1 ? undefined : opacity}
+        role={node.alt ? 'img' : undefined}
+        aria-label={node.alt || undefined}
+        aria-hidden={node.alt ? undefined : true}
         onClick={
           onSelectNode
             ? (event) => {
@@ -123,7 +129,13 @@ export const SvgSceneNode = memo(function SvgSceneNode({
         }
         className={onSelectNode ? 'cursor-pointer' : undefined}
       >
-        <SvgImage node={node} />
+        {link ? (
+          <a href={link} target="_blank" rel="noopener noreferrer">
+            <SvgImage node={node} />
+          </a>
+        ) : (
+          <SvgImage node={node} />
+        )}
       </g>
     )
   }
@@ -299,48 +311,20 @@ export const SvgSceneNode = memo(function SvgSceneNode({
  * placeholder, and the deck still opens.
  */
 export function SvgImage({ node }: { node: ImageNode }) {
-  const { x, y, width, height } = node.transform
   const asset = useAssetUrl(node.assetId)
+  const source = node.illustration
+    ? presenterDataUrl(node.illustration)
+    : asset.state === 'ready'
+      ? asset.url
+      : null
   const label = node.alt
     ? { role: 'img', 'aria-label': node.alt }
     : { 'aria-hidden': true }
-  if (asset.state === 'ready' && node.fit === 'cover') {
-    // Fill: the whole picture at its crop (ADR 0022), clipped to the frame.
-    const rect = imageCropRect(node.natural, { width, height }, node.crop)
-    return (
-      <svg
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-        overflow="hidden"
-        {...label}
-      >
-        <image
-          href={asset.url}
-          x={rect.x}
-          y={rect.y}
-          width={rect.width}
-          height={rect.height}
-          preserveAspectRatio="none"
-        />
-      </svg>
-    )
+  if (source && node.fit === 'cover') {
+    return <ImageArtwork node={node} source={source} positioned />
   }
-  if (asset.state === 'ready') {
-    return (
-      <image
-        href={asset.url}
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        preserveAspectRatio={node.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
-        {...label}
-      />
-    )
-  }
+  if (source) return <ImageArtwork node={node} source={source} positioned />
+  const { x, y, width, height } = node.transform
   return (
     <g {...label}>
       <rect x={x} y={y} width={width} height={height} fill="#ece9e2" />
@@ -359,6 +343,20 @@ export function SvgImage({ node }: { node: ImageNode }) {
       ) : null}
     </g>
   )
+}
+
+function safeImageLink(value: string | undefined) {
+  const link = value?.trim()
+  if (!link) return undefined
+  if (/^(https?:\/\/|mailto:)/i.test(link)) return link
+  // A plain email address or domain is convenient to type in the inspector.
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(link)) return `mailto:${link}`
+  if (
+    !/^[a-z][a-z\d+.-]*:/i.test(link) &&
+    /^(localhost(?::\d+)?|[\w.-]+\.[a-z]{2,}(?::\d+)?)(?:\/|$)/i.test(link)
+  )
+    return `https://${link}`
+  return undefined
 }
 
 function paintOrder(nodes: readonly SceneNode[]): SceneNode[] {

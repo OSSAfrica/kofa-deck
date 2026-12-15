@@ -49,6 +49,143 @@ export type IngestedImage = {
   natural: { width: number; height: number }
   /** False when the same picture was already stored. */
   created: boolean
+  /** True when the source container contains more than one animation frame. */
+  animated?: boolean
+}
+
+function ascii(bytes: Uint8Array, offset: number, length: number) {
+  return String.fromCharCode(...bytes.subarray(offset, offset + length))
+}
+
+function animatedWebP(bytes: Uint8Array) {
+  if (ascii(bytes, 0, 4) !== 'RIFF' || ascii(bytes, 8, 4) !== 'WEBP') return false
+  for (let offset = 12; offset + 4 <= bytes.length; offset += 1) {
+    const first = bytes[offset]!
+    const isAnim =
+      first === 0x41 &&
+      bytes[offset + 1] === 0x4e &&
+      bytes[offset + 2] === 0x49 &&
+      (bytes[offset + 3] === 0x4d || bytes[offset + 3] === 0x46)
+    if (isAnim) return true
+    if (
+      first === 0x56 &&
+      bytes[offset + 1] === 0x50 &&
+      bytes[offset + 2] === 0x38 &&
+      bytes[offset + 3] === 0x58 &&
+      offset + 8 < bytes.length &&
+      (bytes[offset + 8]! & 0x02) !== 0
+    )
+      return true
+  }
+  return false
+}
+
+function animatedPng(bytes: Uint8Array) {
+  if (bytes.length < 8 || ascii(bytes, 1, 3) !== 'PNG') return false
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  for (let offset = 8; offset + 12 <= bytes.length;) {
+    const size = view.getUint32(offset, false)
+    if (ascii(bytes, offset + 4, 4) === 'acTL') return true
+    const next = offset + 12 + size
+    if (next <= offset || next > bytes.length) break
+    offset = next
+  }
+  return false
+}
+
+function animatedGif(bytes: Uint8Array) {
+  if (!['GIF87a', 'GIF89a'].includes(ascii(bytes, 0, 6)) || bytes.length < 13)
+    return false
+  let offset = 13
+  const packed = bytes[10]!
+  if (packed & 0x80) offset += 3 * 2 ** ((packed & 0x07) + 1)
+  let frames = 0
+  while (offset < bytes.length) {
+    const marker = bytes[offset++]
+    if (marker === 0x3b) return false
+    if (marker === 0x2c) {
+      if (++frames > 1) return true
+      if (offset + 9 > bytes.length) return false
+      const imagePacked = bytes[offset + 8]!
+      offset += 9
+      if (imagePacked & 0x80) offset += 3 * 2 ** ((imagePacked & 0x07) + 1)
+      offset += 1 // LZW minimum code size
+    } else if (marker === 0x21) {
+      if (offset >= bytes.length) return false
+      const label = bytes[offset++]
+      if (label === 0xf9) {
+        if (offset >= bytes.length) return false
+        offset += bytes[offset]! + 1 // block size and terminator
+      } else {
+        while (offset < bytes.length) {
+          const length = bytes[offset++]!
+          if (length === 0) break
+          offset += length
+        }
+      }
+      continue
+    } else {
+      return false
+    }
+    while (offset < bytes.length) {
+      const length = bytes[offset++]!
+      if (length === 0) break
+      offset += length
+    }
+  }
+  return false
+}
+
+function animatedAvif(bytes: Uint8Array) {
+  if (bytes.length < 16 || ascii(bytes, 4, 4) !== 'ftyp') return false
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const boxSize = view.getUint32(0, false)
+  if (boxSize < 16 || boxSize > bytes.length) return false
+  for (let offset = 8; offset + 4 <= boxSize; offset += 4) {
+    if (ascii(bytes, offset, 4) === 'avis') return true
+  }
+  return false
+}
+
+function detectAnimation(bytes: Uint8Array, mime: string) {
+  if (mime === 'image/webp') return animatedWebP(bytes)
+  if (mime === 'image/apng' || mime === 'image/png') return animatedPng(bytes)
+  if (mime === 'image/gif') return animatedGif(bytes)
+  if (mime === 'image/avif') return animatedAvif(bytes)
+  return false
+}
+
+/** Fast container-marker check for already stored assets; it does not decode. */
+export function hasImageAnimationMarkers(bytes: Uint8Array, mime: string) {
+  return detectAnimation(bytes, mime)
+}
+
+async function detectAnimationFrames(bytes: Uint8Array, mime: string) {
+  type Decoder = new (init: { data: Uint8Array; type: string }) => {
+    tracks: {
+      ready: Promise<void>
+      selectedTrack: { frameCount: number } | null
+    }
+    close: () => void
+  }
+  const ImageDecoderConstructor = (
+    globalThis as typeof globalThis & { ImageDecoder?: Decoder }
+  ).ImageDecoder
+  if (!ImageDecoderConstructor) return false
+  let decoder: InstanceType<Decoder> | undefined
+  try {
+    decoder = new ImageDecoderConstructor({ data: bytes, type: mime })
+    await decoder.tracks.ready
+    return (decoder.tracks.selectedTrack?.frameCount ?? 0) > 1
+  } catch {
+    return false
+  } finally {
+    decoder?.close()
+  }
+}
+
+export async function isAnimatedImage(bytes: Uint8Array, mime: string) {
+  return detectAnimation(bytes, mime) || (await detectAnimationFrames(bytes, mime))
 }
 
 /** The stored size: the long edge capped at `max`, aspect ratio kept, whole pixels. */
@@ -117,6 +254,8 @@ export async function ingestImage(
     throw new ImageIngestError()
   }
   try {
+    const sourceBytes = new Uint8Array(await file.arrayBuffer())
+    const animated = await isAnimatedImage(sourceBytes, file.type)
     const size = targetSize(bitmap.width, bitmap.height)
     const resized = size.width !== bitmap.width || size.height !== bitmap.height
     const info = {
@@ -126,18 +265,16 @@ export async function ingestImage(
     }
 
     if (
-      options.preserveAnimation &&
-      ['image/gif', 'image/apng', 'image/webp'].includes(file.type)
+      (animated || options.preserveAnimation) &&
+      ['image/gif', 'image/apng', 'image/png', 'image/webp'].includes(file.type)
     ) {
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const stored = await store.put(bytes, info)
-      return { ...stored, mime: file.type, natural: size }
+      const stored = await store.put(sourceBytes, info)
+      return { ...stored, mime: file.type, natural: size, animated }
     }
 
     if (canKeepAsIs(file, resized)) {
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const stored = await store.put(bytes, info)
-      return { ...stored, mime: file.type, natural: size }
+      const stored = await store.put(sourceBytes, info)
+      return { ...stored, mime: file.type, natural: size, animated }
     }
 
     const canvas = makeCanvas(size.width, size.height)
@@ -163,7 +300,7 @@ export async function ingestImage(
     if (!blob) throw new ImageIngestError()
     const bytes = new Uint8Array(await blob.arrayBuffer())
     const stored = await store.put(bytes, { ...info, mime: blob.type })
-    return { ...stored, mime: blob.type, natural: size }
+    return { ...stored, mime: blob.type, natural: size, animated }
   } finally {
     bitmap.close()
   }

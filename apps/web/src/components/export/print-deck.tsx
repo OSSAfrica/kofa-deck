@@ -4,6 +4,7 @@ import { ArrowLeft, Printer } from 'reicon-react'
 import { settledPose, type PresentationDocument } from '@kofa/engine'
 import { collectAssetIds } from '@kofa/persistence'
 import { KofaLogo } from '@/components/brand/kofa-logo'
+import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { SvgFillRect } from '@/lib/fills'
 import { Button } from '@/components/ui/button'
@@ -90,9 +91,30 @@ export function PrintDeck({
 
   if (loaded.state === 'loading') {
     return (
-      <main className="grid min-h-svh place-items-center bg-background text-sm text-foreground-muted">
-        <p aria-live="polite">Preparing your deck for export…</p>
-      </main>
+      <SkeletonRegion
+        label="Preparing your deck for export…"
+        className="min-h-svh bg-surface-muted text-foreground"
+      >
+        <div aria-hidden="true">
+          <header className="flex h-14 items-center gap-3 border-b border-border bg-surface px-4">
+            <Skeleton className="size-9 rounded-md" />
+            <KofaLogo />
+            <div className="space-y-1.5">
+              <Skeleton className="h-3.5 w-36 rounded" />
+              <Skeleton className="h-2.5 w-48 rounded" />
+            </div>
+            <Skeleton className="ml-auto h-9 w-36 rounded-md" />
+          </header>
+          <div className="mx-auto flex max-w-5xl flex-col items-center gap-6 px-6 py-8">
+            {[0, 1].map((index) => (
+              <Skeleton
+                key={index}
+                className="aspect-video w-full rounded-md border border-black/5 shadow-sm"
+              />
+            ))}
+          </div>
+        </div>
+      </SkeletonRegion>
     )
   }
   if (loaded.state !== 'ready') {

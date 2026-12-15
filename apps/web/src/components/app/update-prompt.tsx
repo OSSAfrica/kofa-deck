@@ -1,6 +1,7 @@
 import { useRouterState } from '@tanstack/react-router'
 import { useState, useSyncExternalStore } from 'react'
 import { Refresh } from 'reicon-react'
+import Loader from 'reicon-react/icons/Loader'
 import { Button } from '@/components/ui/button'
 import { applyUpdate } from '@/lib/offline/service-worker'
 import { getWaitingWorker, subscribeToUpdates } from '@/lib/offline/update-store'
@@ -43,7 +44,18 @@ export function UpdatePrompt() {
               void applyUpdate()
             }}
           >
-            {busy ? 'Reloading…' : 'Reload'}
+            {busy ? (
+              <>
+                <Loader
+                  size={14}
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+                Reloading…
+              </>
+            ) : (
+              'Reload'
+            )}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setDismissed(waiting)}>
             Later

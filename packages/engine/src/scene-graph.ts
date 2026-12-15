@@ -524,6 +524,23 @@ function scaleBy<T extends SceneNode>(
   if (node.type === 'text') {
     return { ...scaleText(node, Math.min(sx, sy)), transform } as T
   }
+  if (node.type === 'image' && node.backgroundFrame) {
+    const backgroundTransform = node.backgroundFrame.transform
+    return {
+      ...node,
+      transform,
+      backgroundFrame: {
+        ...node.backgroundFrame,
+        transform: {
+          ...backgroundTransform,
+          x: scalePosition ? backgroundTransform.x * sx : backgroundTransform.x,
+          y: scalePosition ? backgroundTransform.y * sy : backgroundTransform.y,
+          width: backgroundTransform.width * sx,
+          height: backgroundTransform.height * sy,
+        },
+      },
+    } as T
+  }
   return { ...node, transform }
 }
 

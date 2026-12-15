@@ -315,10 +315,16 @@ function MiniChart({ index }: { index: number }) {
 
 export function ChartPicker({
   onSelect,
+  open: controlledOpen,
+  onOpenChange: onControlledOpenChange,
 }: {
   onSelect: (chart: ChartSelection) => void
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
+  const open = controlledOpen ?? uncontrolledOpen
+  const setOpen = onControlledOpenChange ?? setUncontrolledOpen
   const [message, setMessage] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 

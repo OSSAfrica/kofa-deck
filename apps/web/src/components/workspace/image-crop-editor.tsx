@@ -14,6 +14,7 @@ import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { useAssetUrl } from '@/lib/assets/asset-context'
+import { presenterDataUrl } from '@/lib/illustrations/presenter'
 
 /**
  * Crop mode for a Fill image (ADR 0022), drawn over the image's frame on the
@@ -39,6 +40,11 @@ export function ImageCropEditor({
   const root = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const asset = useAssetUrl(node.assetId)
+  const source = node.illustration
+    ? presenterDataUrl(node.illustration)
+    : asset.state === 'ready'
+      ? asset.url
+      : null
   const frame = { width: node.transform.width, height: node.transform.height }
   const crop = clampImageCrop(node.natural, frame, node.crop ?? DEFAULT_IMAGE_CROP)
   const rect = imageCropRect(node.natural, frame, crop)
@@ -163,9 +169,9 @@ export function ImageCropEditor({
           }
         }}
       >
-        {asset.state === 'ready' ? (
+        {source ? (
           <img
-            src={asset.url}
+            src={source}
             alt=""
             draggable={false}
             className="kd-fade-in pointer-events-none size-full max-w-none select-none opacity-40"

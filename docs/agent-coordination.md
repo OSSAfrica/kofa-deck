@@ -27,6 +27,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0017: Codex, shape library and properties (accepted)
 - 0018: Codex, editable charts (accepted)
 - 0019: Codex, chart variants, reveal motion and data editor sizing (accepted)
+- 0026: Codex, image appearance and links (accepted)
 
 ## Recently completed
 
@@ -44,6 +45,55 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - Result: “Move to workspace” is a submenu with three quick choices and a “More…” action. The action opens a searchable dialog listing all workspaces.
 - Verification: Web TypeScript check, production build, formatting, and `git diff --check` pass. Tests were not run.
 
+### Media dialog empty-state illustration — Codex
+
+- Status: Complete
+- Files: `assets/illustrations/prompts/media-empty.json`, `assets/illustrations/source/media-empty.png`, `apps/web/public/illustrations/media-empty.png`, `apps/web/src/components/workspace/media-empty-illustration.tsx`, `apps/web/src/components/workspace/media-picker.tsx`, this note
+- Result: Added an original transparent matte-clay media tray illustration using Kofa's cream, forest green and terracotta palette, guided by the shared illustration prompt pattern and Alta/Pragxi style references. It appears for empty image/sticker libraries and unavailable media integrations; search misses retain concise messages. Empty libraries, icon searches and library errors now center their content vertically within the available dialog space. Removing an item from the local media library asks for confirmation and explains that slides already using it are unchanged. The 1254px RGBA master is 992 KiB; the 384px RGBA UI export is 96 KiB. Exact prompt and source/export paths are recorded in the JSON manifest.
+- Verification: Web TypeScript, formatting and `git diff --check` pass. The exported PNG was visually inspected for crop and transparent margins. Tests and browser interaction were not run.
+
+### Sticker pack import and creator guide — Codex
+
+- Status: Complete
+- Files: `apps/web/src/lib/assets/sticker-packs.ts`, `apps/web/src/lib/assets/media-library.ts`, `apps/web/src/components/workspace/media-picker.tsx`, new `docs/design/sticker-packs.md`, this note
+- Result: Media → Stickers imports ZIP packs with a root manifest, groups imported assets by pack, shows source/license metadata, and includes a downloadable starter ZIP plus format guidance. Supports static and animated raster formats and constrained SVG animation; deletes remove the item from its pack. ZIP expansion, file count, path, manifest URL and SVG resource checks are enforced. AssetPolish's bundled CC0 pack is recorded separately below.
+- Verification: Web TypeScript, formatting and `git diff --check` pass. Tests and browser interaction were not run.
+
+### Sticker library pack previews — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/media-picker.tsx`, this note
+- Result: The Stickers tab puts “My uploads” first. Each sticker collection previews four cards and has a More view with the full filtered collection and an All stickers back action, using the same horizontal transition as the icon and illustration browsers. Pack rows link the creator name to the source and show the license.
+- Verification: Web TypeScript, formatting and `git diff --check` pass. Tests and browser interaction were not run.
+
+### Editor command palette and tool shortcuts — Codex
+
+- Status: Complete
+- Files: new `apps/web/src/components/workspace/command-palette.tsx`, `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/components/workspace/media-picker.tsx`, `apps/web/src/components/workspace/chart-picker.tsx`, `apps/web/src/components/workspace/table-picker.tsx`, this note
+- Result: Added a compact searchable UI SDK command palette opened by Mod+K, with Kbd shortcut caps, keyboard navigation and a nested shape page. S opens the palette directly to shapes; choosing a shape or sticky note inserts it. T activates a text cursor and click-to-place editing on the slide; V exits text mode. The palette also opens media/chart/table pickers and runs title/text insertion, slide, copy/paste, selection, group, delete, undo and redo commands. Follow-up remounts the list at its initial scroll position on open/page changes, removes hidden empty-state spacing, and sends dialog focus to the search input, avoiding a focus ring on the back button.
+- Verification: Web TypeScript, production build, formatting and `git diff --check` pass. Chrome DevTools was unavailable because Chrome is not running with remote debugging enabled; browser interaction was not checked.
+
+### Image blur and radius sliders — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/panels/panel-parts.tsx`, `apps/web/src/components/workspace/panels/image-panel.tsx`, this note
+- Result: Image Blur and Rounded corners now use a shared slider plus editable numeric field, matching Opacity's layout and update behavior. Blur ranges 0–24; corner radius ranges 0–500 px. Values update live by slider and commit/clamp from text entry.
+- Verification: Web TypeScript, formatting and `git diff --check` pass. Tests and browser interaction were not run.
+
+### Slide-size cumulative shrink fix — Codex
+
+- Status: Complete
+- Files: `packages/engine/src/document-format.ts`, this note
+- Result: Slide resizing now computes a deck-wide uniform scale from the current composition bounds and the fit ratio between the old and new slide formats. Aspect-ratio changes therefore use a reversible scale delta instead of repeatedly scaling against an underfilled page; objects remain centered around the slide center.
+- Verification: Web and persistence TypeScript checks, formatting and `git diff --check` pass. Tests and browser interaction were not run.
+
+### AssetPolish animated sticker pack — Codex
+
+- Status: Complete
+- Files: `apps/web/public/stickers/assetpolish-happy-motion/` (10 original animated SVGs), `apps/web/src/lib/assets/sticker-packs.ts`, `apps/web/src/components/workspace/media-picker.tsx`, `assets/stickers/NOTICE.md`, `assets/stickers/assetpolish-CC0.txt`, this note
+- Result: Bundled AssetPolish's Happy Motion Stickers collection. On first opening Media → Stickers, the 10 CSS-animated SVGs are added to the user's local sticker library under a grouped pack with AssetPolish source and CC0 license metadata. Users can delete individual stickers; removed assets are not reinstalled. The official CC0 text and collection version are recorded in `assets/stickers/`.
+- Verification: Web TypeScript and formatting pass; all 10 SVGs parse as XML, all contain animation styles, and `git diff --check` passes. Tests and browser interaction were not run.
+
 ### Developer-only Engine lab — Codex
 
 - Status: Complete
@@ -59,6 +109,70 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - Verification: Chrome on port 3000 confirmed default cursor on an unselected text node, `user-select: none`, and no selection changes during a drag. The canvas primitive suite covers drag state and movement; repository checks are being rerun after this CSS change.
 
 ## Active work
+
+### Typography parity review — Codex
+
+- Status: In progress
+- Files: `apps/web/src/components/editor/text-renderers.tsx`, this note
+- Scope: Compare shared text layout in the DOM editor and SVG Present/print/image export paths; fix discrepancies found and record remaining environment limits.
+
+### Image blur and radius sliders — Codex
+
+- Status: In progress
+- Files: `apps/web/src/components/workspace/panels/panel-parts.tsx`, `apps/web/src/components/workspace/panels/image-panel.tsx`, this note
+- Scope: Give Blur and Rounded corners the same paired range-slider and numeric-entry control pattern as Opacity.
+
+### Animated image classification and image drop upload — Codex
+
+- Status: Complete
+- Files: `apps/web/src/lib/assets/ingest.ts`, `apps/web/src/lib/assets/media-library.ts`, `apps/web/src/components/workspace/image-insert-control.tsx`, `apps/web/src/components/workspace/media-picker.tsx`, new `apps/web/src/components/workspace/sticker-upload-toast.tsx`, `apps/web/src/styles.css`, this note
+- Result: The shared image importer detects animated WebP, APNG, GIF and AVIF files, preserves their original bytes, and indexes them as stickers. WebP detection scans the complete container for animation chunks and falls back to the browser decoder's frame count; Images also migrates previously indexed originals when animation markers are present. Toolbar imports, canvas paste/drop and replacement use the same classification path. Media → Images accepts image file drops, while Media → Stickers accepts static or animated image drops; animated imports announce their sticker destination in a brief, dismissible bottom toast with a shortcut to Stickers.
+- Verification: Web TypeScript, production build, formatting and `git diff --check` pass. Tests were not run.
+
+### CC0 illustration packs — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/media-picker.tsx`, new `apps/web/src/components/workspace/illustration-pack-browser.tsx`, new `apps/web/src/lib/illustrations/packs.json`, `apps/web/public/illustrations/packs/`, `assets/illustrations/packs/NOTICE.md`, this note
+- Result: Added grouped Open Doodles, Open Peeps (Busts, Standing, Sitting) and curated Lukasz Adam packs. The lazy-loaded browser supports search, previews and direct insertion; each group displays its artist, source and CC0 license. “By artist” now links to the pack's original source in both the overview and the selected-set view. 208 SVGs are bundled (about 9.6 MiB); third-party sources and license provenance are recorded.
+- Verification: Web TypeScript, formatting and `git diff --check` pass. No tests or browser checks were run for the attribution link change.
+
+### Home workspace sidebar context menu — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/home/deck-library.tsx`, this note
+- Result: Workspace rows now open a UI SDK context menu on right-click or long-press, and also have a More button for pointer access. Rename edits inline; deleting a non-Personal workspace asks for confirmation and moves its presentations to Personal. Personal cannot be deleted.
+- Verification: Formatting and `git diff --check` pass. Web TypeScript is blocked by the unrelated unresolved `@phosphor-icons/react/dist/csr/Activity` import in `src/lib/icons/phosphor-icons.tsx`; tests were not run.
+
+### Image appearance controls — Codex
+
+- Status: Complete
+- Files: `packages/engine/src/index.ts`, `packages/engine/src/scene-graph.ts`, `packages/persistence/src/presentation.ts`, `apps/web/src/components/workspace/panels/image-panel.tsx`, `apps/web/src/components/workspace/image-insert-control.tsx`, `apps/web/src/components/workspace/icon-set-browser.tsx`, `apps/web/src/components/workspace/media-picker.tsx`, `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/components/editor/svg-scene.tsx`, `apps/web/src/components/editor/text-renderers.tsx`, `apps/web/src/components/editor/continuity-frame.tsx`, new `apps/web/src/components/editor/image-artwork.tsx`, `docs/adr/0026-image-appearance-and-links.md`, this note
+- Result: The Image panel now has a replace preview, background toggle, eight filter presets, recoloring for inserted vector icons, overlay, blur, corner radius, border, safe web/email links, opacity and shadow controls. Styling is stored on ImageNode and drawn through shared SVG artwork plus DOM image rendering, keeping editor, Present, thumbnail and export output aligned. Background mode stores and restores the previous image transform and fit. Replacing an icon with a regular image clears its icon tint mode. Schema 16 adds optional fields; older images migrate unchanged.
+- Verification: Engine and persistence checks pass; web TypeScript passes; formatting and `git diff --check` pass. Tests and browser checks were not run.
+- Decision: See accepted ADR 0026.
+- Decision: There is no variable-binding system yet, so do not present a nonfunctional “Use variable” control.
+
+### Phosphor icon browser — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/media-picker.tsx`, new `apps/web/src/components/workspace/icon-set-browser.tsx`, new `apps/web/src/lib/icons/phosphor-icons.tsx`, `apps/web/package.json`, `pnpm-lock.yaml`, this note
+- Result: Icon sets now previews Phosphor regular, filled and duotone packs, with search and a “More” view for the curated icon catalog. Selecting an icon stores its generated SVG locally and inserts it through the image asset pipeline. The icon browser is lazy-loaded so it does not enlarge the editor’s initial deck chunk.
+- Verification: Web TypeScript check via Bun, production build, formatting and `git diff --check` pass. Tests were not run.
+
+### Icon pack attribution and catalog expansion — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/icon-set-browser.tsx`, `apps/web/src/lib/icons/additional-icon-packs.tsx`, `apps/web/src/lib/icons/phosphor-icons.tsx`, new `apps/web/src/lib/icons/phosphor-catalog.tsx`, new `apps/web/src/lib/icons/phosphor-preview.tsx`, new `apps/web/src/lib/icons/reicon-catalog.tsx`, new `apps/web/src/lib/icons/reicon-preview.tsx`, new `apps/web/src/lib/icons/tabler-outline.tsx`, new `apps/web/src/lib/icons/tabler-filled.tsx`, new `apps/web/src/lib/icons/tabler-preview.tsx`, new `apps/web/src/lib/icons/tabler-icon-types.ts`, this note
+- Result: Pack and author labels link to their official catalog pages. Expanded Phosphor to 237 icons in regular, filled and duotone weights, and Reicon to 243 icons in outline and filled styles; their full catalogs load lazily while lightweight previews stay in the initial picker. Tabler has 175 outline icons and 121 filled icons, also loaded lazily. Added license notices for both MIT catalogs. A follow-up fixed icon-pack scrolling: the inner browser was using `.kd-media-panel`, whose `overflow: hidden` overrode its scroll utility; the inner section now owns `min-height: 0`, flex sizing and vertical overflow while the outer panel clips its entrance animation. Removed the SnapIcon external link at the user's request.
+- Dependency coordination: Added `@tabler/icons-react` to `apps/web` and updated `pnpm-lock.yaml` with `pnpm --filter @kofa/web add @tabler/icons-react`; retained the existing uncommitted Phosphor dependency.
+- Verification: Web TypeScript check, Oxfmt, production build and `git diff --check` pass. The full Phosphor and Reicon catalogs are isolated in lazy client chunks. Tests and browser interaction were not run.
+
+### Editable presenter illustration prototype — Codex
+
+- Status: Complete
+- Files: `packages/engine/src/index.ts`, `packages/persistence/src/presentation.ts`, new `apps/web/src/lib/illustrations/presenter.ts`, `apps/web/src/components/workspace/media-picker.tsx`, `apps/web/src/components/workspace/image-insert-control.tsx`, `apps/web/src/components/workspace/panels/image-panel.tsx`, `apps/web/src/components/editor/svg-scene.tsx`, `apps/web/src/components/editor/text-renderers.tsx`, `apps/web/src/components/workspace/image-crop-editor.tsx`, this note
+- Result: Media → Illustrations offers the same presenter scene in dimensional and flat vector styles. Image-node metadata stores clothing and skin colors (schema 15); the image inspector has a full color picker and inclusive skin-tone presets. The custom SVG is regenerated from the saved palette in SVG, DOM, crop and export render paths, preserving shading in the dimensional variant. Replacement with a regular image clears the editable-art metadata. This presenter scene does not expose a whole-image tint because it would muddy its independent color regions.
+- Verification: Persistence TypeScript, formatting, `git diff --check`, and XML parsing of both generated SVG styles pass. The web TypeScript check is blocked by the unrelated missing `@phosphor-icons/react/dist/csr/Activity` import in `apps/web/src/lib/icons/phosphor-icons.tsx`. Browser DevTools could not attach in this session; tests were not run.
 
 ### Home library and local workspaces — Codex
 
@@ -655,3 +769,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-14: **Codex chart data follow-up.** Added a per-series delete control to the chart data headers; the final series is protected by the engine's minimum-one-series constraint.
 - 2026-12-15: **Codex sidebar motion refinement.** Changed the inspector from a subtle 6 px nudge to a full-width slide from and back to the right; after browser review, shortened entry to 150 ms. Normal exit retains panel content during the first 90 ms, then fades it over the last 60 ms while the shell completes its 150 ms slide. The tab rail stacks above the moving shell. Reduced motion uses an opacity-only exit.
 - 2026-12-15: **Codex dock exit direction.** Timeline and chart data docks now slide down while fading on close; the 120 ms CSS exit matches the presence timeout. Reduced motion still removes translation. `git diff --check` passes; Chrome was unavailable for this follow-up.
+- 2026-12-15: **Codex CC0 illustration packs.** Added Open Doodles, Open Peeps (Busts, Standing, Sitting), and a curated selection from Lukasz Adam as grouped in-app SVG packs. The lazy browser searches and previews assets and inserts the selected artwork; each collection shows creator, source and license. 208 SVGs are bundled (about 9.6 MiB); provenance is recorded in `assets/illustrations/packs/NOTICE.md`. Web TypeScript, formatting, production build, XML parsing of all SVGs and `git diff --check` pass. Tests were not run.
+- 2026-12-15: **Codex animated image classification and media drop upload.** Added animation detection for WebP (`VP8X`/`ANIM`/`ANMF`), APNG, multi-frame GIF and AVIF sequence files in the shared `ingestImage` pipeline. Animated originals are preserved and indexed as stickers across the media dialog and shared toolbar/paste/canvas import flow; static files remain images. Media → Images and Media → Stickers accept image drops, with static images dropped in Stickers indexed there too. Animated imports show a theme-aware toast with a Stickers shortcut and hover/focus dismiss button. Web TypeScript, production build, formatting and `git diff --check` pass; tests were not run.
+- 2026-12-15: **Codex media loading states.** Replaced text-only Suspense fallbacks for icon sets and illustration packs with `MediaBrowserSkeleton` layouts shaped like their content. Added `docs/design/loading-states.md` with guidance for page/content skeletons, inline activity, measurable progress, background status and empty states; linked it from `AGENTS.md` for future agents.
+- 2026-12-15: **Codex completed the loading-state audit.** Icon catalog open/search now uses icon-grid skeletons; adding icons and illustrations and importing sticker ZIPs use inline spinners; image imports show completed/total progress; Present and PDF preparation use page-shaped skeletons; and the update reload button shows inline activity. Home, workspace, media-library and image-loading skeletons were checked and retained. Expanded `docs/design/loading-states.md` with the screen-by-screen map. Web TypeScript, formatting, production build and `git diff --check` pass; tests and browser interaction were not run.

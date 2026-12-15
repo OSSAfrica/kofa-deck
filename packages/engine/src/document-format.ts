@@ -1,5 +1,5 @@
 import type { PresentationDocument, SceneNode, Size } from './index.ts'
-import { scaleNode } from './scene-graph.ts'
+import { isGroup, scaleNode, walkNodes, worldBounds } from './scene-graph.ts'
 
 export const FORMAT_LIMITS = {
   minSide: 320,
@@ -37,7 +37,35 @@ export function resizeDocumentFormat(
   const { width: oldWidth, height: oldHeight } = document.format
   if (oldWidth === size.width && oldHeight === size.height) return document
 
-  const scale = Math.min(size.width / oldWidth, size.height / oldHeight)
+  // A page-based ratio compounds when switching aspect ratios: after the first
+  // change, the composition occupies only part of the page, but the next change
+  // still treats the whole page as its scale baseline. Use the current slide
+  // composition bounds to compute a relative fit ratio instead. This keeps the
+  // scale stable across repeated round trips while applying one scale to the deck.
+  const slideBounds = document.slides.flatMap((slide) => {
+    const bounds = [...walkNodes(slide.root)]
+      .filter(({ node }) => !isGroup(node))
+      .map((entry) => worldBounds(entry))
+    if (bounds.length === 0) return []
+    const left = bounds.reduce((value, item) => Math.min(value, item.x), Infinity)
+    const top = bounds.reduce((value, item) => Math.min(value, item.y), Infinity)
+    const right = bounds.reduce(
+      (value, item) => Math.max(value, item.x + item.width),
+      -Infinity,
+    )
+    const bottom = bounds.reduce(
+      (value, item) => Math.max(value, item.y + item.height),
+      -Infinity,
+    )
+    return [{ width: right - left, height: bottom - top }]
+  })
+  const compositionWidth = Math.max(0, ...slideBounds.map((bounds) => bounds.width))
+  const compositionHeight = Math.max(0, ...slideBounds.map((bounds) => bounds.height))
+  const fitScale = (width: number, height: number) =>
+    compositionWidth > 0 && compositionHeight > 0
+      ? Math.min(width / compositionWidth, height / compositionHeight)
+      : Math.min(width / oldWidth, height / oldHeight)
+  const scale = fitScale(size.width, size.height) / fitScale(oldWidth, oldHeight)
   const offsetX = (size.width - oldWidth * scale) / 2
   const offsetY = (size.height - oldHeight * scale) / 2
   const scaleContent = (node: SceneNode): SceneNode => {

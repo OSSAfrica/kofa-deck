@@ -14,10 +14,12 @@ import {
   Italic,
   Link,
   Layers,
+  Note,
   OrderedList,
   Play,
   Presentation2,
   Redo,
+  Search,
   Shapes3,
   Sliders,
   TextTool,
@@ -183,6 +185,7 @@ import { ThemePicker } from '@/components/app/theme-picker'
 import { InlineSlideTitle } from './inline-slide-title'
 import { CanvasContextMenu, type CanvasMenuAction } from './canvas-context-menu'
 import { Shortcut, ShortcutTip } from '@/components/ui/shortcut'
+import { CommandPalette, type PaletteShapeOption } from './command-palette'
 import { useWorkspaceStore, type WorkspacePanel } from '@/state/workspace-store'
 import {
   createResizableController,
@@ -623,6 +626,14 @@ export function WorkspaceEditor({
   )
   const catalogueFontLoads = useRef(new Set<string>())
   const [editingTextId, setEditingTextId] = useState<string | null>(null)
+  const [textToolActive, setTextToolActive] = useState(false)
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
+  const [commandPaletteInitialPage, setCommandPaletteInitialPage] = useState<
+    string | null
+  >(null)
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false)
+  const [chartPickerOpen, setChartPickerOpen] = useState(false)
+  const [tablePickerOpen, setTablePickerOpen] = useState(false)
   /** The Fill image whose picture is being positioned in its frame (ADR 0022). */
   const [croppingImageId, setCroppingImageId] = useState<string | null>(null)
   useEffect(() => {
@@ -634,6 +645,7 @@ export function WorkspaceEditor({
     (TableCell & { nodeId: string }) | null
   >(null)
   const textEditorRef = useRef<HTMLTextAreaElement>(null)
+  const canvasWorldRef = useRef<HTMLDivElement>(null)
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
   const [layerMenu] = useState(() => createMenuController<LayerMenuPayload>())
   const [positionAdvanced, setPositionAdvanced] = useAdvancedSection('design.position')
@@ -1658,6 +1670,12 @@ export function WorkspaceEditor({
     })
   }
 
+  const showCommandPalette = (page: string | null = null) => {
+    setTextToolActive(false)
+    setCommandPaletteInitialPage(page)
+    setCommandPaletteOpen(true)
+  }
+
   useHotkeys(
     ARRANGE_ACTIONS.map(({ position, hotkey }) => ({
       hotkey,
@@ -2121,6 +2139,42 @@ export function WorkspaceEditor({
   useHotkeys(
     [
       {
+        hotkey: 'Mod+K',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event, true)) return
+          event.preventDefault()
+          showCommandPalette()
+        },
+      },
+      {
+        hotkey: 'S',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event, true)) return
+          event.preventDefault()
+          showCommandPalette('shapes')
+        },
+      },
+      {
+        hotkey: 'T',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event, true)) return
+          event.preventDefault()
+          setCommandPaletteOpen(false)
+          setTextToolActive(true)
+          focusCanvasSoon()
+        },
+      },
+      {
+        hotkey: 'V',
+        callback: (event) => {
+          if (!canHandleWorkspaceShortcut(event, true)) return
+          event.preventDefault()
+          setTextToolActive(false)
+          setCommandPaletteOpen(false)
+          focusCanvasSoon()
+        },
+      },
+      {
         hotkey: 'ArrowUp',
         callback: (event) => nudge(event, 0, -1),
       },
@@ -2195,7 +2249,13 @@ export function WorkspaceEditor({
       {
         hotkey: 'Escape',
         callback: (event) => {
-          if (!canHandleWorkspaceShortcut(event) || activeGroupPath.length === 0) return
+          if (!canHandleWorkspaceShortcut(event)) return
+          if (textToolActive) {
+            event.preventDefault()
+            setTextToolActive(false)
+            return
+          }
+          if (activeGroupPath.length === 0) return
           event.preventDefault()
           exitGroup()
         },
@@ -2394,6 +2454,9 @@ export function WorkspaceEditor({
       lineStyle?: 'solid' | 'dashed' | 'dotted'
       startMarker?: 'none' | 'arrow' | 'circle' | 'bar'
       endMarker?: 'none' | 'arrow' | 'circle' | 'bar'
+      x?: number
+      y?: number
+      editAfterInsert?: boolean
     } = {},
   ) => {
     const id = crypto.randomUUID()
@@ -2436,8 +2499,8 @@ export function WorkspaceEditor({
             visible: true,
             locked: false,
             transform: {
-              x: 120,
-              y: 150,
+              x: options.x ?? 120,
+              y: options.y ?? 150,
               width: textPreset.width,
               height: textPreset.height,
               rotation: 0,
@@ -2545,7 +2608,25 @@ export function WorkspaceEditor({
     })
     selectNode(id)
     settleIn([id])
+    if (type === 'text' && options.editAfterInsert) setEditingTextId(id)
     focusCanvasSoon()
+  }
+
+  const placeTextAtClientPoint = (clientX: number, clientY: number) => {
+    const world = canvasWorldRef.current
+    const bounds = world?.getBoundingClientRect()
+    if (!bounds?.width || !bounds.height) return
+    const worldPoint = {
+      x: ((clientX - bounds.left) / bounds.width) * page.width,
+      y: ((clientY - bounds.top) / bounds.height) * page.height,
+    }
+    const groupEntry = activeGroupId ? findNode(slide.root, activeGroupId) : null
+    const point =
+      groupEntry?.node.type === 'group'
+        ? applyToPoint(invert(worldMatrix(groupEntry)), worldPoint)
+        : worldPoint
+    setTextToolActive(false)
+    addNode('text', { x: point.x, y: point.y, editAfterInsert: true })
   }
 
   const addChart = (chart: {
@@ -2644,6 +2725,94 @@ export function WorkspaceEditor({
     selectNode(node.id)
     settleIn([node.id])
     focusCanvasSoon()
+  }
+
+  const handlePaletteAction = (action: string) => {
+    switch (action) {
+      case 'tool:text':
+        setTextToolActive(true)
+        focusCanvasSoon()
+        return
+      case 'tool:select':
+        setTextToolActive(false)
+        focusCanvasSoon()
+        return
+      case 'text:title':
+        addNode('text', { textPreset: 'title' })
+        return
+      case 'text:body':
+        addNode('text', { textPreset: 'body' })
+        return
+      case 'open:media':
+        setMediaPickerOpen(true)
+        return
+      case 'open:chart':
+        setChartPickerOpen(true)
+        return
+      case 'open:table':
+        setTablePickerOpen(true)
+        return
+      case 'slide:new':
+        addSlide()
+        return
+      case 'slide:duplicate':
+        duplicateCurrentSlide(slide.id)
+        return
+      case 'selection:duplicate':
+        duplicateSelection()
+        return
+      case 'selection:copy':
+        copySelection()
+        return
+      case 'selection:paste':
+        pasteSelection()
+        return
+      case 'selection:group':
+        groupSelection()
+        return
+      case 'selection:ungroup':
+        ungroupSelection()
+        return
+      case 'selection:delete':
+        deleteSelection()
+        return
+      case 'history:undo':
+        undo()
+        return
+      case 'history:redo':
+        redo()
+        return
+      case 'shape:more':
+        setShapePickerOpen(true)
+        return
+      case 'shape:rectangle':
+        addNode('shape', { shape: 'rectangle' })
+        return
+      case 'shape:rounded-rectangle':
+        addNode('shape', { shape: 'rounded-rectangle' })
+        return
+      case 'shape:ellipse':
+        addNode('shape', { shape: 'ellipse' })
+        return
+      case 'shape:line':
+        addNode('shape', { shape: 'line' })
+        return
+      case 'shape:arrow':
+        addNode('shape', { shape: 'line', name: 'Arrow', endMarker: 'arrow' })
+        return
+      case 'shape:sticky':
+        addNode('sticky')
+        return
+      case 'shape:triangle':
+        addNode('shape', { shape: 'triangle' })
+        return
+      case 'shape:diamond':
+        addNode('shape', { shape: 'diamond' })
+        return
+      case 'shape:star':
+        addNode('shape', { shape: 'star' })
+        return
+    }
   }
 
   const updateTable = (
@@ -2958,6 +3127,53 @@ export function WorkspaceEditor({
     // boxesChange reads the same inputs listed here.
   }, [dragDraft, boxes, document, slide.id, selectedNodeIds, visibleEntries])
 
+  const paletteShapes: PaletteShapeOption[] = [
+    {
+      value: 'shape:rectangle',
+      label: 'Rectangle',
+      keywords: ['square', 'box'],
+      icon: <ShapePreview geometry="rectangle" fill="transparent" />,
+    },
+    {
+      value: 'shape:rounded-rectangle',
+      label: 'Rounded rectangle',
+      keywords: ['round', 'box'],
+      icon: <ShapePreview geometry="rounded-rectangle" fill="transparent" />,
+    },
+    {
+      value: 'shape:ellipse',
+      label: 'Circle',
+      keywords: ['oval'],
+      icon: <ShapePreview geometry="ellipse" fill="transparent" />,
+    },
+    {
+      value: 'shape:line',
+      label: 'Line',
+      icon: <LinePreview start="none" end="none" lineStyle="solid" />,
+    },
+    {
+      value: 'shape:arrow',
+      label: 'Arrow',
+      icon: <LinePreview start="none" end="arrow" lineStyle="solid" />,
+    },
+    { value: 'shape:sticky', label: 'Sticky note', keywords: ['note'], icon: <Note /> },
+    {
+      value: 'shape:triangle',
+      label: 'Triangle',
+      icon: <ShapePreview geometry="triangle" fill="transparent" />,
+    },
+    {
+      value: 'shape:diamond',
+      label: 'Diamond',
+      icon: <ShapePreview geometry="diamond" fill="transparent" />,
+    },
+    {
+      value: 'shape:star',
+      label: 'Star',
+      icon: <ShapePreview geometry="star" fill="transparent" />,
+    },
+  ]
+
   return (
     <main className="fixed inset-0 flex min-h-130 flex-col overflow-hidden bg-background text-foreground">
       <h1 className="sr-only">{document.title}</h1>
@@ -2994,6 +3210,8 @@ export function WorkspaceEditor({
         >
           <TextStylePicker onSelect={(textPreset) => addNode('text', { textPreset })} />
           <MediaPicker
+            open={mediaPickerOpen}
+            onOpenChange={setMediaPickerOpen}
             onSelectAsset={(asset) =>
               insertAsset({
                 ...asset,
@@ -3307,11 +3525,29 @@ export function WorkspaceEditor({
               </div>
             </PopoverContent>
           </Popover>
-          <ChartPicker onSelect={addChart} />
-          <TablePicker onSelect={addTable} />
+          <ChartPicker
+            open={chartPickerOpen}
+            onOpenChange={setChartPickerOpen}
+            onSelect={addChart}
+          />
+          <TablePicker
+            open={tablePickerOpen}
+            onOpenChange={setTablePickerOpen}
+            onSelect={addTable}
+          />
         </nav>
 
         <div className="flex min-w-0 items-center justify-end gap-1">
+          <ShortcutTip label="Search & commands" hotkey="Mod+K">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Search & commands"
+              onClick={() => showCommandPalette()}
+            >
+              <Search size={17} weight="Outline" />
+            </Button>
+          </ShortcutTip>
           <ShortcutTip label="Undo" hotkey="Mod+Z">
             <Button
               variant="ghost"
@@ -3486,7 +3722,11 @@ export function WorkspaceEditor({
                                 render={
                                   <CanvasFrame
                                     className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-4 data-panning:!cursor-grab active:data-panning:!cursor-grabbing"
-                                    style={{ cursor: CANVAS_CURSORS.default }}
+                                    style={{
+                                      cursor: textToolActive
+                                        ? CANVAS_CURSORS.text
+                                        : CANVAS_CURSORS.default,
+                                    }}
                                     onContextMenuCapture={handleCanvasContextMenu}
                                     onClick={(event) => {
                                       if (event.target === event.currentTarget)
@@ -3494,8 +3734,15 @@ export function WorkspaceEditor({
                                     }}
                                   >
                                     <CanvasWorld
+                                      ref={canvasWorldRef}
                                       className="origin-top-left"
-                                      style={{ width: page.width, height: page.height }}
+                                      style={{
+                                        width: page.width,
+                                        height: page.height,
+                                        cursor: textToolActive
+                                          ? CANVAS_CURSORS.text
+                                          : undefined,
+                                      }}
                                       onDragOver={(event) => {
                                         if (!event.dataTransfer.types.includes('Files'))
                                           return
@@ -3522,8 +3769,16 @@ export function WorkspaceEditor({
                                         void importFiles(files, point)
                                       }}
                                       onClick={(event) => {
-                                        if (event.target === event.currentTarget)
+                                        if (event.target !== event.currentTarget) return
+                                        if (textToolActive) {
+                                          event.stopPropagation()
+                                          placeTextAtClientPoint(
+                                            event.clientX,
+                                            event.clientY,
+                                          )
+                                        } else {
                                           selectNode(null)
+                                        }
                                       }}
                                     >
                                       {/* The slide itself: a page on the stage that scales with zoom. */}
@@ -3591,8 +3846,12 @@ export function WorkspaceEditor({
                                                   ? `${groupDragOffset.x}px ${groupDragOffset.y}px`
                                                   : undefined,
                                               cursor: selected
-                                                ? CANVAS_CURSORS.move
-                                                : CANVAS_CURSORS.default,
+                                                ? textToolActive
+                                                  ? CANVAS_CURSORS.text
+                                                  : CANVAS_CURSORS.move
+                                                : textToolActive
+                                                  ? CANVAS_CURSORS.text
+                                                  : CANVAS_CURSORS.default,
                                             }}
                                             className={cn(
                                               selected &&
@@ -3947,6 +4206,29 @@ export function WorkspaceEditor({
                                       ) : null}
                                       {/* The selection box, a hairline at any zoom. */}
                                       <CanvasMarquee className="rounded-xs border-[length:calc(1px/var(--canvas-zoom,1))] border-accent bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" />
+                                      {textToolActive ? (
+                                        <div
+                                          aria-hidden="true"
+                                          className="absolute inset-0 z-[100] bg-transparent"
+                                          style={{ cursor: CANVAS_CURSORS.text }}
+                                          onPointerDown={(event) =>
+                                            event.stopPropagation()
+                                          }
+                                          onPointerMove={(event) =>
+                                            event.stopPropagation()
+                                          }
+                                          onPointerUp={(event) =>
+                                            event.stopPropagation()
+                                          }
+                                          onClick={(event) => {
+                                            event.stopPropagation()
+                                            placeTextAtClientPoint(
+                                              event.clientX,
+                                              event.clientY,
+                                            )
+                                          }}
+                                        />
+                                      ) : null}
                                     </CanvasWorld>
                                   </CanvasFrame>
                                 }
@@ -4268,6 +4550,56 @@ export function WorkspaceEditor({
                                 onResetCrop={() => {
                                   editGroup.current = false
                                   setImageCrop(selectedNode.id, undefined)
+                                }}
+                                canUseAsBackground={selectedEntry.parents.length === 0}
+                                onUseAsBackground={(enabled) => {
+                                  editGroup.current = false
+                                  commitEdit((current) =>
+                                    updateNodeDeep(current, selectedNode.id, (node) => {
+                                      if (node.type !== 'image') return node
+                                      if (enabled) {
+                                        return {
+                                          ...node,
+                                          fit: 'cover',
+                                          backgroundFrame: {
+                                            transform: node.transform,
+                                            fit: node.fit,
+                                          },
+                                          transform: {
+                                            ...node.transform,
+                                            x: 0,
+                                            y: 0,
+                                            width: current.format.width,
+                                            height: current.format.height,
+                                            rotation: 0,
+                                            opacity: 1,
+                                            zIndex: -100000,
+                                            scale: 1,
+                                          },
+                                        }
+                                      }
+                                      if (!node.backgroundFrame) return node
+                                      const { backgroundFrame, ...rest } = node
+                                      return {
+                                        ...rest,
+                                        fit: backgroundFrame.fit,
+                                        transform: backgroundFrame.transform,
+                                      }
+                                    }),
+                                  )
+                                }}
+                                onOpacity={(opacity) => {
+                                  editGroup.current = false
+                                  commitEdit((current) =>
+                                    updateNodeDeep(current, selectedNode.id, (node) =>
+                                      node.type === 'image'
+                                        ? {
+                                            ...node,
+                                            transform: { ...node.transform, opacity },
+                                          }
+                                        : node,
+                                    ),
+                                  )
                                 }}
                                 onArrange={arrangeSelectedNode}
                                 onGroup={groupSelection}
@@ -4905,6 +5237,13 @@ export function WorkspaceEditor({
           </TooltipProvider>
         </nav>
       </div>
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        initialPage={commandPaletteInitialPage}
+        shapes={paletteShapes}
+        onAction={handlePaletteAction}
+      />
     </main>
   )
 }

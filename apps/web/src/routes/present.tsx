@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useState } from 'react'
 import { rendererFixture, type PresentationDocument } from '@kofa/engine'
 import { Presenter } from '@/components/present/presenter'
+import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 import { ensureDocumentFonts } from '@/lib/fonts/load-fonts'
 import { prepareBackup } from '@/lib/persistence/presentation-backup'
 import {
@@ -97,7 +98,31 @@ function PresentRoute() {
   )
 
   if (loaded.state === 'loading') {
-    return <div className="fixed inset-0 bg-[#141412]" aria-busy="true" />
+    return (
+      <SkeletonRegion
+        label="Opening presentation…"
+        className="fixed inset-0 grid place-items-center overflow-hidden bg-[#141412] p-6"
+      >
+        <div
+          aria-hidden="true"
+          className="w-full max-w-6xl overflow-hidden border border-white/[0.08] bg-[#1b1b19] p-[7%] shadow-[0_32px_100px_rgba(0,0,0,0.3)]"
+          style={{ aspectRatio: '16 / 9' }}
+        >
+          <div className="flex h-full flex-col justify-center gap-[5%]">
+            <Skeleton tone="dark" className="h-2.5 w-1/5 rounded-sm" />
+            <Skeleton tone="dark" className="h-6 w-2/5 rounded-sm" />
+            <div className="grid min-h-0 flex-1 grid-cols-[1.2fr_0.8fr] items-center gap-[7%]">
+              <div className="space-y-3">
+                <Skeleton tone="dark" className="h-2.5 w-full rounded-sm" />
+                <Skeleton tone="dark" className="h-2.5 w-5/6 rounded-sm" />
+                <Skeleton tone="dark" className="h-2.5 w-3/5 rounded-sm" />
+              </div>
+              <Skeleton tone="dark" className="aspect-square rounded-md" />
+            </div>
+          </div>
+        </div>
+      </SkeletonRegion>
+    )
   }
   if (loaded.state === 'error') {
     return (

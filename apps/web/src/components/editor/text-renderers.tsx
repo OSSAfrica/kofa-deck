@@ -16,7 +16,9 @@ import {
   imageCropRect,
 } from '@kofa/engine'
 import { useAssetUrl } from '@/lib/assets/asset-context'
+import { presenterDataUrl } from '@/lib/illustrations/presenter'
 import { ShapeSvg, shadowFilter } from './shape-artwork'
+import { ImageColorFilter, imageFilterCss } from './image-artwork'
 import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
 import { ChartNodeView } from './chart-node-view'
 import { TableNodeView } from './table-node-view'
@@ -473,12 +475,26 @@ function DomSticky({
 
 function DomImage({ node, className }: { node: ImageNode; className?: string }) {
   const asset = useAssetUrl(node.assetId)
+  const source = node.illustration
+    ? presenterDataUrl(node.illustration)
+    : asset.state === 'ready'
+      ? asset.url
+      : null
   const { x, y, width, height, rotation, opacity, zIndex } = node.transform
   const scale = node.transform.scale ?? 1
+  const radius = Math.min(
+    Math.max(0, node.appearance?.cornerRadius ?? 0),
+    width / 2,
+    height / 2,
+  )
+  const filter = imageFilterCss(node)
 
   return (
     <div
       className={className}
+      role={node.alt ? 'img' : undefined}
+      aria-label={node.alt || undefined}
+      aria-hidden={node.alt ? undefined : true}
       style={{
         position: 'absolute',
         left: x,
@@ -493,51 +509,88 @@ function DomImage({ node, className }: { node: ImageNode; className?: string }) 
         userSelect: 'none',
       }}
     >
-      {asset.state === 'ready' && node.fit === 'cover' ? (
-        // Fill: the whole picture at its crop (ADR 0022), clipped to the frame.
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            overflow: 'hidden',
-            transform: scale === 1 ? undefined : `scale(${scale})`,
-            transformOrigin: 'center center',
-          }}
-        >
-          {(() => {
-            const rect = imageCropRect(node.natural, { width, height }, node.crop)
-            return (
+      {source ? (
+        <>
+          <svg aria-hidden="true" className="absolute size-0">
+            <defs>
+              <ImageColorFilter node={node} />
+            </defs>
+          </svg>
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              overflow: 'hidden',
+              borderRadius: radius,
+              filter: shadowFilter(node.appearance?.shadow),
+              transform: scale === 1 ? undefined : `scale(${scale})`,
+              transformOrigin: 'center center',
+            }}
+          >
+            {node.fit === 'cover' ? (
+              (() => {
+                const rect = imageCropRect(node.natural, { width, height }, node.crop)
+                return (
+                  <img
+                    src={source}
+                    alt=""
+                    draggable={false}
+                    style={{
+                      position: 'absolute',
+                      left: rect.x,
+                      top: rect.y,
+                      width: rect.width,
+                      height: rect.height,
+                      maxWidth: 'none',
+                      filter,
+                    }}
+                  />
+                )
+              })()
+            ) : (
               <img
-                src={asset.url}
-                alt={node.alt}
+                src={source}
+                alt=""
                 draggable={false}
                 style={{
                   position: 'absolute',
-                  left: rect.x,
-                  top: rect.y,
-                  width: rect.width,
-                  height: rect.height,
-                  maxWidth: 'none',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: node.fit,
+                  filter,
                 }}
               />
-            )
-          })()}
-        </div>
-      ) : asset.state === 'ready' ? (
-        <img
-          src={asset.url}
-          alt={node.alt}
-          draggable={false}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: node.fit,
-            transform: scale === 1 ? undefined : `scale(${scale})`,
-            transformOrigin: 'center center',
-          }}
-        />
+            )}
+            {node.appearance?.overlay ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: radius,
+                  backgroundColor: node.appearance.fillColor ?? '#282925',
+                  opacity: 0.22,
+                  mixBlendMode: 'multiply',
+                  pointerEvents: 'none',
+                }}
+              />
+            ) : null}
+            {node.appearance?.border ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  boxSizing: 'border-box',
+                  border: `${node.appearance.border.width}px solid ${node.appearance.border.color}`,
+                  borderRadius: radius,
+                  pointerEvents: 'none',
+                }}
+              />
+            ) : null}
+          </div>
+        </>
       ) : asset.state === 'missing' ? (
         <div
           role={node.alt ? 'img' : undefined}

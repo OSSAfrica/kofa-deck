@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64" fill="none" stroke="#26394b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><metadata>{&quot;id&quot;: &quot;happy-motion-stickers-love-note&quot;, &quot;name&quot;: &quot;Love note&quot;, &quot;author&quot;: &quot;AssetPolish&quot;, &quot;license&quot;: &quot;CC0-1.0&quot;, &quot;source&quot;: &quot;AssetPolish original colour-motion artwork&quot;, &quot;sourceUrl&quot;: &quot;https://www.assetpolish.com/assets/happy-motion-stickers/&quot;, &quot;sourceVersion&quot;: &quot;original-colour-motion-2026-10-24&quot;}</metadata><title>Love note</title><style>
+    .motion{transform-box:view-box;transform-origin:32px 32px;animation-duration:1.9s;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+    .bob{animation-name:bob}.spin{animation-name:spin;animation-duration:3.8s;animation-timing-function:linear}
+    .pulse{animation-name:pulse}.pop{animation-name:pop}.twinkle{animation-name:twinkle}
+    .laugh{transform-origin:32px 38px;animation-name:laugh}.tear-drop{animation-name:tear-drop;animation-duration:1.35s}
+    .gasp{transform-origin:32px 40px;animation-name:gasp}.yawn{transform-origin:32px 40px;animation-name:yawn}
+    .look{animation-name:look}.wave{transform-origin:43px 40px;animation-name:wave}.dance{animation-name:dance}.slide{animation-name:slide}
+    .wink-eye .eye-open{animation:eye-open 2.8s ease-in-out infinite}.wink-eye .eye-closed{animation:eye-closed 2.8s ease-in-out infinite}
+    @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes pulse{0%,100%{transform:scale(1)}45%{transform:scale(.76);opacity:.62}70%{transform:scale(1.08)}}
+    @keyframes pop{0%,100%{transform:scale(.86)}45%{transform:scale(1.12)}65%{transform:scale(.97)}}
+    @keyframes twinkle{0%,100%{opacity:.15;transform:scale(.55) rotate(-12deg)}50%{opacity:1;transform:scale(1.2) rotate(12deg)}}
+    @keyframes laugh{0%,100%{transform:scaleY(.8)}45%,65%{transform:scaleY(1.35)}}
+    @keyframes tear-drop{0%{transform:translateY(-3px);opacity:0}20%{opacity:1}85%{transform:translateY(7px);opacity:.9}100%{transform:translateY(9px);opacity:0}}
+    @keyframes gasp{0%,100%{transform:scale(.85)}50%{transform:scale(1.35)}}
+    @keyframes yawn{0%,100%{transform:scaleY(.65)}50%{transform:scaleY(1.5)}}
+    @keyframes look{0%,100%{transform:translateX(-2px)}50%{transform:translateX(4px)}}
+    @keyframes wave{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(24deg)}}
+    @keyframes dance{0%,100%{transform:translateY(2px) rotate(-7deg)}50%{transform:translateY(-4px) rotate(7deg)}}
+    @keyframes slide{0%,100%{transform:translateY(0)}45%,65%{transform:translateY(8px)}}
+    @keyframes eye-open{0%,35%,43%,100%{opacity:1}37%,41%{opacity:0}}
+    @keyframes eye-closed{0%,35%,43%,100%{opacity:0}37%,41%{opacity:1}}
+    @media(prefers-reduced-motion:reduce){.motion,.wink-eye .eye-open,.wink-eye .eye-closed{animation:none}}
+    </style><g class="motion bob"><rect x="10" y="19" width="44" height="32" rx="4" fill="#fffaf0"/><path d="m10 22 22 17 22-17" fill="#71c5e8"/></g><g class="motion pulse"><path d="M32 32c-12-7-5-14 0-8 5-6 12 1 0 8Z" fill="#ff806b"/></g></svg>

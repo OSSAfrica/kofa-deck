@@ -89,6 +89,31 @@ export type StickyNoteNode = BaseSceneNode & {
 }
 /** Children use group-local coordinates (ADR 0008). */
 export type GroupNode = BaseSceneNode & { type: 'group'; children: SceneNode[] }
+/** Color-editable built-in artwork keeps its semantic palette with the image. */
+export type IllustrationAppearance = {
+  id: 'presenter'
+  style: 'dimensional' | 'flat'
+  clothingColor: string
+  skinTone: string
+}
+export type ImageFilter =
+  | 'none'
+  | 'noir'
+  | 'gray'
+  | 'vintage'
+  | 'bright'
+  | 'dynamic'
+  | 'faded'
+  | 'vibrant'
+export type ImageAppearance = {
+  filter?: ImageFilter
+  fillColor?: string
+  overlay?: boolean
+  blur?: number
+  cornerRadius?: number
+  border?: { color: string; width: number }
+  shadow?: ShapeStyle['shadow']
+}
 export type ImageNode = BaseSceneNode & {
   type: 'image'
   assetId: string
@@ -97,6 +122,15 @@ export type ImageNode = BaseSceneNode & {
   natural: Size
   /** For `cover`: how the picture is zoomed and placed in its frame (ADR 0022). */
   crop?: ImageCrop
+  /** Present only for built-in artwork with editable semantic colors. */
+  illustration?: IllustrationAppearance
+  /** Present for monochrome vector icons that support a direct fill color. */
+  icon?: boolean
+  appearance?: ImageAppearance
+  /** Optional web or email link. */
+  link?: string
+  /** Original placement stored while this image fills the slide background. */
+  backgroundFrame?: { transform: Transform; fit: ImageNode['fit'] }
 }
 export type ChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'donut'
 export type ChartLayout = 'grouped' | 'stacked'
@@ -141,7 +175,7 @@ export type Slide = {
   transition?: SlideTransition
 }
 export type PresentationDocument = {
-  schemaVersion: 14
+  schemaVersion: 16
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -150,7 +184,7 @@ export type PresentationDocument = {
 }
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 14,
+  schemaVersion: 16,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },

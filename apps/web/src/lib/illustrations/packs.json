@@ -1,0 +1,1110 @@
+[
+  {
+    "id": "open-doodles",
+    "name": "Open Doodles",
+    "artist": "Pablo Stanley",
+    "description": "Relaxed, sketchy scenes and characters.",
+    "source": "https://www.opendoodles.com/",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sets": [
+      {
+        "id": "open-doodles",
+        "name": "Open Doodles",
+        "folder": "open-doodles",
+        "artworks": [
+          {
+            "id": "ballet",
+            "name": "Ballet",
+            "src": "/illustrations/packs/open-doodles/ballet.svg"
+          },
+          {
+            "id": "bikini",
+            "name": "Bikini",
+            "src": "/illustrations/packs/open-doodles/bikini.svg"
+          },
+          {
+            "id": "chilling",
+            "name": "Chilling",
+            "src": "/illustrations/packs/open-doodles/chilling.svg"
+          },
+          {
+            "id": "clumsy",
+            "name": "Clumsy",
+            "src": "/illustrations/packs/open-doodles/clumsy.svg"
+          },
+          {
+            "id": "coffee",
+            "name": "Coffee",
+            "src": "/illustrations/packs/open-doodles/coffee.svg"
+          },
+          {
+            "id": "dancing",
+            "name": "Dancing",
+            "src": "/illustrations/packs/open-doodles/dancing.svg"
+          },
+          {
+            "id": "dog-jump",
+            "name": "Dog Jump",
+            "src": "/illustrations/packs/open-doodles/dog-jump.svg"
+          },
+          {
+            "id": "doggie",
+            "name": "Doggie",
+            "src": "/illustrations/packs/open-doodles/doggie.svg"
+          },
+          {
+            "id": "float",
+            "name": "Float",
+            "src": "/illustrations/packs/open-doodles/float.svg"
+          },
+          {
+            "id": "groovy",
+            "name": "Groovy",
+            "src": "/illustrations/packs/open-doodles/groovy.svg"
+          },
+          {
+            "id": "ice-cream",
+            "name": "Ice Cream",
+            "src": "/illustrations/packs/open-doodles/ice-cream.svg"
+          },
+          {
+            "id": "jumping",
+            "name": "Jumping",
+            "src": "/illustrations/packs/open-doodles/jumping.svg"
+          },
+          {
+            "id": "laying",
+            "name": "Laying",
+            "src": "/illustrations/packs/open-doodles/laying.svg"
+          },
+          {
+            "id": "levitate",
+            "name": "Levitate",
+            "src": "/illustrations/packs/open-doodles/levitate.svg"
+          },
+          {
+            "id": "loving",
+            "name": "Loving",
+            "src": "/illustrations/packs/open-doodles/loving.svg"
+          },
+          {
+            "id": "meditating",
+            "name": "Meditating",
+            "src": "/illustrations/packs/open-doodles/meditating.svg"
+          },
+          {
+            "id": "moshing",
+            "name": "Moshing",
+            "src": "/illustrations/packs/open-doodles/moshing.svg"
+          },
+          {
+            "id": "petting",
+            "name": "Petting",
+            "src": "/illustrations/packs/open-doodles/petting.svg"
+          },
+          {
+            "id": "plant",
+            "name": "Plant",
+            "src": "/illustrations/packs/open-doodles/plant.svg"
+          },
+          {
+            "id": "reading-side",
+            "name": "Reading Side",
+            "src": "/illustrations/packs/open-doodles/reading-side.svg"
+          },
+          {
+            "id": "reading",
+            "name": "Reading",
+            "src": "/illustrations/packs/open-doodles/reading.svg"
+          },
+          {
+            "id": "roller-skating",
+            "name": "Roller Skating",
+            "src": "/illustrations/packs/open-doodles/roller-skating.svg"
+          },
+          {
+            "id": "rolling",
+            "name": "Rolling",
+            "src": "/illustrations/packs/open-doodles/rolling.svg"
+          },
+          {
+            "id": "running",
+            "name": "Running",
+            "src": "/illustrations/packs/open-doodles/running.svg"
+          },
+          {
+            "id": "selfie",
+            "name": "Selfie",
+            "src": "/illustrations/packs/open-doodles/selfie.svg"
+          },
+          {
+            "id": "sitting-reading",
+            "name": "Sitting Reading",
+            "src": "/illustrations/packs/open-doodles/sitting-reading.svg"
+          },
+          {
+            "id": "sitting",
+            "name": "Sitting",
+            "src": "/illustrations/packs/open-doodles/sitting.svg"
+          },
+          {
+            "id": "sleek",
+            "name": "Sleek",
+            "src": "/illustrations/packs/open-doodles/sleek.svg"
+          },
+          {
+            "id": "sprinting",
+            "name": "Sprinting",
+            "src": "/illustrations/packs/open-doodles/sprinting.svg"
+          },
+          {
+            "id": "strolling",
+            "name": "Strolling",
+            "src": "/illustrations/packs/open-doodles/strolling.svg"
+          },
+          {
+            "id": "swinging",
+            "name": "Swinging",
+            "src": "/illustrations/packs/open-doodles/swinging.svg"
+          },
+          {
+            "id": "unboxing",
+            "name": "Unboxing",
+            "src": "/illustrations/packs/open-doodles/unboxing.svg"
+          },
+          {
+            "id": "zombieing",
+            "name": "Zombieing",
+            "src": "/illustrations/packs/open-doodles/zombieing.svg"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "open-peeps",
+    "name": "Open Peeps",
+    "artist": "Pablo Stanley",
+    "description": "Hand-drawn people in three ready-made pose groups.",
+    "source": "https://www.openpeeps.com/",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sets": [
+      {
+        "id": "open-peeps-bust",
+        "name": "Busts",
+        "folder": "open-peeps/bust",
+        "artworks": [
+          {
+            "id": "peep-1",
+            "name": "Peep 1",
+            "src": "/illustrations/packs/open-peeps/bust/peep-1.svg"
+          },
+          {
+            "id": "peep-10",
+            "name": "Peep 10",
+            "src": "/illustrations/packs/open-peeps/bust/peep-10.svg"
+          },
+          {
+            "id": "peep-100",
+            "name": "Peep 100",
+            "src": "/illustrations/packs/open-peeps/bust/peep-100.svg"
+          },
+          {
+            "id": "peep-101",
+            "name": "Peep 101",
+            "src": "/illustrations/packs/open-peeps/bust/peep-101.svg"
+          },
+          {
+            "id": "peep-102",
+            "name": "Peep 102",
+            "src": "/illustrations/packs/open-peeps/bust/peep-102.svg"
+          },
+          {
+            "id": "peep-103",
+            "name": "Peep 103",
+            "src": "/illustrations/packs/open-peeps/bust/peep-103.svg"
+          },
+          {
+            "id": "peep-104",
+            "name": "Peep 104",
+            "src": "/illustrations/packs/open-peeps/bust/peep-104.svg"
+          },
+          {
+            "id": "peep-105",
+            "name": "Peep 105",
+            "src": "/illustrations/packs/open-peeps/bust/peep-105.svg"
+          },
+          {
+            "id": "peep-11",
+            "name": "Peep 11",
+            "src": "/illustrations/packs/open-peeps/bust/peep-11.svg"
+          },
+          {
+            "id": "peep-12",
+            "name": "Peep 12",
+            "src": "/illustrations/packs/open-peeps/bust/peep-12.svg"
+          },
+          {
+            "id": "peep-13",
+            "name": "Peep 13",
+            "src": "/illustrations/packs/open-peeps/bust/peep-13.svg"
+          },
+          {
+            "id": "peep-14",
+            "name": "Peep 14",
+            "src": "/illustrations/packs/open-peeps/bust/peep-14.svg"
+          },
+          {
+            "id": "peep-15",
+            "name": "Peep 15",
+            "src": "/illustrations/packs/open-peeps/bust/peep-15.svg"
+          },
+          {
+            "id": "peep-16",
+            "name": "Peep 16",
+            "src": "/illustrations/packs/open-peeps/bust/peep-16.svg"
+          },
+          {
+            "id": "peep-17",
+            "name": "Peep 17",
+            "src": "/illustrations/packs/open-peeps/bust/peep-17.svg"
+          },
+          {
+            "id": "peep-18",
+            "name": "Peep 18",
+            "src": "/illustrations/packs/open-peeps/bust/peep-18.svg"
+          },
+          {
+            "id": "peep-19",
+            "name": "Peep 19",
+            "src": "/illustrations/packs/open-peeps/bust/peep-19.svg"
+          },
+          {
+            "id": "peep-2",
+            "name": "Peep 2",
+            "src": "/illustrations/packs/open-peeps/bust/peep-2.svg"
+          },
+          {
+            "id": "peep-20",
+            "name": "Peep 20",
+            "src": "/illustrations/packs/open-peeps/bust/peep-20.svg"
+          },
+          {
+            "id": "peep-21",
+            "name": "Peep 21",
+            "src": "/illustrations/packs/open-peeps/bust/peep-21.svg"
+          },
+          {
+            "id": "peep-22",
+            "name": "Peep 22",
+            "src": "/illustrations/packs/open-peeps/bust/peep-22.svg"
+          },
+          {
+            "id": "peep-23",
+            "name": "Peep 23",
+            "src": "/illustrations/packs/open-peeps/bust/peep-23.svg"
+          },
+          {
+            "id": "peep-24",
+            "name": "Peep 24",
+            "src": "/illustrations/packs/open-peeps/bust/peep-24.svg"
+          },
+          {
+            "id": "peep-25",
+            "name": "Peep 25",
+            "src": "/illustrations/packs/open-peeps/bust/peep-25.svg"
+          },
+          {
+            "id": "peep-26",
+            "name": "Peep 26",
+            "src": "/illustrations/packs/open-peeps/bust/peep-26.svg"
+          },
+          {
+            "id": "peep-27",
+            "name": "Peep 27",
+            "src": "/illustrations/packs/open-peeps/bust/peep-27.svg"
+          },
+          {
+            "id": "peep-28",
+            "name": "Peep 28",
+            "src": "/illustrations/packs/open-peeps/bust/peep-28.svg"
+          },
+          {
+            "id": "peep-29",
+            "name": "Peep 29",
+            "src": "/illustrations/packs/open-peeps/bust/peep-29.svg"
+          },
+          {
+            "id": "peep-3",
+            "name": "Peep 3",
+            "src": "/illustrations/packs/open-peeps/bust/peep-3.svg"
+          },
+          {
+            "id": "peep-30",
+            "name": "Peep 30",
+            "src": "/illustrations/packs/open-peeps/bust/peep-30.svg"
+          },
+          {
+            "id": "peep-31",
+            "name": "Peep 31",
+            "src": "/illustrations/packs/open-peeps/bust/peep-31.svg"
+          },
+          {
+            "id": "peep-32",
+            "name": "Peep 32",
+            "src": "/illustrations/packs/open-peeps/bust/peep-32.svg"
+          },
+          {
+            "id": "peep-33",
+            "name": "Peep 33",
+            "src": "/illustrations/packs/open-peeps/bust/peep-33.svg"
+          },
+          {
+            "id": "peep-34",
+            "name": "Peep 34",
+            "src": "/illustrations/packs/open-peeps/bust/peep-34.svg"
+          },
+          {
+            "id": "peep-35",
+            "name": "Peep 35",
+            "src": "/illustrations/packs/open-peeps/bust/peep-35.svg"
+          },
+          {
+            "id": "peep-36",
+            "name": "Peep 36",
+            "src": "/illustrations/packs/open-peeps/bust/peep-36.svg"
+          },
+          {
+            "id": "peep-37",
+            "name": "Peep 37",
+            "src": "/illustrations/packs/open-peeps/bust/peep-37.svg"
+          },
+          {
+            "id": "peep-38",
+            "name": "Peep 38",
+            "src": "/illustrations/packs/open-peeps/bust/peep-38.svg"
+          },
+          {
+            "id": "peep-39",
+            "name": "Peep 39",
+            "src": "/illustrations/packs/open-peeps/bust/peep-39.svg"
+          },
+          {
+            "id": "peep-4",
+            "name": "Peep 4",
+            "src": "/illustrations/packs/open-peeps/bust/peep-4.svg"
+          },
+          {
+            "id": "peep-40",
+            "name": "Peep 40",
+            "src": "/illustrations/packs/open-peeps/bust/peep-40.svg"
+          },
+          {
+            "id": "peep-41",
+            "name": "Peep 41",
+            "src": "/illustrations/packs/open-peeps/bust/peep-41.svg"
+          },
+          {
+            "id": "peep-42",
+            "name": "Peep 42",
+            "src": "/illustrations/packs/open-peeps/bust/peep-42.svg"
+          },
+          {
+            "id": "peep-43",
+            "name": "Peep 43",
+            "src": "/illustrations/packs/open-peeps/bust/peep-43.svg"
+          },
+          {
+            "id": "peep-44",
+            "name": "Peep 44",
+            "src": "/illustrations/packs/open-peeps/bust/peep-44.svg"
+          },
+          {
+            "id": "peep-45",
+            "name": "Peep 45",
+            "src": "/illustrations/packs/open-peeps/bust/peep-45.svg"
+          },
+          {
+            "id": "peep-46",
+            "name": "Peep 46",
+            "src": "/illustrations/packs/open-peeps/bust/peep-46.svg"
+          },
+          {
+            "id": "peep-47",
+            "name": "Peep 47",
+            "src": "/illustrations/packs/open-peeps/bust/peep-47.svg"
+          },
+          {
+            "id": "peep-48",
+            "name": "Peep 48",
+            "src": "/illustrations/packs/open-peeps/bust/peep-48.svg"
+          },
+          {
+            "id": "peep-49",
+            "name": "Peep 49",
+            "src": "/illustrations/packs/open-peeps/bust/peep-49.svg"
+          },
+          {
+            "id": "peep-5",
+            "name": "Peep 5",
+            "src": "/illustrations/packs/open-peeps/bust/peep-5.svg"
+          },
+          {
+            "id": "peep-50",
+            "name": "Peep 50",
+            "src": "/illustrations/packs/open-peeps/bust/peep-50.svg"
+          },
+          {
+            "id": "peep-51",
+            "name": "Peep 51",
+            "src": "/illustrations/packs/open-peeps/bust/peep-51.svg"
+          },
+          {
+            "id": "peep-52",
+            "name": "Peep 52",
+            "src": "/illustrations/packs/open-peeps/bust/peep-52.svg"
+          },
+          {
+            "id": "peep-53",
+            "name": "Peep 53",
+            "src": "/illustrations/packs/open-peeps/bust/peep-53.svg"
+          },
+          {
+            "id": "peep-54",
+            "name": "Peep 54",
+            "src": "/illustrations/packs/open-peeps/bust/peep-54.svg"
+          },
+          {
+            "id": "peep-55",
+            "name": "Peep 55",
+            "src": "/illustrations/packs/open-peeps/bust/peep-55.svg"
+          },
+          {
+            "id": "peep-56",
+            "name": "Peep 56",
+            "src": "/illustrations/packs/open-peeps/bust/peep-56.svg"
+          },
+          {
+            "id": "peep-57",
+            "name": "Peep 57",
+            "src": "/illustrations/packs/open-peeps/bust/peep-57.svg"
+          },
+          {
+            "id": "peep-58",
+            "name": "Peep 58",
+            "src": "/illustrations/packs/open-peeps/bust/peep-58.svg"
+          },
+          {
+            "id": "peep-59",
+            "name": "Peep 59",
+            "src": "/illustrations/packs/open-peeps/bust/peep-59.svg"
+          },
+          {
+            "id": "peep-6",
+            "name": "Peep 6",
+            "src": "/illustrations/packs/open-peeps/bust/peep-6.svg"
+          },
+          {
+            "id": "peep-60",
+            "name": "Peep 60",
+            "src": "/illustrations/packs/open-peeps/bust/peep-60.svg"
+          },
+          {
+            "id": "peep-61",
+            "name": "Peep 61",
+            "src": "/illustrations/packs/open-peeps/bust/peep-61.svg"
+          },
+          {
+            "id": "peep-62",
+            "name": "Peep 62",
+            "src": "/illustrations/packs/open-peeps/bust/peep-62.svg"
+          },
+          {
+            "id": "peep-63",
+            "name": "Peep 63",
+            "src": "/illustrations/packs/open-peeps/bust/peep-63.svg"
+          },
+          {
+            "id": "peep-64",
+            "name": "Peep 64",
+            "src": "/illustrations/packs/open-peeps/bust/peep-64.svg"
+          },
+          {
+            "id": "peep-65",
+            "name": "Peep 65",
+            "src": "/illustrations/packs/open-peeps/bust/peep-65.svg"
+          },
+          {
+            "id": "peep-66",
+            "name": "Peep 66",
+            "src": "/illustrations/packs/open-peeps/bust/peep-66.svg"
+          },
+          {
+            "id": "peep-67",
+            "name": "Peep 67",
+            "src": "/illustrations/packs/open-peeps/bust/peep-67.svg"
+          },
+          {
+            "id": "peep-68",
+            "name": "Peep 68",
+            "src": "/illustrations/packs/open-peeps/bust/peep-68.svg"
+          },
+          {
+            "id": "peep-69",
+            "name": "Peep 69",
+            "src": "/illustrations/packs/open-peeps/bust/peep-69.svg"
+          },
+          {
+            "id": "peep-7",
+            "name": "Peep 7",
+            "src": "/illustrations/packs/open-peeps/bust/peep-7.svg"
+          },
+          {
+            "id": "peep-70",
+            "name": "Peep 70",
+            "src": "/illustrations/packs/open-peeps/bust/peep-70.svg"
+          },
+          {
+            "id": "peep-71",
+            "name": "Peep 71",
+            "src": "/illustrations/packs/open-peeps/bust/peep-71.svg"
+          },
+          {
+            "id": "peep-72",
+            "name": "Peep 72",
+            "src": "/illustrations/packs/open-peeps/bust/peep-72.svg"
+          },
+          {
+            "id": "peep-73",
+            "name": "Peep 73",
+            "src": "/illustrations/packs/open-peeps/bust/peep-73.svg"
+          },
+          {
+            "id": "peep-74",
+            "name": "Peep 74",
+            "src": "/illustrations/packs/open-peeps/bust/peep-74.svg"
+          },
+          {
+            "id": "peep-75",
+            "name": "Peep 75",
+            "src": "/illustrations/packs/open-peeps/bust/peep-75.svg"
+          },
+          {
+            "id": "peep-76",
+            "name": "Peep 76",
+            "src": "/illustrations/packs/open-peeps/bust/peep-76.svg"
+          },
+          {
+            "id": "peep-77",
+            "name": "Peep 77",
+            "src": "/illustrations/packs/open-peeps/bust/peep-77.svg"
+          },
+          {
+            "id": "peep-78",
+            "name": "Peep 78",
+            "src": "/illustrations/packs/open-peeps/bust/peep-78.svg"
+          },
+          {
+            "id": "peep-79",
+            "name": "Peep 79",
+            "src": "/illustrations/packs/open-peeps/bust/peep-79.svg"
+          },
+          {
+            "id": "peep-8",
+            "name": "Peep 8",
+            "src": "/illustrations/packs/open-peeps/bust/peep-8.svg"
+          },
+          {
+            "id": "peep-80",
+            "name": "Peep 80",
+            "src": "/illustrations/packs/open-peeps/bust/peep-80.svg"
+          },
+          {
+            "id": "peep-81",
+            "name": "Peep 81",
+            "src": "/illustrations/packs/open-peeps/bust/peep-81.svg"
+          },
+          {
+            "id": "peep-82",
+            "name": "Peep 82",
+            "src": "/illustrations/packs/open-peeps/bust/peep-82.svg"
+          },
+          {
+            "id": "peep-83",
+            "name": "Peep 83",
+            "src": "/illustrations/packs/open-peeps/bust/peep-83.svg"
+          },
+          {
+            "id": "peep-84",
+            "name": "Peep 84",
+            "src": "/illustrations/packs/open-peeps/bust/peep-84.svg"
+          },
+          {
+            "id": "peep-85",
+            "name": "Peep 85",
+            "src": "/illustrations/packs/open-peeps/bust/peep-85.svg"
+          },
+          {
+            "id": "peep-86",
+            "name": "Peep 86",
+            "src": "/illustrations/packs/open-peeps/bust/peep-86.svg"
+          },
+          {
+            "id": "peep-87",
+            "name": "Peep 87",
+            "src": "/illustrations/packs/open-peeps/bust/peep-87.svg"
+          },
+          {
+            "id": "peep-88",
+            "name": "Peep 88",
+            "src": "/illustrations/packs/open-peeps/bust/peep-88.svg"
+          },
+          {
+            "id": "peep-89",
+            "name": "Peep 89",
+            "src": "/illustrations/packs/open-peeps/bust/peep-89.svg"
+          },
+          {
+            "id": "peep-9",
+            "name": "Peep 9",
+            "src": "/illustrations/packs/open-peeps/bust/peep-9.svg"
+          },
+          {
+            "id": "peep-90",
+            "name": "Peep 90",
+            "src": "/illustrations/packs/open-peeps/bust/peep-90.svg"
+          },
+          {
+            "id": "peep-91",
+            "name": "Peep 91",
+            "src": "/illustrations/packs/open-peeps/bust/peep-91.svg"
+          },
+          {
+            "id": "peep-92",
+            "name": "Peep 92",
+            "src": "/illustrations/packs/open-peeps/bust/peep-92.svg"
+          },
+          {
+            "id": "peep-93",
+            "name": "Peep 93",
+            "src": "/illustrations/packs/open-peeps/bust/peep-93.svg"
+          },
+          {
+            "id": "peep-94",
+            "name": "Peep 94",
+            "src": "/illustrations/packs/open-peeps/bust/peep-94.svg"
+          },
+          {
+            "id": "peep-95",
+            "name": "Peep 95",
+            "src": "/illustrations/packs/open-peeps/bust/peep-95.svg"
+          },
+          {
+            "id": "peep-96",
+            "name": "Peep 96",
+            "src": "/illustrations/packs/open-peeps/bust/peep-96.svg"
+          },
+          {
+            "id": "peep-97",
+            "name": "Peep 97",
+            "src": "/illustrations/packs/open-peeps/bust/peep-97.svg"
+          },
+          {
+            "id": "peep-98",
+            "name": "Peep 98",
+            "src": "/illustrations/packs/open-peeps/bust/peep-98.svg"
+          },
+          {
+            "id": "peep-99",
+            "name": "Peep 99",
+            "src": "/illustrations/packs/open-peeps/bust/peep-99.svg"
+          }
+        ]
+      },
+      {
+        "id": "open-peeps-standing",
+        "name": "Standing",
+        "folder": "open-peeps/standing",
+        "artworks": [
+          {
+            "id": "peep-standing-1",
+            "name": "Peep Standing 1",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-1.svg"
+          },
+          {
+            "id": "peep-standing-10",
+            "name": "Peep Standing 10",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-10.svg"
+          },
+          {
+            "id": "peep-standing-11",
+            "name": "Peep Standing 11",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-11.svg"
+          },
+          {
+            "id": "peep-standing-12",
+            "name": "Peep Standing 12",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-12.svg"
+          },
+          {
+            "id": "peep-standing-13",
+            "name": "Peep Standing 13",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-13.svg"
+          },
+          {
+            "id": "peep-standing-14",
+            "name": "Peep Standing 14",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-14.svg"
+          },
+          {
+            "id": "peep-standing-15",
+            "name": "Peep Standing 15",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-15.svg"
+          },
+          {
+            "id": "peep-standing-16",
+            "name": "Peep Standing 16",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-16.svg"
+          },
+          {
+            "id": "peep-standing-17",
+            "name": "Peep Standing 17",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-17.svg"
+          },
+          {
+            "id": "peep-standing-18",
+            "name": "Peep Standing 18",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-18.svg"
+          },
+          {
+            "id": "peep-standing-19",
+            "name": "Peep Standing 19",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-19.svg"
+          },
+          {
+            "id": "peep-standing-2",
+            "name": "Peep Standing 2",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-2.svg"
+          },
+          {
+            "id": "peep-standing-20",
+            "name": "Peep Standing 20",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-20.svg"
+          },
+          {
+            "id": "peep-standing-21",
+            "name": "Peep Standing 21",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-21.svg"
+          },
+          {
+            "id": "peep-standing-22",
+            "name": "Peep Standing 22",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-22.svg"
+          },
+          {
+            "id": "peep-standing-23",
+            "name": "Peep Standing 23",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-23.svg"
+          },
+          {
+            "id": "peep-standing-24",
+            "name": "Peep Standing 24",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-24.svg"
+          },
+          {
+            "id": "peep-standing-25",
+            "name": "Peep Standing 25",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-25.svg"
+          },
+          {
+            "id": "peep-standing-26",
+            "name": "Peep Standing 26",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-26.svg"
+          },
+          {
+            "id": "peep-standing-27",
+            "name": "Peep Standing 27",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-27.svg"
+          },
+          {
+            "id": "peep-standing-28",
+            "name": "Peep Standing 28",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-28.svg"
+          },
+          {
+            "id": "peep-standing-29",
+            "name": "Peep Standing 29",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-29.svg"
+          },
+          {
+            "id": "peep-standing-3",
+            "name": "Peep Standing 3",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-3.svg"
+          },
+          {
+            "id": "peep-standing-30",
+            "name": "Peep Standing 30",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-30.svg"
+          },
+          {
+            "id": "peep-standing-4",
+            "name": "Peep Standing 4",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-4.svg"
+          },
+          {
+            "id": "peep-standing-5",
+            "name": "Peep Standing 5",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-5.svg"
+          },
+          {
+            "id": "peep-standing-6",
+            "name": "Peep Standing 6",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-6.svg"
+          },
+          {
+            "id": "peep-standing-7",
+            "name": "Peep Standing 7",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-7.svg"
+          },
+          {
+            "id": "peep-standing-8",
+            "name": "Peep Standing 8",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-8.svg"
+          },
+          {
+            "id": "peep-standing-9",
+            "name": "Peep Standing 9",
+            "src": "/illustrations/packs/open-peeps/standing/peep-standing-9.svg"
+          }
+        ]
+      },
+      {
+        "id": "open-peeps-sitting",
+        "name": "Sitting",
+        "folder": "open-peeps/sitting",
+        "artworks": [
+          {
+            "id": "peep-sitting-1",
+            "name": "Peep Sitting 1",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-1.svg"
+          },
+          {
+            "id": "peep-sitting-10",
+            "name": "Peep Sitting 10",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-10.svg"
+          },
+          {
+            "id": "peep-sitting-11",
+            "name": "Peep Sitting 11",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-11.svg"
+          },
+          {
+            "id": "peep-sitting-12",
+            "name": "Peep Sitting 12",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-12.svg"
+          },
+          {
+            "id": "peep-sitting-13",
+            "name": "Peep Sitting 13",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-13.svg"
+          },
+          {
+            "id": "peep-sitting-14",
+            "name": "Peep Sitting 14",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-14.svg"
+          },
+          {
+            "id": "peep-sitting-15",
+            "name": "Peep Sitting 15",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-15.svg"
+          },
+          {
+            "id": "peep-sitting-16",
+            "name": "Peep Sitting 16",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-16.svg"
+          },
+          {
+            "id": "peep-sitting-17",
+            "name": "Peep Sitting 17",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-17.svg"
+          },
+          {
+            "id": "peep-sitting-18",
+            "name": "Peep Sitting 18",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-18.svg"
+          },
+          {
+            "id": "peep-sitting-2",
+            "name": "Peep Sitting 2",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-2.svg"
+          },
+          {
+            "id": "peep-sitting-3",
+            "name": "Peep Sitting 3",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-3.svg"
+          },
+          {
+            "id": "peep-sitting-4",
+            "name": "Peep Sitting 4",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-4.svg"
+          },
+          {
+            "id": "peep-sitting-5",
+            "name": "Peep Sitting 5",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-5.svg"
+          },
+          {
+            "id": "peep-sitting-6",
+            "name": "Peep Sitting 6",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-6.svg"
+          },
+          {
+            "id": "peep-sitting-7",
+            "name": "Peep Sitting 7",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-7.svg"
+          },
+          {
+            "id": "peep-sitting-8",
+            "name": "Peep Sitting 8",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-8.svg"
+          },
+          {
+            "id": "peep-sitting-9",
+            "name": "Peep Sitting 9",
+            "src": "/illustrations/packs/open-peeps/sitting/peep-sitting-9.svg"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lukasz-adam",
+    "name": "Lukasz Adam",
+    "artist": "Lukasz Adam",
+    "description": "A small, varied selection of people, objects, and scenes.",
+    "source": "https://lukaszadam.com/illustrations/",
+    "license": "CC0",
+    "licenseUrl": "https://lukaszadam.com/illustrations/",
+    "sets": [
+      {
+        "id": "lukasz-adam-selected",
+        "name": "Free SVG Illustrations",
+        "folder": "lukasz-adam",
+        "artworks": [
+          {
+            "id": "ai-robot-robot",
+            "name": "Ai Robot Robot",
+            "src": "/illustrations/packs/lukasz-adam/ai-robot-robot.svg"
+          },
+          {
+            "id": "cat-desk-cat-desk",
+            "name": "Cat Desk Cat Desk",
+            "src": "/illustrations/packs/lukasz-adam/cat-desk-cat-desk.svg"
+          },
+          {
+            "id": "city-landscape-illustration-asset-1",
+            "name": "City Landscape Illustration Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/city-landscape-illustration-asset-1.svg"
+          },
+          {
+            "id": "coding-people-asset-1",
+            "name": "Coding People Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/coding-people-asset-1.svg"
+          },
+          {
+            "id": "coding-people-asset-2",
+            "name": "Coding People Asset 2",
+            "src": "/illustrations/packs/lukasz-adam/coding-people-asset-2.svg"
+          },
+          {
+            "id": "coding-people-asset-3",
+            "name": "Coding People Asset 3",
+            "src": "/illustrations/packs/lukasz-adam/coding-people-asset-3.svg"
+          },
+          {
+            "id": "coding-people-asset-4",
+            "name": "Coding People Asset 4",
+            "src": "/illustrations/packs/lukasz-adam/coding-people-asset-4.svg"
+          },
+          {
+            "id": "conversation-illustration-asset-1",
+            "name": "Conversation Illustration Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/conversation-illustration-asset-1.svg"
+          },
+          {
+            "id": "desk-illustration-2-asset-1",
+            "name": "Desk Illustration 2 Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/desk-illustration-2-asset-1.svg"
+          },
+          {
+            "id": "doodle-illustration-asset-1",
+            "name": "Doodle Illustration Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/doodle-illustration-asset-1.svg"
+          },
+          {
+            "id": "flat-characters-illustration-asset-1",
+            "name": "Flat Characters Illustration Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/flat-characters-illustration-asset-1.svg"
+          },
+          {
+            "id": "island-illustration-island-illustration",
+            "name": "Island Illustration Island Illustration",
+            "src": "/illustrations/packs/lukasz-adam/island-illustration-island-illustration.svg"
+          },
+          {
+            "id": "package-service-asset-5",
+            "name": "Package Service Asset 5",
+            "src": "/illustrations/packs/lukasz-adam/package-service-asset-5.svg"
+          },
+          {
+            "id": "presentation-illustration-asset-1",
+            "name": "Presentation Illustration Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/presentation-illustration-asset-1.svg"
+          },
+          {
+            "id": "recording-studio-illustration-asset-1",
+            "name": "Recording Studio Illustration Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/recording-studio-illustration-asset-1.svg"
+          },
+          {
+            "id": "rocket-green-rocket-green",
+            "name": "Rocket Green Rocket Green",
+            "src": "/illustrations/packs/lukasz-adam/rocket-green-rocket-green.svg"
+          },
+          {
+            "id": "small-character-illustration-asset-1",
+            "name": "Small Character Illustration Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/small-character-illustration-asset-1.svg"
+          },
+          {
+            "id": "space-rocket-space-illustration",
+            "name": "Space Rocket Space Illustration",
+            "src": "/illustrations/packs/lukasz-adam/space-rocket-space-illustration.svg"
+          },
+          {
+            "id": "storefront-illustration-asset-1",
+            "name": "Storefront Illustration Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/storefront-illustration-asset-1.svg"
+          },
+          {
+            "id": "waiting-guy-asset-1",
+            "name": "Waiting Guy Asset 1",
+            "src": "/illustrations/packs/lukasz-adam/waiting-guy-asset-1.svg"
+          },
+          {
+            "id": "website-work-asset-6",
+            "name": "Website Work Asset 6",
+            "src": "/illustrations/packs/lukasz-adam/website-work-asset-6.svg"
+          },
+          {
+            "id": "workers-illustration-workers-illustration",
+            "name": "Workers Illustration Workers Illustration",
+            "src": "/illustrations/packs/lukasz-adam/workers-illustration-workers-illustration.svg"
+          }
+        ]
+      }
+    ]
+  }
+]

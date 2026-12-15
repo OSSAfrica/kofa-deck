@@ -151,6 +151,75 @@ export function OpacityField({
   )
 }
 
+/** A bounded numeric property with a slider and editable value on one row. */
+export function NumericSliderField({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  suffix,
+  onChange,
+  onChangeStart,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step?: number
+  suffix?: string
+  onChange: (value: number) => void
+  onChangeStart?: () => void
+}) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => setDraft(String(value)), [value])
+  const commit = () => {
+    const next = Number.parseFloat(draft)
+    if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, next)))
+    else setDraft(String(value))
+  }
+
+  return (
+    <Field label={label}>
+      <div className="flex items-center gap-3">
+        <Slider
+          aria-label={label}
+          min={min}
+          max={max}
+          step={step}
+          value={[value]}
+          onValueChange={([next]) => onChange(next!)}
+          onPointerDown={onChangeStart}
+          onKeyDown={onChangeStart}
+          className="flex-1"
+        />
+        <label className="relative w-17 shrink-0">
+          <span className="sr-only">
+            {label}
+            {suffix ? ` ${suffix}` : ''}
+          </span>
+          <Input
+            inputMode="decimal"
+            value={draft}
+            onFocus={onChangeStart}
+            onChange={(event) => setDraft(event.currentTarget.value)}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commit()
+            }}
+            className={`h-8 text-right text-xs tabular-nums ${suffix ? 'pr-7' : 'pr-2'}`}
+          />
+          {suffix ? (
+            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-foreground-muted">
+              {suffix}
+            </span>
+          ) : null}
+        </label>
+      </div>
+    </Field>
+  )
+}
+
 export type ShadowPreset = 'none' | 'soft' | 'regular' | 'retro'
 const SHADOW_CARDS: { id: ShadowPreset; label: string; shadow: string }[] = [
   { id: 'none', label: 'None', shadow: 'none' },

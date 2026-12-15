@@ -11,7 +11,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 14
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 16
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -137,6 +137,16 @@ export const presentationMigrations: readonly Migration[] = [
     from: 13,
     migrate: (document) => ({ ...document, schemaVersion: 14 }),
   },
+  {
+    // 14 → 15: editable illustration palettes. Existing images have no palette.
+    from: 14,
+    migrate: (document) => ({ ...document, schemaVersion: 15 }),
+  },
+  {
+    // 15 → 16: image appearance, links and reversible slide backgrounds.
+    from: 15,
+    migrate: (document) => ({ ...document, schemaVersion: 16 }),
+  },
 ]
 
 /** Deep enough for any real deck; stops hostile or corrupt input from exhausting the stack. */
@@ -249,7 +259,77 @@ function isValidImage(value: Record<string, unknown>): boolean {
     isObject(natural) &&
     isPositive(natural.width) &&
     isPositive(natural.height) &&
-    isValidImageCrop(value.crop)
+    isValidImageCrop(value.crop) &&
+    isValidIllustration(value.illustration) &&
+    (value.icon === undefined || typeof value.icon === 'boolean') &&
+    isValidImageAppearance(value.appearance) &&
+    (value.link === undefined || isValidImageLink(value.link)) &&
+    (value.backgroundFrame === undefined ||
+      (isObject(value.backgroundFrame) &&
+        isTransform(value.backgroundFrame.transform) &&
+        FITS.has(value.backgroundFrame.fit as string)))
+  )
+}
+
+const IMAGE_FILTERS = new Set([
+  'none',
+  'noir',
+  'gray',
+  'vintage',
+  'bright',
+  'dynamic',
+  'faded',
+  'vibrant',
+])
+
+function isValidImageAppearance(value: unknown): boolean {
+  if (value === undefined) return true
+  if (!isObject(value)) return false
+  if (value.filter !== undefined && !IMAGE_FILTERS.has(value.filter as string))
+    return false
+  if (value.fillColor !== undefined && !HEX_COLOR.test(value.fillColor as string))
+    return false
+  if (value.overlay !== undefined && typeof value.overlay !== 'boolean') return false
+  if (
+    value.blur !== undefined &&
+    (!Number.isFinite(value.blur) ||
+      (value.blur as number) < 0 ||
+      (value.blur as number) > 24)
+  )
+    return false
+  if (
+    value.cornerRadius !== undefined &&
+    (!Number.isFinite(value.cornerRadius) ||
+      (value.cornerRadius as number) < 0 ||
+      (value.cornerRadius as number) > 500)
+  )
+    return false
+  if (
+    value.border !== undefined &&
+    (!isObject(value.border) ||
+      !HEX_COLOR.test(value.border.color as string) ||
+      !Number.isFinite(value.border.width) ||
+      (value.border.width as number) <= 0 ||
+      (value.border.width as number) > 20)
+  )
+    return false
+  return value.shadow === undefined || isValidShapeStyle({ shadow: value.shadow })
+}
+
+function isValidImageLink(value: unknown): boolean {
+  return typeof value === 'string' && value.length <= 2048
+}
+
+function isValidIllustration(illustration: unknown): boolean {
+  if (illustration === undefined) return true
+  if (!isObject(illustration)) return false
+  const hex = (value: unknown) =>
+    typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
+  return (
+    illustration.id === 'presenter' &&
+    ['dimensional', 'flat'].includes(illustration.style as string) &&
+    hex(illustration.clothingColor) &&
+    hex(illustration.skinTone)
   )
 }
 
