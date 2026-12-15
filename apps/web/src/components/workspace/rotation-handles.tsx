@@ -8,7 +8,11 @@ type ScreenPoint = { x: number; y: number }
 
 /** The element's centre on screen: the middle of its box, whatever its rotation. */
 function centerOf(element: Element): ScreenPoint {
-  const box = (element.closest('[data-node-id]') ?? element).getBoundingClientRect()
+  const box = (
+    element.closest('[data-selection-frame]') ??
+    element.closest('[data-node-id]') ??
+    element
+  ).getBoundingClientRect()
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
 }
 
@@ -86,7 +90,7 @@ export function RotateZones({
             corner === 'ne' ? `${Math.round(normalizeAngle(rotation))}°` : undefined
           }
           tabIndex={corner === 'ne' ? 0 : -1}
-          className="absolute z-[5] touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="pointer-events-auto absolute z-[5] touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
           style={{
             ...style(unit),
             width: 18 * unit,

@@ -9,6 +9,14 @@ import {
 } from 'react'
 import { Copy, Plus, Trash } from 'reicon-react'
 import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '@ui-sdk/react/alert-dialog'
+import {
   createMenuController,
   Menu,
   MenuContent,
@@ -61,6 +69,7 @@ export const SlideRail = memo(function SlideRail({
   const reorder = useStableCallback(onReorderSlides)
   const rename = useStableCallback(onRenameSlide)
   const [menu] = useState(() => createMenuController<SlideMenuPayload>())
+  const [deletingSlide, setDeletingSlide] = useState<SlideMenuPayload | null>(null)
   const [appearingSlideIds, setAppearingSlideIds] = useState<Set<string>>(
     () => new Set(),
   )
@@ -121,7 +130,7 @@ export const SlideRail = memo(function SlideRail({
       if (!payload) return
 
       if (action === 'duplicate') duplicate(payload.id)
-      if (action === 'delete') remove(payload.id)
+      if (action === 'delete') setDeletingSlide(payload)
       if (action === 'move-up') reorderSlide(payload.id, payload.index - 1)
       if (action === 'move-down') reorderSlide(payload.id, payload.index + 1)
     },
@@ -208,6 +217,38 @@ export const SlideRail = memo(function SlideRail({
           )}
         </MenuContent>
       </Menu>
+      <AlertDialog
+        open={deletingSlide !== null}
+        onOpenChange={(open, details) => {
+          const target = deletingSlide
+          if (open) return
+          setDeletingSlide(null)
+          if (target && details.returnValue === 'confirm') remove(target.id)
+        }}
+      >
+        <AlertDialogBackdrop className="fixed inset-0 z-40 bg-black/30" />
+        <AlertDialogContent className="fixed left-1/2 top-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl border border-border bg-surface p-5 text-foreground shadow-xl">
+          <div className="space-y-1.5">
+            <AlertDialogTitle className="text-base font-semibold">
+              Delete “{deletingSlide?.title}”?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-foreground-muted">
+              This permanently removes the slide from this presentation.
+            </AlertDialogDescription>
+          </div>
+          <div className="flex justify-end gap-2">
+            <AlertDialogClose render={<Button variant="outline" />}>
+              Cancel
+            </AlertDialogClose>
+            <AlertDialogClose
+              value="confirm"
+              render={<Button className="bg-accent-strong hover:bg-accent" />}
+            >
+              Delete slide
+            </AlertDialogClose>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
       <p id={helpId} className="sr-only">
         Drag a slide to change its position. Right-click a slide for actions. With the
         keyboard, focus a slide and use the arrow keys to move it.

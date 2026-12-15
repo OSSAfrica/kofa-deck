@@ -517,6 +517,8 @@ function worldToParent(entry: NodeEntry, point: { x: number; y: number }) {
 const isLineNode = (node: SceneNode) =>
   node.type === 'shape' && node.geometry === 'line'
 
+const MULTI_SELECTION_FRAME_ID = '__kofa_multi_selection_frame__'
+
 /** A line only gets longer or shorter, from a round handle at each end, as in Pitch. */
 const LINE_HANDLES = [
   {
@@ -1461,11 +1463,24 @@ export function WorkspaceEditor({
   const appearTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   /** Rotation and rotated-resize drags (canvas): one undo step each. */
-  const rotateGesture = useRef<{
-    nodeId: string
-    world: number
-    parent: number
-  } | null>(null)
+  const rotateGesture = useRef<
+    | {
+        kind: 'node'
+        nodeId: string
+        world: number
+        parent: number
+      }
+    | {
+        kind: 'selection'
+        center: { x: number; y: number }
+        nodes: Array<{
+          id: string
+          center: { x: number; y: number }
+          world: number
+        }>
+      }
+    | null
+  >(null)
   const frameGesture = useRef<{
     nodeId: string
     handle: FrameHandle
@@ -2362,13 +2377,22 @@ export function WorkspaceEditor({
     [nodes, slide.root],
   )
   const visibleEntries = useMemo(() => entries.filter(isEffectivelyVisible), [entries])
-  const boxes = useMemo(
-    () =>
-      Object.fromEntries(
-        visibleEntries.map((entry) => [entry.node.id, worldFrame(entry)]),
-      ),
-    [visibleEntries],
-  )
+  const boxes = useMemo(() => {
+    const result = Object.fromEntries(
+      visibleEntries.map((entry) => [entry.node.id, worldFrame(entry)]),
+    )
+    const transformable =
+      selectionEntries.length > 1 &&
+      selectionEntries.every((entry) => !isEffectivelyLocked(entry))
+    const bounds = transformable
+      ? selectionBounds(
+          slide.root,
+          selectionEntries.map((entry) => entry.node.id),
+        )
+      : null
+    if (bounds) result[MULTI_SELECTION_FRAME_ID] = bounds
+    return result
+  }, [selectionEntries, slide.root, visibleEntries])
   const lockedIds = useMemo(
     () => visibleEntries.filter(isEffectivelyLocked).map((entry) => entry.node.id),
     [visibleEntries],
@@ -2920,9 +2944,31 @@ export function WorkspaceEditor({
     editGroup.current = false
     const parent = parentRotation(entry)
     rotateGesture.current = {
+      kind: 'node',
       nodeId: entry.node.id,
       parent,
       world: parent + entry.node.transform.rotation,
+    }
+  }
+
+  const startSelectionRotate = () => {
+    const bounds = selectionBounds(slide.root, selectedNodeIds)
+    if (!bounds) return
+    editGroup.current = false
+    rotateGesture.current = {
+      kind: 'selection',
+      center: { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
+      nodes: selectionEntries.map((entry) => {
+        const nodeBounds = worldBounds(entry)
+        return {
+          id: entry.node.id,
+          center: {
+            x: nodeBounds.x + nodeBounds.width / 2,
+            y: nodeBounds.y + nodeBounds.height / 2,
+          },
+          world: parentRotation(entry) + entry.node.transform.rotation,
+        }
+      }),
     }
   }
 
@@ -2933,6 +2979,53 @@ export function WorkspaceEditor({
   ) => {
     const gesture = rotateGesture.current
     if (!gesture) return
+    if (gesture.kind === 'selection') {
+      let delta: number
+      if ('step' in change) {
+        delta = change.step
+      } else {
+        const initial = gesture.nodes[0]?.world ?? 0
+        delta = normalizeAngle(
+          snapRotation(initial + change.swept, { shift: change.shift }) - initial,
+        )
+        setRotationBadge({
+          angle: normalizeAngle(initial + delta),
+          x: change.pointer.x,
+          y: change.pointer.y,
+        })
+      }
+      commitEdit((current) => {
+        let updated = current
+        for (const node of gesture.nodes) {
+          const currentSlide = updated.slides.find((item) => item.id === slide.id)
+          const entry = currentSlide ? findNode(currentSlide.root, node.id) : undefined
+          if (!entry) continue
+          const offset = rotateVector(
+            {
+              x: node.center.x - gesture.center.x,
+              y: node.center.y - gesture.center.y,
+            },
+            delta,
+          )
+          const center = {
+            x: gesture.center.x + offset.x,
+            y: gesture.center.y + offset.y,
+          }
+          const localCenter = worldToParent(entry, center)
+          updated = updateNodeDeep(updated, node.id, (currentNode) => ({
+            ...currentNode,
+            transform: {
+              ...currentNode.transform,
+              x: localCenter.x - currentNode.transform.width / 2,
+              y: localCenter.y - currentNode.transform.height / 2,
+              rotation: normalizeAngle(node.world + delta - parentRotation(entry)),
+            },
+          }))
+        }
+        return updated
+      })
+      return
+    }
     if ('step' in change) {
       setWorldRotation(gesture.nodeId, gesture.parent, gesture.world + change.step)
       return
@@ -3152,6 +3245,64 @@ export function WorkspaceEditor({
 
   const updateNodeBoxes = (nextBoxes: typeof boxes) => {
     setDragDraft(null)
+    const previousFrame = boxes[MULTI_SELECTION_FRAME_ID]
+    const nextFrame = nextBoxes[MULTI_SELECTION_FRAME_ID]
+    if (
+      previousFrame &&
+      nextFrame &&
+      (previousFrame.x !== nextFrame.x ||
+        previousFrame.y !== nextFrame.y ||
+        previousFrame.width !== nextFrame.width ||
+        previousFrame.height !== nextFrame.height)
+    ) {
+      const scaleX = nextFrame.width / previousFrame.width
+      const scaleY = nextFrame.height / previousFrame.height
+      commitDocument((current) => {
+        let updated = current
+        for (const id of selectedNodeIds) {
+          const currentSlide = updated.slides.find((item) => item.id === slide.id)
+          const entry = currentSlide ? findNode(currentSlide.root, id) : undefined
+          if (!entry || isEffectivelyLocked(entry)) continue
+          const bounds = worldBounds(entry)
+          const center = {
+            x: bounds.x + bounds.width / 2,
+            y: bounds.y + bounds.height / 2,
+          }
+          const nextCenter = {
+            x:
+              nextFrame.x +
+              ((center.x - previousFrame.x) / previousFrame.width) * nextFrame.width,
+            y:
+              nextFrame.y +
+              ((center.y - previousFrame.y) / previousFrame.height) * nextFrame.height,
+          }
+          const size = {
+            width: Math.max(1, entry.node.transform.width * scaleX),
+            height: Math.max(1, entry.node.transform.height * scaleY),
+          }
+          updated =
+            entry.node.type === 'group'
+              ? resizeGroup(updated, id, size)
+              : resizeNode(updated, id, size)
+          const resizedEntry = findNode(
+            updated.slides.find((item) => item.id === slide.id)!.root,
+            id,
+          )
+          if (!resizedEntry) continue
+          const localCenter = worldToParent(resizedEntry, nextCenter)
+          updated = updateNodeDeep(updated, id, (node) => ({
+            ...node,
+            transform: {
+              ...node.transform,
+              x: localCenter.x - node.transform.width / 2,
+              y: localCenter.y - node.transform.height / 2,
+            },
+          }))
+        }
+        return updated
+      })
+      return
+    }
     const change = boxesChange(nextBoxes)
     if (change) commitDocument(change)
   }
@@ -4236,6 +4387,44 @@ export function WorkspaceEditor({
                                           </CanvasBox>
                                         )
                                       })}
+                                      {selectionEntries.length > 1 &&
+                                      boxes[MULTI_SELECTION_FRAME_ID] &&
+                                      !editingTextId &&
+                                      !editingCell &&
+                                      !croppingImageId &&
+                                      !previewFrame ? (
+                                        <div
+                                          data-selection-frame
+                                          aria-label={`${selectionEntries.length} selected elements`}
+                                          className="pointer-events-none absolute z-20 border-[length:calc(1px/var(--canvas-zoom,1))] border-accent"
+                                          style={boxes[MULTI_SELECTION_FRAME_ID]}
+                                        >
+                                          <RotateZones
+                                            name="selection"
+                                            rotation={0}
+                                            zoom={viewport.zoom}
+                                            onStart={startSelectionRotate}
+                                            onRotate={applyRotate}
+                                            onEnd={endRotate}
+                                          />
+                                          {RESIZE_HANDLES.map(
+                                            ({ edge, label, position }) => (
+                                              <CanvasHandle
+                                                key={edge}
+                                                id={`${MULTI_SELECTION_FRAME_ID}-${edge}`}
+                                                targetId={MULTI_SELECTION_FRAME_ID}
+                                                edge={edge}
+                                                aria-label={`Resize selection from the ${label}`}
+                                                title="Hold Shift to keep proportions. Hold Option, Control or Command to resize from the center."
+                                                className={`canvas-resize-target pointer-events-auto absolute z-10 ${position}`}
+                                                style={{
+                                                  scale: `${1 / Math.max(viewport.zoom, 0.05)}`,
+                                                }}
+                                              />
+                                            ),
+                                          )}
+                                        </div>
+                                      ) : null}
                                       {dragDraft && dragDraft.guides.length > 0 ? (
                                         <svg
                                           aria-hidden
