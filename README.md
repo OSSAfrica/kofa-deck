@@ -18,7 +18,8 @@ Kofa Deck aims for the creative polish of Pitch, the precision of Figma and the 
   - editable tables with auto-growing rows and a resizable data editor;
   - live moving and resizing, and Pitch-style zoom (Fit slide, zoom in and out, 50/100/200%);
   - nested groups, undo and redo, and a right-click menu;
-  - Design, Layers, Animate and Transition panels on resizable sidebars. Each is simple by default, with exact controls behind an Advanced switch.
+  - Design, Styles, Layers, Animate and Transition panels on resizable sidebars. Each is simple by default, with exact controls behind an Advanced switch.
+- **Styles:** apply a style across every slide, browse categorized presets, create a new black-and-white style, or make a copy of a preset and customize its colors and fonts. Inspect the style tokens, preview them with text, charts and tables, rotate the palette, and undo or revert changes. Custom styles are saved in this browser's style library.
 - **Element animations:** each element can have an entrance and an exit, at Slow, Normal or Fast. Choosing one plays it on the canvas, and the Order list can be dragged to change when each plays.
   - **Enter:** Instant, Fade in, Slide up, down, left or right, Grow and Shrink.
   - **Exit:** the same set, leaving instead of arriving.
@@ -63,7 +64,7 @@ Offline support registers only in production builds, so try it with `build` and 
 A pnpm workspace (no Turborepo):
 
 - **`packages/engine`** (`@kofa/engine`): the platform-independent core, with no React, DOM or storage. It covers:
-  - the versioned document model (schema 14: nested groups, styled text and lists, solid and gradient fills, shapes and sticky notes, images with crop settings, editable charts and tables, animation timelines and per-slide transitions);
+  - the versioned document model (schema 18: presentation-wide style tokens, responsive stack and grid rules, nested groups, styled text and lists, solid and gradient fills, shapes and sticky notes, images with crop settings, editable charts and tables, animation timelines and per-slide transitions);
   - editing commands and undo history;
   - text layout;
   - the scene graph (world and local space, group and ungroup, hit-testing);
