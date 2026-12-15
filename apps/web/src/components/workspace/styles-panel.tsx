@@ -140,6 +140,27 @@ export function StylesPanel({
     })
   }
 
+  const createBlankStyle = () => {
+    setDraft({
+      ...structuredClone(DEFAULT_PRESENTATION_STYLE),
+      id: crypto.randomUUID(),
+      name: 'Untitled style',
+      sourcePresetId: undefined,
+      colors: {
+        background: '#ffffff',
+        surface: '#ffffff',
+        text: '#171717',
+        mutedText: '#666666',
+        accent: '#333333',
+        accentSecondary: '#777777',
+        border: '#d6d6d6',
+        link: '#222222',
+        bullet: '#555555',
+        chart: ['#171717', '#383838', '#595959', '#7a7a7a', '#a0a0a0'],
+      },
+    })
+  }
+
   const editCustomStyle = (style: PresentationStyle) => {
     setDraft(structuredClone(style))
   }
@@ -206,7 +227,7 @@ export function StylesPanel({
                   variant="outline"
                   size="sm"
                   className="h-7 gap-1 px-2 text-[10px]"
-                  onClick={() => createStyle(currentStyle)}
+                  onClick={createBlankStyle}
                 >
                   <Add size={13} weight="Outline" />
                   Create style
