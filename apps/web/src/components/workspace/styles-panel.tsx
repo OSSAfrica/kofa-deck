@@ -1,16 +1,39 @@
 'use client'
 
-import { Check, Shapes3 } from 'reicon-react'
+import { Add, Check, Copy, Edit2, Shapes3 } from 'reicon-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   colorShades,
   contrastRatio,
   copyPresentationStyle,
   DEFAULT_PRESENTATION_STYLE,
+  type PresentationStyleColors,
   type PresentationStyle,
+  type StyleCategory,
 } from '@kofa/engine'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@ui-sdk/react/dialog'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { STYLE_CATEGORIES, STYLE_PRESETS } from '@/lib/styles/presets'
+import { readStyleLibrary, writeStyleLibrary } from '@/lib/styles/library'
+
+const COLOR_TOKENS: Array<[keyof Omit<PresentationStyleColors, 'chart'>, string]> = [
+  ['background', 'Background'],
+  ['surface', 'Surface'],
+  ['text', 'Text'],
+  ['mutedText', 'Muted text'],
+  ['accent', 'Accent'],
+  ['accentSecondary', 'Supporting accent'],
+  ['border', 'Border'],
+  ['link', 'Link'],
+  ['bullet', 'Bullet points'],
+]
 
 export function StylesPanel({
   currentStyle,
@@ -27,6 +50,8 @@ export function StylesPanel({
 }) {
   const [category, setCategory] = useState<string>('all')
   const [showIntro, setShowIntro] = useState(true)
+  const [customStyles, setCustomStyles] = useState<PresentationStyle[]>([])
+  const [draft, setDraft] = useState<PresentationStyle | null>(null)
   const [previousStyle, setPreviousStyle] = useState<PresentationStyle | null>(
     revertTarget,
   )
@@ -36,6 +61,12 @@ export function StylesPanel({
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(
     selected?.id ?? null,
   )
+  useEffect(() => setCustomStyles(readStyleLibrary()), [])
+  useEffect(() => {
+    if (customStyles.some((item) => item.id === currentStyle.id)) {
+      setSelectedPresetId(currentStyle.id)
+    }
+  }, [currentStyle.id, customStyles])
   useEffect(() => {
     try {
       if (window.localStorage.getItem('kofa/styles-intro-dismissed') === 'true') {
@@ -46,17 +77,54 @@ export function StylesPanel({
     }
   }, [])
   useEffect(() => setPreviousStyle(revertTarget), [revertTarget])
-  const chosen = STYLE_PRESETS.find((preset) => preset.id === selectedPresetId)
+  const chosen =
+    customStyles.find((item) => item.id === selectedPresetId) ??
+    STYLE_PRESETS.find((preset) => preset.id === selectedPresetId)
   const presets = STYLE_PRESETS.filter(
     (preset) => category === 'all' || preset.category === category,
   )
   const style = chosen ?? currentStyle
   const ratio = contrastRatio(style.colors.text, style.colors.background)
-  const isApplied = Boolean(chosen && currentStyle.sourcePresetId === chosen.id)
+  const isCustom = Boolean(chosen && customStyles.some((item) => item.id === chosen.id))
+  const isApplied = Boolean(
+    chosen &&
+    (isCustom
+      ? currentStyle.id === chosen.id
+      : currentStyle.sourcePresetId === chosen.id),
+  )
 
   const apply = (preset: PresentationStyle) => {
     setPreviousStyle(currentStyle)
     onApply(copyPresentationStyle(preset, crypto.randomUUID()))
+  }
+
+  const applyCustom = (customStyle: PresentationStyle) => {
+    setSelectedPresetId(customStyle.id)
+    setPreviousStyle(currentStyle)
+    onApply(customStyle)
+  }
+
+  const saveCustomStyle = () => {
+    if (!draft?.name.trim()) return
+    const saved = { ...draft, name: draft.name.trim() }
+    const next = [saved, ...customStyles.filter((item) => item.id !== saved.id)]
+    setCustomStyles(next)
+    writeStyleLibrary(next)
+    setSelectedPresetId(saved.id)
+    setPreviousStyle(currentStyle)
+    onApply(saved)
+    setDraft(null)
+  }
+
+  const createStyle = (source: PresentationStyle) => {
+    setDraft({
+      ...copyPresentationStyle(source, crypto.randomUUID()),
+      name: `${source.name} copy`,
+    })
+  }
+
+  const editCustomStyle = (style: PresentationStyle) => {
+    setDraft(structuredClone(style))
   }
 
   const dismissIntro = () => {
@@ -69,207 +137,337 @@ export function StylesPanel({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="space-y-5 p-4">
-          {showIntro ? (
-            <section className="space-y-3" aria-labelledby="current-style-heading">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
-                    Current style
-                  </p>
-                  <h3
-                    id="current-style-heading"
-                    className="truncate text-sm font-semibold"
+    <>
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="space-y-5 p-4">
+            {showIntro ? (
+              <section className="space-y-3" aria-labelledby="current-style-heading">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground-muted">
+                      Current style
+                    </p>
+                    <h3
+                      id="current-style-heading"
+                      className="truncate text-sm font-semibold"
+                    >
+                      {currentStyle.name}
+                    </h3>
+                  </div>
+                  <Shapes3
+                    size={17}
+                    weight="Outline"
+                    className="shrink-0 text-foreground-muted"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 shrink-0 px-2 text-[10px]"
+                    aria-label="Dismiss style introduction"
+                    onClick={dismissIntro}
                   >
-                    {currentStyle.name}
-                  </h3>
+                    Dismiss
+                  </Button>
                 </div>
-                <Shapes3
-                  size={17}
-                  weight="Outline"
-                  className="shrink-0 text-foreground-muted"
-                />
+                <PalettePreview style={currentStyle} />
+                <p className="text-xs leading-relaxed text-foreground-muted">
+                  Choosing a style updates colors and typography across every slide.
+                  Undo or Revert to return to the previous look.
+                </p>
+              </section>
+            ) : null}
+
+            <section className="space-y-3" aria-labelledby="style-presets-heading">
+              <div className="flex items-center justify-between">
+                <h3 id="style-presets-heading" className="text-xs font-semibold">
+                  Browse styles
+                </h3>
                 <Button
                   type="button"
+                  variant="outline"
                   size="sm"
-                  variant="ghost"
-                  className="h-7 shrink-0 px-2 text-[10px]"
-                  aria-label="Dismiss style introduction"
-                  onClick={dismissIntro}
+                  className="h-7 gap-1 px-2 text-[10px]"
+                  onClick={() => createStyle(currentStyle)}
                 >
-                  Dismiss
+                  <Add size={13} weight="Outline" />
+                  Create style
                 </Button>
               </div>
-              <PalettePreview style={currentStyle} />
-              <p className="text-xs leading-relaxed text-foreground-muted">
-                Choosing a style updates colors and typography across every slide. Undo
-                or Revert to return to the previous look.
-              </p>
-            </section>
-          ) : null}
-
-          <section className="space-y-3" aria-labelledby="style-presets-heading">
-            <div className="flex items-center justify-between">
-              <h3 id="style-presets-heading" className="text-xs font-semibold">
-                Browse styles
-              </h3>
-              <span className="text-[10px] text-foreground-muted">
-                {STYLE_PRESETS.length} presets
-              </span>
-            </div>
-            <div
-              className="flex flex-wrap gap-1.5"
-              aria-label="Filter styles by category"
-            >
-              <CategoryButton
-                active={category === 'all'}
-                onClick={() => setCategory('all')}
+              <div
+                className="flex flex-wrap gap-1.5"
+                aria-label="Filter styles by category"
               >
-                All
-              </CategoryButton>
-              {STYLE_CATEGORIES.map((item) => (
                 <CategoryButton
-                  key={item.id}
-                  active={category === item.id}
-                  onClick={() => setCategory(item.id)}
+                  active={category === 'all'}
+                  onClick={() => setCategory('all')}
                 >
-                  {item.label}
+                  All
                 </CategoryButton>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {presets.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  aria-pressed={selectedPresetId === preset.id}
-                  onClick={() => {
-                    setSelectedPresetId(preset.id)
-                    apply(preset)
-                  }}
-                  className="group min-w-0 rounded-lg border border-border bg-surface p-2 text-left transition-colors hover:border-foreground-muted/50 aria-pressed:border-accent aria-pressed:bg-accent/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <div
-                    className="relative mb-2 flex h-14 items-end gap-1 overflow-hidden rounded-md border border-black/5 p-1.5"
-                    style={{ background: preset.colors.background }}
+                {STYLE_CATEGORIES.map((item) => (
+                  <CategoryButton
+                    key={item.id}
+                    active={category === item.id}
+                    onClick={() => setCategory(item.id)}
                   >
-                    <span
-                      className="mb-1 h-1.5 w-1/2 rounded-full"
-                      style={{ background: preset.colors.text }}
-                    />
-                    <span
-                      className="mb-1 h-1.5 w-1/4 rounded-full"
-                      style={{ background: preset.colors.accent }}
-                    />
-                    <span
-                      className="mb-1 h-1.5 w-1/5 rounded-full"
-                      style={{ background: preset.colors.accentSecondary }}
-                    />
-                    {selectedPresetId === preset.id ? (
-                      <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-accent text-white">
-                        <Check size={12} weight="Filled" />
-                      </span>
-                    ) : null}
-                  </div>
-                  <span className="block truncate text-[11px] font-medium">
-                    {preset.name}
-                  </span>
-                  <span
-                    className="mt-1 flex gap-1"
-                    aria-label={`${preset.name} colors`}
-                  >
-                    {preset.colors.chart.slice(0, 5).map((color) => (
-                      <span
-                        key={color}
-                        className="size-2.5 rounded-full"
-                        style={{ background: color }}
-                      />
-                    ))}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section
-            className="space-y-3 rounded-lg border border-border bg-surface-muted/40 p-3"
-            aria-label="Selected palette guidance"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold">Color guidance</span>
-              <span
-                className={`text-[10px] font-medium ${ratio >= 4.5 ? 'text-foreground-muted' : 'text-amber-700'}`}
-              >
-                {ratio.toFixed(1)}:1 {ratio >= 4.5 ? 'text contrast' : 'check contrast'}
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              <span className="text-[10px] text-foreground-muted">Accent shades</span>
-              <div className="flex gap-1.5">
-                {colorShades(style.colors.accent).map((color) => (
-                  <span
-                    key={color}
-                    className="size-5 rounded-full border border-black/10"
-                    style={{ background: color }}
-                    title={color}
-                  />
+                    {item.label}
+                  </CategoryButton>
                 ))}
               </div>
-            </div>
-            <div className="space-y-1.5">
-              <span className="text-[10px] text-foreground-muted">
-                Supporting colors
-              </span>
-              <div className="flex gap-1.5">
-                {[style.colors.accentSecondary, ...style.colors.chart.slice(2, 5)].map(
-                  (color, index) => (
+              <div className="grid grid-cols-2 gap-2">
+                {presets.map((preset) => (
+                  <div
+                    key={preset.id}
+                    className={`min-w-0 rounded-lg border bg-surface p-2 ${selectedPresetId === preset.id ? 'border-accent' : 'border-border'}`}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={selectedPresetId === preset.id}
+                      onClick={() => {
+                        setSelectedPresetId(preset.id)
+                        apply(preset)
+                      }}
+                      className="group block w-full min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div
+                        className="relative mb-2 flex h-14 items-end gap-1 overflow-hidden rounded-md border border-black/5 p-1.5"
+                        style={{ background: preset.colors.background }}
+                      >
+                        <span
+                          className="mb-1 h-1.5 w-1/2 rounded-full"
+                          style={{ background: preset.colors.text }}
+                        />
+                        <span
+                          className="mb-1 h-1.5 w-1/4 rounded-full"
+                          style={{ background: preset.colors.accent }}
+                        />
+                        <span
+                          className="mb-1 h-1.5 w-1/5 rounded-full"
+                          style={{ background: preset.colors.accentSecondary }}
+                        />
+                        {selectedPresetId === preset.id ? (
+                          <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-accent text-white">
+                            <Check size={12} weight="Filled" />
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className="block truncate text-[11px] font-medium">
+                        {preset.name}
+                      </span>
+                      <span
+                        className="mt-1 flex gap-1"
+                        aria-label={`${preset.name} colors`}
+                      >
+                        {preset.colors.chart.slice(0, 5).map((color) => (
+                          <span
+                            key={color}
+                            className="size-2.5 rounded-full"
+                            style={{ background: color }}
+                          />
+                        ))}
+                      </span>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="mt-1 h-7 w-full gap-1 px-1 text-[10px]"
+                      onClick={() => createStyle(preset)}
+                    >
+                      <Copy size={12} weight="Outline" />
+                      Customize a copy
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {customStyles.length > 0 ? (
+              <section className="space-y-3" aria-labelledby="my-styles-heading">
+                <div className="flex items-center justify-between">
+                  <h3 id="my-styles-heading" className="text-xs font-semibold">
+                    My styles
+                  </h3>
+                  <span className="text-[10px] text-foreground-muted">
+                    {customStyles.length} saved
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {customStyles.map((customStyle) => (
+                    <div
+                      key={customStyle.id}
+                      className={`min-w-0 rounded-lg border bg-surface p-2 ${selectedPresetId === customStyle.id ? 'border-accent' : 'border-border'}`}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={selectedPresetId === customStyle.id}
+                        onClick={() => applyCustom(customStyle)}
+                        className="block w-full min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <PalettePreview style={customStyle} />
+                        <span className="mt-2 block truncate text-[11px] font-medium">
+                          {customStyle.name}
+                        </span>
+                        <span className="block text-[10px] capitalize text-foreground-muted">
+                          {customStyle.category}
+                        </span>
+                      </button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="mt-1 h-7 w-full gap-1 px-1 text-[10px]"
+                        onClick={() => editCustomStyle(customStyle)}
+                      >
+                        <Edit2 size={12} weight="Outline" />
+                        Edit style
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-full gap-1 px-1 text-[10px]"
+                        onClick={() => createStyle(customStyle)}
+                      >
+                        <Copy size={12} weight="Outline" />
+                        Make a copy
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            <section
+              className="space-y-3 rounded-lg border border-border bg-surface-muted/40 p-3"
+              aria-label="Selected palette guidance"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold">Color guidance</span>
+                <span
+                  className={`text-[10px] font-medium ${ratio >= 4.5 ? 'text-foreground-muted' : 'text-amber-700'}`}
+                >
+                  {ratio.toFixed(1)}:1{' '}
+                  {ratio >= 4.5 ? 'text contrast' : 'check contrast'}
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[10px] text-foreground-muted">Accent shades</span>
+                <div className="flex gap-1.5">
+                  {colorShades(style.colors.accent).map((color) => (
+                    <span
+                      key={color}
+                      className="size-5 rounded-full border border-black/10"
+                      style={{ background: color }}
+                      title={color}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[10px] text-foreground-muted">
+                  Supporting colors
+                </span>
+                <div className="flex gap-1.5">
+                  {[
+                    style.colors.accentSecondary,
+                    ...style.colors.chart.slice(2, 5),
+                  ].map((color, index) => (
                     <span
                       key={`${color}-${index}`}
                       className="size-5 rounded-full border border-black/10"
                       style={{ background: color }}
                       title={color}
                     />
-                  ),
-                )}
+                  ))}
+                </div>
               </div>
-            </div>
-          </section>
-        </div>
+            </section>
 
-        <div className="sticky bottom-0 z-10 border-t border-border bg-surface/95 p-4 backdrop-blur">
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              className="min-w-0 flex-1 px-2"
-              disabled={!chosen}
-              onClick={() => {
-                if (!chosen) return
-                if (isApplied) {
-                  onRevert(previousStyle ?? DEFAULT_PRESENTATION_STYLE)
-                  return
-                }
-                apply(chosen)
-              }}
-            >
-              {!chosen ? 'Choose a style' : isApplied ? 'Revert style' : 'Apply style'}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="shrink-0 px-2"
-              aria-label="Rotate style colors across the deck"
-              onClick={() => {
-                setPreviousStyle(currentStyle)
-                onRotate()
-              }}
-            >
-              Rotate colors
-            </Button>
+            <details className="rounded-lg border border-border bg-surface">
+              <summary className="cursor-pointer px-3 py-2.5 text-xs font-semibold">
+                View style tokens
+              </summary>
+              <div className="space-y-2 border-t border-border p-3">
+                {COLOR_TOKENS.map(([key, label]) => (
+                  <TokenValue key={key} label={label} value={style.colors[key]} />
+                ))}
+                {style.colors.chart.map((color, index) => (
+                  <TokenValue
+                    key={`chart-${index}`}
+                    label={`Chart ${index + 1}`}
+                    value={color}
+                  />
+                ))}
+                <div className="border-t border-border pt-2 text-[10px] text-foreground-muted">
+                  Heading: {style.typography.heading}
+                  <br />
+                  Body: {style.typography.body}
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div className="sticky bottom-0 z-10 border-t border-border bg-surface/95 p-4 backdrop-blur">
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                className="min-w-0 flex-1 px-2"
+                disabled={!chosen}
+                onClick={() => {
+                  if (!chosen) return
+                  if (isApplied) {
+                    onRevert(previousStyle ?? DEFAULT_PRESENTATION_STYLE)
+                    return
+                  }
+                  apply(chosen)
+                }}
+              >
+                {!chosen
+                  ? 'Choose a style'
+                  : isApplied
+                    ? 'Revert style'
+                    : 'Apply style'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0 px-2"
+                aria-label="Rotate style colors across the deck"
+                onClick={() => {
+                  setPreviousStyle(currentStyle)
+                  onRotate()
+                }}
+              >
+                Rotate colors
+              </Button>
+            </div>
           </div>
         </div>
       </div>
+      <StyleBuilderDialog
+        style={draft}
+        onChange={setDraft}
+        onClose={() => setDraft(null)}
+        onSave={saveCustomStyle}
+      />
+    </>
+  )
+}
+
+function TokenValue({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
+      <span className="truncate text-foreground-muted">{label}</span>
+      <span className="flex shrink-0 items-center gap-1.5 font-mono">
+        <span
+          aria-hidden
+          className="size-3 rounded-full border border-black/10"
+          style={{ background: value }}
+        />
+        {value.toUpperCase()}
+      </span>
     </div>
   )
 }
@@ -313,6 +511,252 @@ function PalettePreview({ style }: { style: PresentationStyle }) {
         />
       </div>
     </div>
+  )
+}
+
+function StyleBuilderDialog({
+  style,
+  onChange,
+  onClose,
+  onSave,
+}: {
+  style: PresentationStyle | null
+  onChange: (style: PresentationStyle | null) => void
+  onClose: () => void
+  onSave: () => void
+}) {
+  const updateColor = (
+    key: keyof Omit<PresentationStyleColors, 'chart'>,
+    value: string,
+  ) => {
+    if (!style) return
+    onChange({ ...style, colors: { ...style.colors, [key]: value } })
+  }
+
+  return (
+    <Dialog
+      open={style !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogBackdrop className="fixed inset-0 z-[90] bg-black/35 backdrop-blur-[2px]" />
+      {style ? (
+        <DialogContent className="fixed left-1/2 top-1/2 z-[91] flex h-[min(92vh,900px)] w-[min(1200px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-2xl">
+          <header className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3">
+            <div>
+              <DialogTitle className="text-sm font-semibold">
+                {style.sourcePresetId ? 'Customize style' : 'Create a style'}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-foreground-muted">
+                Edit named design tokens. Presets stay unchanged when you customize a
+                copy.
+              </DialogDescription>
+            </div>
+          </header>
+          <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_370px]">
+            <div
+              className="hidden min-h-0 overflow-auto p-8 md:block"
+              style={{ background: style.colors.background }}
+            >
+              <div
+                className="mx-auto max-w-3xl space-y-0 overflow-hidden rounded-xl border shadow-sm"
+                style={{
+                  borderColor: style.colors.border,
+                  background: style.colors.surface,
+                }}
+              >
+                <div
+                  className="border-b p-8"
+                  style={{ borderColor: style.colors.border }}
+                >
+                  <h1
+                    className="text-4xl font-bold"
+                    style={{
+                      color: style.colors.text,
+                      fontFamily: style.typography.heading,
+                    }}
+                  >
+                    This is a title
+                  </h1>
+                </div>
+                <div
+                  className="border-b p-8"
+                  style={{ borderColor: style.colors.border }}
+                >
+                  <h2
+                    className="text-2xl font-semibold"
+                    style={{
+                      color: style.colors.text,
+                      fontFamily: style.typography.heading,
+                    }}
+                  >
+                    This is a headline
+                  </h2>
+                </div>
+                <div className="space-y-4 p-8">
+                  <p
+                    className="text-sm leading-relaxed"
+                    style={{
+                      color: style.colors.mutedText,
+                      fontFamily: style.typography.body,
+                    }}
+                  >
+                    Preview how your colors and fonts work together across titles, body
+                    copy, links, and supporting accents.
+                  </p>
+                  <span
+                    className="underline underline-offset-2"
+                    style={{ color: style.colors.link }}
+                  >
+                    This is a link
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {style.colors.chart.map((color, index) => (
+                      <span
+                        key={`${color}-${index}`}
+                        className="size-8 rounded-full border border-black/10"
+                        style={{ background: color }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="min-h-0 overflow-y-auto border-l border-border">
+              <div className="space-y-5 p-5">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold" htmlFor="style-name">
+                    Name
+                  </label>
+                  <Input
+                    id="style-name"
+                    value={style.name}
+                    placeholder="Enter your style name"
+                    onChange={(event) =>
+                      onChange({ ...style, name: event.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold" htmlFor="style-category">
+                    Category
+                  </label>
+                  <select
+                    id="style-category"
+                    value={style.category}
+                    onChange={(event) =>
+                      onChange({
+                        ...style,
+                        category: event.target.value as StyleCategory,
+                      })
+                    }
+                    className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm"
+                  >
+                    {STYLE_CATEGORIES.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <section className="space-y-3">
+                  <h3 className="text-xs font-semibold">Style colors</h3>
+                  {COLOR_TOKENS.map(([key, label]) => (
+                    <label
+                      key={key}
+                      className="flex items-center justify-between gap-3 text-xs"
+                    >
+                      <span>{label}</span>
+                      <span className="flex items-center gap-2">
+                        <code className="font-mono text-[10px] text-foreground-muted">
+                          {style.colors[key].toUpperCase()}
+                        </code>
+                        <input
+                          aria-label={`${label} color`}
+                          type="color"
+                          value={style.colors[key]}
+                          onChange={(event) => updateColor(key, event.target.value)}
+                          className="size-9 cursor-pointer rounded-md border border-border bg-background p-1"
+                        />
+                      </span>
+                    </label>
+                  ))}
+                  <div className="space-y-2 border-t border-border pt-3">
+                    <h4 className="text-xs font-semibold">Chart colors</h4>
+                    {style.colors.chart.map((color, index) => (
+                      <label
+                        key={`chart-${index}`}
+                        className="flex items-center justify-between gap-3 text-xs"
+                      >
+                        <span>Chart color {index + 1}</span>
+                        <span className="flex items-center gap-2">
+                          <code className="font-mono text-[10px] text-foreground-muted">
+                            {color.toUpperCase()}
+                          </code>
+                          <input
+                            aria-label={`Chart color ${index + 1}`}
+                            type="color"
+                            value={color}
+                            onChange={(event) => {
+                              const chart = [...style.colors.chart]
+                              chart[index] = event.target.value
+                              onChange({
+                                ...style,
+                                colors: { ...style.colors, chart },
+                              })
+                            }}
+                            className="size-9 cursor-pointer rounded-md border border-border bg-background p-1"
+                          />
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+                <section className="space-y-3 border-t border-border pt-4">
+                  <h3 className="text-xs font-semibold">Style fonts</h3>
+                  <label className="grid gap-1.5 text-xs">
+                    Heading font
+                    <Input
+                      value={style.typography.heading}
+                      onChange={(event) =>
+                        onChange({
+                          ...style,
+                          typography: {
+                            ...style.typography,
+                            heading: event.target.value,
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="grid gap-1.5 text-xs">
+                    Body font
+                    <Input
+                      value={style.typography.body}
+                      onChange={(event) =>
+                        onChange({
+                          ...style,
+                          typography: { ...style.typography, body: event.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                </section>
+              </div>
+            </div>
+          </div>
+          <footer className="flex shrink-0 justify-end gap-2 border-t border-border p-3">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={!style.name.trim()} onClick={onSave}>
+              Save style
+            </Button>
+          </footer>
+        </DialogContent>
+      ) : null}
+    </Dialog>
   )
 }
 
