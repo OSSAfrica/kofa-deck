@@ -530,7 +530,7 @@ function FontTokenSelect({
       <SelectTrigger aria-label={label} className="h-9 w-full text-xs">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className="z-[110]">
         {!selectedFont ? (
           <>
             <SelectGroup>
@@ -926,7 +926,7 @@ function StyleBuilderDialog({
                     <SelectTrigger id="style-category" aria-label="Style category">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="z-[110]">
                       {STYLE_CATEGORIES.map((category) => (
                         <SelectItem key={category.id} value={category.id}>
                           {category.label}
