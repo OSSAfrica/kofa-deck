@@ -66,9 +66,7 @@ export function Field({
 }) {
   return (
     <div className={cn('grid min-w-0 gap-1.5', className)}>
-      <span className="text-[11px] font-medium text-foreground-muted">
-        {label}
-      </span>
+      <span className="text-[11px] font-medium text-foreground-muted">{label}</span>
       {children}
     </div>
   )

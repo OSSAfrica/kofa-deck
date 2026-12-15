@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { ChartNode, ChartValueFormat } from '@kofa/engine'
+import { Maximize, Minimize, Trash } from 'reicon-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -27,11 +28,13 @@ export function ChartDataPanel({
   onChange,
   onClose,
   onToggleMaximize,
+  closing,
 }: {
   node: ChartNode
   onChange: (node: ChartNode) => void
   onClose: () => void
   onToggleMaximize: (maximized: boolean) => void
+  closing: boolean
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const dockRef = useRef<HTMLElement>(null)
@@ -64,7 +67,10 @@ export function ChartDataPanel({
     <section
       ref={dockRef}
       aria-label="Chart data editor"
-      className="flex h-full min-h-0 flex-col bg-surface"
+      aria-hidden={closing}
+      inert={closing}
+      data-dock-closing={closing ? '' : undefined}
+      className="kd-dock-surface flex h-full min-h-0 flex-col bg-surface"
     >
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
         <h2 className="text-sm font-semibold">Edit data</h2>
@@ -107,15 +113,22 @@ export function ChartDataPanel({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
+            aria-label={maximized ? 'Restore chart data height' : 'Expand chart data'}
+            title={maximized ? 'Restore chart data height' : 'Expand chart data'}
             aria-pressed={maximized}
             onClick={() => {
               const next = !maximized
               setMaximized(next)
               onToggleMaximize(next)
             }}
+            className="size-8 text-foreground-muted"
           >
-            {maximized ? 'Restore' : 'Maximize'}
+            {maximized ? (
+              <Minimize size={15} aria-hidden />
+            ) : (
+              <Maximize size={15} aria-hidden />
+            )}
           </Button>
           <Button
             type="button"
@@ -130,19 +143,50 @@ export function ChartDataPanel({
           </Button>
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div
+        role="region"
+        aria-label="Chart data table"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return
+
+          const scrollDeltas: Record<string, [number, number]> = {
+            ArrowDown: [0, 40],
+            ArrowLeft: [-40, 0],
+            ArrowRight: [40, 0],
+            ArrowUp: [0, -40],
+          }
+          const delta = scrollDeltas[event.key]
+          if (!delta) return
+
+          event.preventDefault()
+          event.stopPropagation()
+          event.currentTarget.scrollBy({ left: delta[0], top: delta[1] })
+        }}
+        className="min-h-0 flex-1 overflow-auto"
+      >
         <table className="w-full min-w-170 border-collapse text-left text-xs">
+          <caption className="sr-only">
+            {node.title ? `${node.title} chart data` : 'Chart data'}
+          </caption>
           <thead className="sticky top-0 z-10 bg-surface-muted text-foreground-muted">
             <tr>
-              <th className="w-10 border-b border-r border-border px-2 py-2 text-center font-normal">
+              <th
+                scope="col"
+                className="w-10 border-b border-r border-border px-2 py-2 text-center font-normal"
+              >
                 #
               </th>
-              <th className="min-w-48 border-b border-r border-border px-3 py-2 font-medium">
+              <th
+                scope="col"
+                className="min-w-48 border-b border-r border-border px-3 py-2 font-medium"
+              >
                 Categories
               </th>
               {node.series.map((series) => (
                 <th
                   key={series.id}
+                  scope="col"
                   className="min-w-52 border-b border-r border-border px-3 py-1.5 font-medium"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -172,10 +216,31 @@ export function ChartDataPanel({
                         })
                       }
                     />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove ${series.name} series`}
+                      title={
+                        node.series.length === 1
+                          ? 'A chart needs at least one series'
+                          : `Remove ${series.name} series`
+                      }
+                      disabled={node.series.length === 1}
+                      className="size-7 shrink-0 text-foreground-faint hover:text-destructive"
+                      onClick={() =>
+                        update({
+                          series: node.series.filter((item) => item.id !== series.id),
+                        })
+                      }
+                    >
+                      <Trash size={14} aria-hidden />
+                    </Button>
                   </div>
                 </th>
               ))}
-              <th className="w-12 border-b border-border px-2">
+              <th scope="col" className="w-12 border-b border-border px-2">
+                <span className="sr-only">Series actions</span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -205,11 +270,11 @@ export function ChartDataPanel({
           </thead>
           <tbody>
             {node.categories.map((category, index) => (
-              <tr
-                key={`${index}-${category}`}
-                className="group border-b border-border"
-              >
-                <th className="border-r border-border px-2 py-1 text-center font-normal text-foreground-muted">
+              <tr key={`${index}-${category}`} className="group border-b border-border">
+                <th
+                  scope="row"
+                  className="border-r border-border px-2 py-1 text-center font-normal text-foreground-muted"
+                >
                   {index + 1}
                 </th>
                 <td className="border-r border-border p-1">

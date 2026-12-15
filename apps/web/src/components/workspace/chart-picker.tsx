@@ -386,9 +386,7 @@ export function ChartPicker({
           Choose a chart style or import chart data from a CSV file.
         </DialogDescription>
         <aside className="flex min-h-0 flex-col border-r border-border p-3">
-          <p className="px-2 py-2 text-xs font-medium text-foreground-muted">
-            Charts
-          </p>
+          <p className="px-2 py-2 text-xs font-medium text-foreground-muted">Charts</p>
           <Button
             variant="ghost"
             className="justify-start gap-2.5 bg-surface-muted font-medium"

@@ -166,9 +166,7 @@ function Item({
       <MenuItemIcon
         className={cn(
           'grid size-4 shrink-0 place-items-center',
-          destructive
-            ? 'text-accent-strong'
-            : 'text-foreground-muted',
+          destructive ? 'text-accent-strong' : 'text-foreground-muted',
         )}
       >
         <Icon size={15} weight="Outline" />

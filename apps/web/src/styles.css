@@ -96,6 +96,45 @@
   -webkit-user-select: none;
 }
 
+.canvas-resize-target {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+
+.canvas-resize-target::before {
+  width: 12px;
+  height: 12px;
+  border: 1px solid white;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+  content: '';
+}
+
+.canvas-resize-target--line::before {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: white;
+}
+
+.canvas-resize-target:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .canvas-resize-target {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -268,9 +307,117 @@ a:focus-visible {
   animation: kd-fade-in 150ms var(--ease-out);
 }
 
+.kd-dock-surface {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+.kd-dock-surface[data-dock-closing] {
+  opacity: 0;
+  transform: translateY(100%);
+  transition:
+    opacity 120ms var(--ease-in-out),
+    transform 120ms var(--ease-in-out);
+  pointer-events: none;
+}
+@starting-style {
+  .kd-dock-surface {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.kd-sidebar-shell {
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+.kd-sidebar-shell[data-dock-closing] {
+  opacity: 1;
+  transform: translateX(100%);
+  transition:
+    transform 150ms var(--ease-in-out);
+  pointer-events: none;
+}
+.kd-sidebar-shell > div {
+  opacity: 1;
+  transition: opacity 60ms var(--ease-out);
+}
+.kd-sidebar-shell[data-dock-closing] > div {
+  opacity: 0;
+  transition-delay: 90ms;
+}
+@starting-style {
+  .kd-sidebar-shell {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+.kd-sidebar-panel {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+.kd-sidebar-panel[data-panel-phase='exit'] {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition-duration: 100ms;
+  pointer-events: none;
+}
+@starting-style {
+  .kd-sidebar-panel[data-panel-phase='enter'] {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  .kd-sidebar-panel[data-panel-phase='exit'] {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kd-animate-phase-panel {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+.kd-animate-phase-panel[data-starting-style],
+.kd-animate-phase-panel[data-ending-style] {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kd-dock-surface,
+  .kd-sidebar-shell,
+  .kd-sidebar-panel,
+  .kd-animate-phase-panel {
+    transform: none;
+    transition-property: opacity;
+    transition-duration: 120ms;
+  }
+  .kd-sidebar-shell[data-dock-closing] {
+    opacity: 0;
+  }
+  .kd-sidebar-shell[data-dock-closing] > div {
+    opacity: 1;
+    transition: none;
+  }
+}
+
 /* Shared selected-state track for compact segmented controls. */
 .segmented-highlight {
-  transition: transform 200ms var(--ease-in-out);
+  transition:
+    transform 200ms var(--ease-in-out),
+    opacity 120ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

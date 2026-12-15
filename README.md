@@ -99,7 +99,7 @@ Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 
 ## Roadmap
 
-Next up: finish the current P0 work—marquee selection, gradient fills, custom slide sizes and timeline scrubbing—then polish the full create-to-present flow and verify offline font and export parity. After that, expand media and chart source connections. Later: PowerPoint export, real-time collaboration, an AI collaborator inside the workspace, and desktop apps. See [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for sequencing and [`IDEA.MD`](IDEA.MD) for the longer-term direction.
+The current P0 authoring work is complete: marquee selection, timeline scrubbing, gradient fills and custom slide sizes are implemented. The create-to-present reliability pass is underway; deck creation and persistence, chart insertion, Present navigation, standard and custom slide formats, every transition variant, responsive chart resizing, gradients, PDF/image export and offline Present loading have been exercised. Typography parity between the editor, Present and export remains to verify. Then we can expand media source connections and video support. PowerPoint export, real-time collaboration, an AI collaborator and desktop apps remain longer-term work. See [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for sequencing and [`IDEA.MD`](IDEA.MD) for the longer-term direction.
 
 ## Contributing
 

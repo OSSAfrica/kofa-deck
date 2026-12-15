@@ -203,18 +203,14 @@ function Banner({
         <span
           className={cn(
             'mt-0.5 shrink-0',
-            tone === 'attention'
-              ? 'text-accent'
-              : 'text-foreground-muted',
+            tone === 'attention' ? 'text-accent' : 'text-foreground-muted',
           )}
         >
           {icon}
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-foreground">{title}</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
-            {body}
-          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">{body}</p>
           {children ? (
             <div className="mt-2.5 flex flex-wrap gap-2">{children}</div>
           ) : null}

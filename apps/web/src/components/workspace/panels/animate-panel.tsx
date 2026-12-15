@@ -39,6 +39,7 @@ import {
 } from '@kofa/engine'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -72,6 +73,8 @@ export type AnimatePanelProps = {
   onUpdateSlide: (update: (slide: Slide) => Slide) => void
   /** Selects an element on the canvas, e.g. from the Order list. */
   onSelectNode?: (nodeId: string) => void
+  showTimeline: boolean
+  onShowTimelineChange: (show: boolean) => void
 }
 
 const SPEEDS: AnimationSpeed[] = ['slow', 'normal', 'fast']
@@ -102,6 +105,8 @@ export function AnimatePanel({
   selectedNode,
   onUpdateSlide,
   onSelectNode,
+  showTimeline,
+  onShowTimelineChange,
 }: AnimatePanelProps) {
   const [phase, setPhase] = useState<AnimationPhase>('enter')
   const order = animationOrder(slide)
@@ -136,7 +141,7 @@ export function AnimatePanel({
               ))}
             </TabsList>
             {(['enter', 'exit'] as const).map((value) => (
-              <TabsPanel key={value} value={value}>
+              <TabsPanel key={value} value={value} className="kd-animate-phase-panel">
                 <ElementAnimation
                   slide={slide}
                   node={selectedNode}
@@ -166,7 +171,38 @@ export function AnimatePanel({
         }}
         onPlayAll={() => play(slide.id)}
       />
+      <TimelineSettings
+        showTimeline={showTimeline}
+        onShowTimelineChange={onShowTimelineChange}
+      />
     </div>
+  )
+}
+
+function TimelineSettings({
+  showTimeline,
+  onShowTimelineChange,
+}: {
+  showTimeline: boolean
+  onShowTimelineChange: (show: boolean) => void
+}) {
+  const [advanced, setAdvanced] = useAdvancedSection('animate.timeline-settings')
+  return (
+    <Collapsible open={advanced} onOpenChange={setAdvanced}>
+      <CollapsibleTrigger className="text-[11px] font-medium text-foreground-muted underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {advanced ? 'Hide advanced settings' : 'Advanced settings'}
+      </CollapsibleTrigger>
+      <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-(--ease-out) data-starting-style:h-0 data-ending-style:h-0">
+        <div className="flex items-center justify-between gap-3 pt-3 text-xs text-foreground-muted">
+          <span>Show animation timeline</span>
+          <Switch
+            aria-label="Show animation timeline"
+            checked={showTimeline}
+            onCheckedChange={onShowTimelineChange}
+          />
+        </div>
+      </CollapsiblePanel>
+    </Collapsible>
   )
 }
 
@@ -703,12 +739,7 @@ function OrderRow({
 /** The element on its own, scaled to fit a small tile. */
 function ElementThumbnail({ node }: { node: SceneNode | undefined }) {
   if (!node) {
-    return (
-      <span
-        aria-hidden
-        className="h-7 w-10 shrink-0 rounded bg-surface-muted"
-      />
-    )
+    return <span aria-hidden className="h-7 w-10 shrink-0 rounded bg-surface-muted" />
   }
   const { x, y, width, height } = node.transform
   const still: SceneNode = {

@@ -14,12 +14,16 @@ Turborepo.
    schema supports nested groups, local coordinates, immutable deep updates,
    world bounds and transforms, pan, zoom, grouping, reparenting and undo.
    Responsive layouts remain future work.
-3. **Typography — complete for the first editor slice.** Rich-text runs,
-   font selection, measurement-driven layout and inspector formatting are
-   implemented. Bundled fonts and export parity remain open.
-4. **Motion — complete for the first authoring slice.** Schema 3 stores
-   per-slide tracks; the workspace can author them; Present plays entry and
-   click-triggered tracks with continuity and reduced-motion support. See ADR 0009. A dedicated timeline scrubber and canvas preview remain follow-up work.
+3. **Typography — implemented; portability review remains.** Rich-text runs,
+   font selection, measurement-driven layout, inspector formatting, bundled
+   core fonts and an on-demand catalogue are implemented. Offline catalogue
+   loading and typography parity across editor, Present and export still need
+   end-to-end review.
+4. **Motion — authoring and playback implemented.** The versioned document
+   stores per-slide tracks; the workspace authors entry and exit motion; Present
+   plays click-triggered timelines with continuity and reduced-motion support.
+   The Animate panel includes timeline scrubbing and an on-canvas preview. See
+   ADRs 0009 and 0011.
 5. **Local persistence and offline use — complete for the web slice.**
    IndexedDB snapshots, schema migration, recovery, autosave, conflict
    handling and production offline loading are implemented.
@@ -64,25 +68,44 @@ and [`docs/agent-coordination.md`](docs/agent-coordination.md).
 3. The deck library (ADR 0013): a home screen with create, open, rename, duplicate, present and delete. Each deck has its own URL (`/deck/<id>`), and the sample deck appears on first run.
 4. Browser-checked end to end: Home, then a new deck, a list, an entrance and an exit, a transition, Present, and back.
 
+## Recently completed — P0 authoring
+
+- Marquee selection and canvas panning, including additive selection.
+- Scrubbable animation timelines with a live canvas preview.
+- Schema 14 solid and gradient fills for shapes, sticky notes and slide
+  backgrounds, rendered through editing, Present, thumbnails and export.
+- Deck-wide 16:9, 4:3, 9:16 and custom slide sizes, with composition fitting
+  carried through editing, Present, thumbnails and export.
+
+See ADRs 0024 and 0025 and the completion notes in
+[`docs/agent-coordination.md`](docs/agent-coordination.md).
+
 ## Next
 
-- **Complete the current P0 authoring work:** marquee selection, gradient fills,
-  custom slide sizes and timeline scrubbing. These are in progress; coordinate
-  through `docs/agent-coordination.md` before editing their files.
-- **Polish the complete create-to-present flow:** confirm the chart first-frame
-  fix in a browser, then review the sample deck, chart data editor, slide
-  transitions, and PDF/image export at desktop and narrow widths.
-- **Close portability gaps:** check bundled and downloaded font behavior in
-  offline mode and match typography between the editor, Present and PDF.
-- **Then expand the media and chart workflows:** add real import/source
-  connections and video support after the local editing and presenting flows
-  are reliable.
+- **Create-to-present reliability pass (in progress):** Modern Web Guidance
+  browser checks passed for deck creation and reload persistence, chart
+  insertion and Present rendering, keyboard navigation with reduced motion,
+  gradients, standard 16:9 / 4:3 / portrait sizing, PDF and image export, and
+  offline Present loading. At 320px the chart data table scrolls in its named,
+  keyboard-operable region without causing page overflow. Editor landmark and
+  table semantics were improved during the pass. Custom 1200×800 dimensions
+  were verified through editing, Present and PDF export. None, Fade, Push,
+  Cover and Smart move were selected in the editor and played through in
+  Present. Chart resize hit areas remain 24×24 CSS px when zoomed out and
+  44×44 for coarse pointers; a narrow-screen drag was verified. Typography
+  parity across editor/Present/export remains to verify. Fix issues found
+  along the flow.
+- **Typography portability:** confirm downloaded catalogue fonts remain
+  available offline and match between the editor, Present and export.
+- **Media workflows:** after the core flow is reliable, add real import/source
+  connections and video support.
 
-The earlier cursor, chart-catalog, and data-dock milestones are complete. Other
-recently completed work includes nested groups, images and offline asset
-storage, shapes and sticky notes, tables, snapping, clipboard and nudge
+The earlier cursor, chart-catalog, data-dock and micro-interaction milestones
+are complete. Other completed work includes nested groups, images and offline
+asset storage, shapes and sticky notes, tables, snapping, clipboard and nudge
 shortcuts, context menus, multi-selection alignment, element rotation, themes,
-and PDF/image export.
+PDF/image export, timeline scrubbing, marquee selection, gradient fills and
+custom slide sizes.
 
 ## Deferred
 

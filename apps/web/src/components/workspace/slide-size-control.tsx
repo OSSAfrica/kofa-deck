@@ -70,12 +70,10 @@ export function SlideSizeControl({
                 min={320}
                 max={7680}
                 value={draft.width}
-                onChange={(event) =>
-                  setDraft((size) => ({
-                    ...size,
-                    width: Number(event.currentTarget.value),
-                  }))
-                }
+                onChange={(event) => {
+                  const width = Number(event.currentTarget.value)
+                  setDraft((size) => ({ ...size, width }))
+                }}
                 className="h-8 text-xs tabular-nums"
               />
             </label>
@@ -87,12 +85,10 @@ export function SlideSizeControl({
                 min={320}
                 max={7680}
                 value={draft.height}
-                onChange={(event) =>
-                  setDraft((size) => ({
-                    ...size,
-                    height: Number(event.currentTarget.value),
-                  }))
-                }
+                onChange={(event) => {
+                  const height = Number(event.currentTarget.value)
+                  setDraft((size) => ({ ...size, height }))
+                }}
                 className="h-8 text-xs tabular-nums"
               />
             </label>

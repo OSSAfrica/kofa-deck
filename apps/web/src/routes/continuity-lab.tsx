@@ -182,8 +182,7 @@ function ContinuityLab() {
         </Button>
         <KofaLogo />
         <div className="text-xs text-foreground-muted">
-          Creative Engine Lab{' '}
-          <span className="px-2 text-foreground-faint">/</span>
+          Creative Engine Lab <span className="px-2 text-foreground-faint">/</span>
           <span className="text-foreground">Continuity</span>
         </div>
         <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.14em] text-foreground-faint">
@@ -292,12 +291,8 @@ function ContinuityLab() {
                   />
                 </div>
                 <span className="mt-1.5 flex gap-2 px-1 text-[10px]">
-                  <span className="font-mono text-foreground-faint">
-                    {label}
-                  </span>
-                  <span className="truncate text-foreground-muted">
-                    {slide.title}
-                  </span>
+                  <span className="font-mono text-foreground-faint">{label}</span>
+                  <span className="truncate text-foreground-muted">{slide.title}</span>
                 </span>
               </button>
             ))}
@@ -345,10 +340,7 @@ function PlanPanel({ plan, frame }: { plan: ContinuityPlan; frame: ContinuityFra
       {plan.warnings.length ? (
         <PanelSection title="Warnings" count={plan.warnings.length}>
           {plan.warnings.map((warning) => (
-            <p
-              key={warning}
-              className="text-[11px] leading-relaxed text-accent-strong"
-            >
+            <p key={warning} className="text-[11px] leading-relaxed text-accent-strong">
               {warning}
             </p>
           ))}
@@ -374,11 +366,7 @@ function PanelSection({
         <span className="font-mono text-foreground-faint">{count}</span>
       </h2>
       <div className="space-y-1">
-        {count ? (
-          children
-        ) : (
-          <p className="text-[11px] text-foreground-faint">None</p>
-        )}
+        {count ? children : <p className="text-[11px] text-foreground-faint">None</p>}
       </div>
     </section>
   )

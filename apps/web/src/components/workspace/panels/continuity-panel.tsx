@@ -142,10 +142,7 @@ export function ContinuityPanel({
       ) : (
         <ul className="space-y-2" aria-label="Smart move matches">
           {around.map((item) => (
-            <li
-              key={item.side}
-              className="rounded-md border border-border px-2.5 py-2"
-            >
+            <li key={item.side} className="rounded-md border border-border px-2.5 py-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-foreground-muted">
                   {item.side === 'previous' ? 'From' : 'To'} {item.slide.title}

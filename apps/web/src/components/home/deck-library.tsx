@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Add, More } from 'reicon-react'
+import { Add, ChevronRight, Clock, Folder, More, Search } from 'reicon-react'
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -15,8 +15,18 @@ import {
   MenuContextTrigger,
   MenuItem,
   MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
   MenuTrigger,
 } from '@ui-sdk/react/menu'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@ui-sdk/react/dialog'
 import { settledPose } from '@kofa/engine'
 import { SvgFillRect } from '@/lib/fills'
 import { SvgScene } from '@/components/editor/svg-scene'
@@ -36,6 +46,13 @@ import { formatEdited } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
 import { KofaLogo } from '@/components/brand/kofa-logo'
 import { ThemePicker } from '@/components/app/theme-picker'
+import {
+  ALL_WORKSPACES_ID,
+  loadHomeOrganization,
+  PERSONAL_WORKSPACE_ID,
+  saveHomeOrganization,
+  type HomeOrganization,
+} from '@/lib/decks/workspaces'
 
 type ReadyDeck = Extract<DeckSummary, { state: 'ready' }>
 type Library =
@@ -53,6 +70,13 @@ const newId = () => crypto.randomUUID()
 export function DeckLibrary() {
   const navigate = useNavigate()
   const [library, setLibrary] = useState<Library>({ state: 'loading' })
+  const [organization, setOrganization] = useState<HomeOrganization>({
+    workspaces: [{ id: PERSONAL_WORKSPACE_ID, name: 'Personal' }],
+    activeWorkspaceId: ALL_WORKSPACES_ID,
+    deckWorkspaceIds: {},
+  })
+  const [workspaceDraft, setWorkspaceDraft] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
   useRememberedDeckCount('decks' in library ? library.decks.length : null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ReadyDeck | null>(null)
@@ -72,6 +96,7 @@ export function DeckLibrary() {
   }, [])
 
   useEffect(() => {
+    setOrganization(loadHomeOrganization())
     void refresh()
     // Tidy away images no deck uses any more, at most once a day.
     void sweepUnusedImages()
@@ -94,11 +119,47 @@ export function DeckLibrary() {
   const open = (deckId: string) =>
     void navigate({ to: '/deck/$deckId', params: { deckId } })
 
+  const updateOrganization = (next: HomeOrganization) => {
+    setOrganization(next)
+    saveHomeOrganization(next)
+  }
+
+  const selectWorkspace = (workspaceId: string) => {
+    updateOrganization({ ...organization, activeWorkspaceId: workspaceId })
+  }
+
+  const createWorkspace = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const name = workspaceDraft?.trim()
+    if (!name) return
+    const workspace = { id: newId(), name }
+    updateOrganization({
+      ...organization,
+      workspaces: [...organization.workspaces, workspace],
+      activeWorkspaceId: workspace.id,
+    })
+    setWorkspaceDraft(null)
+  }
+
+  const assignDeck = (deckId: string, workspaceId: string) => {
+    updateOrganization({
+      ...organization,
+      deckWorkspaceIds: { ...organization.deckWorkspaceIds, [deckId]: workspaceId },
+    })
+  }
+
   const createNew = async () => {
     setProblem(null)
     try {
       const store = await getPresentationStore()
-      open(await createDeck(store, newId))
+      const deckId = await createDeck(store, newId)
+      assignDeck(
+        deckId,
+        organization.activeWorkspaceId === ALL_WORKSPACES_ID
+          ? PERSONAL_WORKSPACE_ID
+          : organization.activeWorkspaceId,
+      )
+      open(deckId)
     } catch {
       setProblem('A new deck could not be saved on this device.')
     }
@@ -115,96 +176,277 @@ export function DeckLibrary() {
       case 'rename':
         return setRenaming(deck.id)
       case 'duplicate':
-        return void run(
-          async () => duplicateDeck(await getPresentationStore(), deck, newId),
-          `“${deck.title}” could not be duplicated.`,
-        )
+        return void run(async () => {
+          const copyId = await duplicateDeck(await getPresentationStore(), deck, newId)
+          assignDeck(
+            copyId,
+            organization.deckWorkspaceIds[deck.id] ?? PERSONAL_WORKSPACE_ID,
+          )
+        }, `“${deck.title}” could not be duplicated.`)
       case 'delete':
         return setDeleting(deck)
+      default:
+        if (action.startsWith('move:')) return assignDeck(deck.id, action.slice(5))
     }
   }
 
+  const visibleDecks =
+    library.state === 'ready'
+      ? library.decks.filter((deck) => {
+          const inWorkspace =
+            organization.activeWorkspaceId === ALL_WORKSPACES_ID ||
+            (organization.deckWorkspaceIds[deck.id] ?? PERSONAL_WORKSPACE_ID) ===
+              organization.activeWorkspaceId
+          const matchesSearch = deck.title
+            .toLocaleLowerCase()
+            .includes(search.trim().toLocaleLowerCase())
+          return inWorkspace && matchesSearch
+        })
+      : []
+  const activeWorkspace = organization.workspaces.find(
+    (workspace) => workspace.id === organization.activeWorkspaceId,
+  )
+
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <header className="flex h-14 items-center border-b border-border bg-surface px-6">
-        <div className="flex items-center gap-2.5 text-sm tracking-tight">
+      <header className="flex h-16 items-center gap-4 border-b border-border bg-surface px-5 md:px-8">
+        <Link
+          to="/"
+          aria-label="Kofa Deck home"
+          className="flex items-center gap-2.5 text-sm tracking-tight"
+        >
           <KofaLogo />
           <span>
             Kofa <b className="font-semibold">Deck</b>
           </span>
-        </div>
-        <Link
-          to="/lab"
-          className="ml-auto text-xs text-foreground-muted hover:text-foreground"
-        >
-          Engine lab
         </Link>
-        <div className="ml-3">
-          <ThemePicker />
+        <div className="ml-auto hidden max-w-sm flex-1 sm:block">
+          <label className="flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-foreground-muted focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
+            <Search size={17} aria-hidden />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              placeholder="Search presentations"
+              aria-label="Search presentations"
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-faint"
+            />
+          </label>
         </div>
+        <ThemePicker />
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-10">
-        <div className="mb-6 flex items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Your decks</h1>
-            <p className="mt-1 text-sm text-foreground-muted">
-              Saved on this device. They work offline.
-            </p>
-          </div>
-          <Button onClick={() => void createNew()} className="gap-1.5">
-            <Add size={16} aria-hidden />
-            New presentation
-          </Button>
-        </div>
-
-        {problem ? (
-          <p role="alert" className="mb-4 text-sm text-accent-strong">
-            {problem}
+      <div className="mx-auto grid min-h-[calc(100svh-4rem)] max-w-[1600px] md:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="max-h-64 overflow-y-auto border-b border-border bg-surface px-4 py-5 md:sticky md:top-16 md:h-[calc(100svh-4rem)] md:max-h-none md:overflow-y-auto md:border-b-0 md:border-r md:px-4 md:py-7">
+          <p className="mb-2 px-2 font-mono text-[10px] tracking-[.14em] text-foreground-faint">
+            LIBRARY
           </p>
-        ) : null}
-
-        {library.state === 'loading' ? (
-          <DeckGridSkeleton />
-        ) : library.state === 'error' ? (
-          <p role="alert" className="text-sm text-accent-strong">
-            {library.message}
-          </p>
-        ) : library.decks.length === 0 ? (
-          <EmptyLibrary onCreate={() => void createNew()} />
-        ) : (
-          <ul
-            aria-label="Decks"
-            className="kd-fade-in grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5"
-          >
-            {library.decks.map((deck) =>
-              deck.state === 'ready' ? (
-                <DeckCard
-                  key={deck.id}
-                  deck={deck}
-                  renaming={renaming === deck.id}
-                  onOpen={() => open(deck.id)}
-                  onAction={(action) => onAction(deck, action)}
-                  onRename={(title) => {
-                    setRenaming(null)
-                    void run(
-                      async () => renameDeck(await getPresentationStore(), deck, title),
-                      `“${deck.title}” changed elsewhere, so it wasn't renamed. Try again.`,
-                    )
-                  }}
-                  onCancelRename={() => setRenaming(null)}
-                />
-              ) : (
-                <li
-                  key={deck.id}
-                  className="rounded-xl border border-dashed border-border p-4 text-xs text-foreground-muted"
-                >
-                  A deck on this device can't be opened by this version of Kofa Deck.
-                </li>
-              ),
+          <button
+            type="button"
+            onClick={() => selectWorkspace(ALL_WORKSPACES_ID)}
+            aria-current={
+              organization.activeWorkspaceId === ALL_WORKSPACES_ID ? 'page' : undefined
+            }
+            className={cn(
+              'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors',
+              organization.activeWorkspaceId === ALL_WORKSPACES_ID
+                ? 'bg-surface-muted font-medium'
+                : 'text-foreground-muted hover:bg-surface-muted hover:text-foreground',
             )}
-          </ul>
-        )}
+          >
+            <Clock size={17} aria-hidden /> Recents
+          </button>
+          <div className="mt-8 flex items-center justify-between px-2">
+            <p className="font-mono text-[10px] tracking-[.14em] text-foreground-faint">
+              MY WORKSPACES
+            </p>
+            <button
+              type="button"
+              onClick={() => setWorkspaceDraft('')}
+              aria-label="Create workspace"
+              title="Create workspace"
+              className="grid size-8 place-items-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Add size={16} aria-hidden />
+            </button>
+          </div>
+          <nav aria-label="Workspaces" className="mt-1 space-y-0.5">
+            {organization.workspaces.map((workspace) => (
+              <button
+                key={workspace.id}
+                type="button"
+                onClick={() => selectWorkspace(workspace.id)}
+                aria-current={
+                  organization.activeWorkspaceId === workspace.id ? 'page' : undefined
+                }
+                className={cn(
+                  'flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors',
+                  organization.activeWorkspaceId === workspace.id
+                    ? 'bg-surface-muted font-medium'
+                    : 'text-foreground-muted hover:bg-surface-muted hover:text-foreground',
+                )}
+              >
+                <Folder size={17} aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
+                <span className="text-xs tabular-nums text-foreground-faint">
+                  {library.state === 'ready'
+                    ? library.decks.filter(
+                        (deck) =>
+                          (organization.deckWorkspaceIds[deck.id] ??
+                            PERSONAL_WORKSPACE_ID) === workspace.id,
+                      ).length
+                    : ''}
+                </span>
+              </button>
+            ))}
+          </nav>
+          {workspaceDraft !== null ? (
+            <form
+              onSubmit={createWorkspace}
+              className="mt-2 space-y-2 rounded-lg border border-border bg-background p-2"
+            >
+              <label htmlFor="new-workspace-name" className="sr-only">
+                Workspace name
+              </label>
+              <input
+                id="new-workspace-name"
+                autoFocus
+                value={workspaceDraft}
+                onChange={(event) => setWorkspaceDraft(event.currentTarget.value)}
+                placeholder="Workspace name"
+                maxLength={48}
+                className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setWorkspaceDraft(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={!workspaceDraft.trim()}>
+                  Create
+                </Button>
+              </div>
+            </form>
+          ) : null}
+          <p className="mt-5 border-t border-border px-2 pt-4 text-xs leading-relaxed text-foreground-faint">
+            Workspaces are stored on this device. They are not shared or synced.
+          </p>
+        </aside>
+
+        <section className="min-w-0 px-5 py-8 md:px-9 md:py-10">
+          <div className="mb-4 sm:hidden">
+            <label className="flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-foreground-muted focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
+              <Search size={17} aria-hidden />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.currentTarget.value)}
+                placeholder="Search presentations"
+                aria-label="Search presentations"
+                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-faint"
+              />
+            </label>
+          </div>
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase tracking-[.12em] text-accent">
+                Your library
+              </p>
+              <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
+                {activeWorkspace?.name ?? 'Recents'}
+              </h1>
+              <p className="mt-2 text-sm text-foreground-muted">
+                Your presentations, saved on this device and ready offline.
+              </p>
+            </div>
+            <Button onClick={() => void createNew()} className="h-11 gap-2 px-4">
+              <Add size={17} aria-hidden /> New presentation
+            </Button>
+          </div>
+
+          {problem ? (
+            <p role="alert" className="mb-4 text-sm text-accent-strong">
+              {problem}
+            </p>
+          ) : null}
+
+          {library.state === 'loading' ? (
+            <DeckGridSkeleton />
+          ) : library.state === 'error' ? (
+            <p role="alert" className="text-sm text-accent-strong">
+              {library.message}
+            </p>
+          ) : visibleDecks.length === 0 ? (
+            search ? (
+              <div className="rounded-xl border border-dashed border-border px-6 py-10 text-center">
+                <EmptyStateIllustration className="mx-auto size-24" />
+                <p className="text-sm font-medium">No presentations found</p>
+                <p className="mt-1 text-sm text-foreground-muted">
+                  Try another search or choose a different workspace.
+                </p>
+              </div>
+            ) : library.decks.length > 0 ? (
+              <div className="rounded-xl border border-dashed border-border px-6 py-10 text-center">
+                <EmptyStateIllustration className="mx-auto size-28" />
+                <p className="text-sm font-medium">
+                  This workspace is ready for a first presentation
+                </p>
+                <p className="mt-1 text-sm text-foreground-muted">
+                  Create a presentation to keep it here.
+                </p>
+                <Button onClick={() => void createNew()} className="mt-4 gap-1.5">
+                  <Add size={16} aria-hidden /> New presentation
+                </Button>
+              </div>
+            ) : (
+              <EmptyLibrary onCreate={() => void createNew()} />
+            )
+          ) : (
+            <ul
+              aria-label="Presentations"
+              className="kd-fade-in grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-6"
+            >
+              {visibleDecks.map((deck) =>
+                deck.state === 'ready' ? (
+                  <DeckCard
+                    key={deck.id}
+                    deck={deck}
+                    renaming={renaming === deck.id}
+                    onOpen={() => open(deck.id)}
+                    workspaces={organization.workspaces}
+                    workspaceName={
+                      organization.workspaces.find(
+                        (workspace) =>
+                          workspace.id ===
+                          (organization.deckWorkspaceIds[deck.id] ??
+                            PERSONAL_WORKSPACE_ID),
+                      )?.name ?? 'Personal'
+                    }
+                    onAction={(action) => onAction(deck, action)}
+                    onRename={(title) => {
+                      setRenaming(null)
+                      void run(
+                        async () =>
+                          renameDeck(await getPresentationStore(), deck, title),
+                        `“${deck.title}” changed elsewhere, so it wasn't renamed. Try again.`,
+                      )
+                    }}
+                    onCancelRename={() => setRenaming(null)}
+                  />
+                ) : (
+                  <li
+                    key={deck.id}
+                    className="rounded-xl border border-dashed border-border p-4 text-xs text-foreground-muted"
+                  >
+                    A deck on this device can't be opened by this version of Kofa Deck.
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
+        </section>
       </div>
 
       <AlertDialog
@@ -216,6 +458,9 @@ export function DeckLibrary() {
           if (deck && details.returnValue === 'confirm') {
             void run(async () => {
               await deleteDeck(await getPresentationStore(), deck.id)
+              const deckWorkspaceIds = { ...organization.deckWorkspaceIds }
+              delete deckWorkspaceIds[deck.id]
+              updateOrganization({ ...organization, deckWorkspaceIds })
               void sweepUnusedImages({ force: true })
             }, `“${deck.title}” could not be deleted.`)
           }
@@ -237,9 +482,7 @@ export function DeckLibrary() {
             </AlertDialogClose>
             <AlertDialogClose
               value="confirm"
-              render={
-                <Button className="bg-accent-strong hover:bg-accent" />
-              }
+              render={<Button className="bg-accent-strong hover:bg-accent" />}
             >
               Delete
             </AlertDialogClose>
@@ -252,7 +495,8 @@ export function DeckLibrary() {
 
 function EmptyLibrary({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="grid place-items-center rounded-xl border border-dashed border-border px-6 py-16 text-center">
+    <div className="grid place-items-center rounded-xl border border-dashed border-border px-6 py-12 text-center">
+      <EmptyStateIllustration className="mb-2 size-40" />
       <p className="text-sm font-medium">No decks yet</p>
       <p className="mt-1 text-sm text-foreground-muted">
         Start one and it will appear here.
@@ -265,11 +509,27 @@ function EmptyLibrary({ onCreate }: { onCreate: () => void }) {
   )
 }
 
+function EmptyStateIllustration({ className }: { className: string }) {
+  return (
+    <img
+      src="/illustrations/deck-empty.png"
+      alt=""
+      width={500}
+      height={500}
+      loading="lazy"
+      decoding="async"
+      className={cn('object-contain', className)}
+    />
+  )
+}
+
 const MENU_ITEM =
   'flex cursor-default items-center rounded px-2 py-1.5 text-xs outline-none data-highlighted:bg-surface-muted data-destructive:text-accent-strong'
 
 function DeckCard({
   deck,
+  workspaces,
+  workspaceName,
   renaming,
   onOpen,
   onAction,
@@ -277,6 +537,8 @@ function DeckCard({
   onCancelRename,
 }: {
   deck: ReadyDeck
+  workspaces: HomeOrganization['workspaces']
+  workspaceName: string
   renaming: boolean
   onOpen: () => void
   onAction: (action: string) => void
@@ -284,9 +546,27 @@ function DeckCard({
   onCancelRename: () => void
 }) {
   const slides = deck.document.slides.length
+  const [movePickerOpen, setMovePickerOpen] = useState(false)
+  const [workspaceSearch, setWorkspaceSearch] = useState('')
+  const quickWorkspaces = workspaces.slice(0, 3)
+  const matchingWorkspaces = workspaces.filter((workspace) =>
+    workspace.name
+      .toLocaleLowerCase()
+      .includes(workspaceSearch.trim().toLocaleLowerCase()),
+  )
+
   return (
     <li className="group relative">
-      <Menu onAction={(value) => onAction(String(value))}>
+      <Menu
+        onAction={(value) => {
+          const action = String(value)
+          if (action === 'move:more') {
+            setMovePickerOpen(true)
+            return
+          }
+          onAction(action)
+        }}
+      >
         <MenuContextTrigger
           render={
             <div className="home-deck-card rounded-xl border border-border bg-surface p-2 hover:border-accent focus-within:border-accent" />
@@ -318,7 +598,7 @@ function DeckCard({
                 </button>
               )}
               <p className="mt-0.5 truncate text-xs text-foreground-muted">
-                {formatEdited(deck.savedAt)} · {slides}{' '}
+                {workspaceName} · {formatEdited(deck.savedAt)} · {slides}{' '}
                 {slides === 1 ? 'slide' : 'slides'}
               </p>
             </div>
@@ -347,12 +627,103 @@ function DeckCard({
           <MenuItem value="duplicate" className={MENU_ITEM}>
             Duplicate
           </MenuItem>
+          {workspaces.length > 1 ? (
+            <>
+              <MenuSeparator className="my-1 h-px bg-border" />
+              <MenuSub>
+                <MenuSubTrigger className={`${MENU_ITEM} justify-between`}>
+                  Move to workspace
+                  <ChevronRight size={13} aria-hidden="true" />
+                </MenuSubTrigger>
+                <MenuSubContent className="kd-pop z-[60] min-w-44 rounded-md border border-border bg-surface p-1 shadow-lg outline-none">
+                  {quickWorkspaces.map((workspace) => (
+                    <MenuItem
+                      key={workspace.id}
+                      value={`move:${workspace.id}`}
+                      className={MENU_ITEM}
+                    >
+                      {workspace.name}
+                    </MenuItem>
+                  ))}
+                  {workspaces.length > 3 ? (
+                    <>
+                      <MenuSeparator className="my-1 h-px bg-border" />
+                      <MenuItem
+                        value="move:more"
+                        className={`${MENU_ITEM} justify-between`}
+                      >
+                        More…
+                        <ChevronRight size={13} aria-hidden="true" />
+                      </MenuItem>
+                    </>
+                  ) : null}
+                </MenuSubContent>
+              </MenuSub>
+            </>
+          ) : null}
           <MenuSeparator className="my-1 h-px bg-border" />
           <MenuItem value="delete" destructive className={MENU_ITEM}>
             Delete…
           </MenuItem>
         </MenuContent>
       </Menu>
+      <Dialog
+        open={movePickerOpen}
+        onOpenChange={(open) => {
+          setMovePickerOpen(open)
+          if (!open) setWorkspaceSearch('')
+        }}
+      >
+        <DialogBackdrop className="kd-backdrop fixed inset-0 z-[80] bg-black/25 backdrop-blur-[2px]" />
+        <DialogContent className="kd-dialog fixed left-1/2 top-1/2 z-[81] flex max-h-[min(680px,calc(100dvh-32px))] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-2xl outline-none">
+          <div className="border-b border-border px-5 py-4">
+            <DialogTitle className="text-base font-semibold">
+              Move to workspace
+            </DialogTitle>
+            <DialogDescription className="mt-1 text-sm text-foreground-muted">
+              Choose a workspace for “{deck.title}”.
+            </DialogDescription>
+            <label className="mt-4 flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-foreground-muted focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
+              <Search size={16} aria-hidden="true" />
+              <input
+                autoFocus
+                value={workspaceSearch}
+                onChange={(event) => setWorkspaceSearch(event.currentTarget.value)}
+                placeholder="Search workspaces"
+                aria-label="Search workspaces"
+                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-faint"
+              />
+            </label>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-2" aria-label="Workspaces">
+            {matchingWorkspaces.length ? (
+              matchingWorkspaces.map((workspace) => (
+                <button
+                  key={workspace.id}
+                  type="button"
+                  onClick={() => {
+                    onAction(`move:${workspace.id}`)
+                    setMovePickerOpen(false)
+                    setWorkspaceSearch('')
+                  }}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Folder
+                    size={16}
+                    aria-hidden="true"
+                    className="text-foreground-muted"
+                  />
+                  <span className="truncate">{workspace.name}</span>
+                </button>
+              ))
+            ) : (
+              <p className="px-3 py-8 text-center text-sm text-foreground-muted">
+                No workspaces match “{workspaceSearch}”.
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </li>
   )
 }
@@ -446,10 +817,7 @@ function DeckGridSkeleton() {
         className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5"
       >
         {Array.from({ length: count }, (_, index) => (
-          <li
-            key={index}
-            className="rounded-xl border border-border bg-surface p-2"
-          >
+          <li key={index} className="rounded-xl border border-border bg-surface p-2">
             <Skeleton className="aspect-video w-full rounded-lg" />
             <div className="flex items-start gap-2 px-1 pb-1 pt-2.5">
               <div className="min-w-0 flex-1">

@@ -216,9 +216,7 @@ export function MediaPicker({
         </DialogDescription>
 
         <aside className="flex min-h-0 flex-col border-r border-border p-3">
-          <p className="px-2 py-2 text-xs font-medium text-foreground-muted">
-            Library
-          </p>
+          <p className="px-2 py-2 text-xs font-medium text-foreground-muted">Library</p>
           {sectionButton('Images')}
           {sectionButton('Videos', true)}
 

@@ -15,6 +15,8 @@ export type AdvancedSectionId =
   | 'design.layers'
   | 'text.spacing'
   | 'animate.timing'
+  | 'animate.timeline'
+  | 'animate.timeline-settings'
   | 'transition.timing'
   | 'continuity.manual'
   | (string & {})

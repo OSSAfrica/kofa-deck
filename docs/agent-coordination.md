@@ -30,6 +30,27 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ## Recently completed
 
+### Settings page — Codex
+
+- Status: Complete
+- Files: `apps/web/src/routes/settings.tsx`, `apps/web/src/components/settings/settings-page.tsx`, `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/routeTree.gen.ts`
+- Result: Added a responsive settings page with Appearance, Editor, and Storage sections. Theme preference and advanced editor controls use existing persisted settings. The editor header now uses a home icon to open Settings with the current deck ID; Settings returns to that deck and provides a separate link to all presentations.
+- Verification: Web TypeScript check, production build, formatting, and `git diff --check` pass. Tests were not run.
+
+### Workspace move picker — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/home/deck-library.tsx`
+- Result: “Move to workspace” is a submenu with three quick choices and a “More…” action. The action opens a searchable dialog listing all workspaces.
+- Verification: Web TypeScript check, production build, formatting, and `git diff --check` pass. Tests were not run.
+
+### Developer-only Engine lab — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/home/deck-library.tsx`, `apps/web/src/routes/lab.tsx`, `apps/web/src/routes/renderer-lab.tsx`
+- Result: Removed the Engine lab link from the library. The Engine lab and its renderer study now redirect to the library in production and remain available in development.
+- Verification: Web TypeScript check, production build, formatting, and `git diff --check` pass. Tests were not run.
+
 ### Canvas drag and cursor behavior — Codex
 
 - Status: Complete
@@ -39,14 +60,47 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ## Active work
 
-### Web workspace shell prototype — Codex
+### Home library and local workspaces — Codex
 
-- Status: Prototype complete; awaiting user review
-- Scope: `apps/web/src/routes/workspace.tsx`, `apps/web/src/routes/index.tsx`, `apps/web/src/state/workspace-store.tsx`, `apps/web/src/components/workspace/**`, generated `apps/web/src/routeTree.gen.ts`
-- Result: Added a `/workspace` route with a slide rail, compact insert toolbar, fitted canvas, contextual inspector, slide creation, text/shape insertion, geometry/text editing and background color editing. Content remains local to this route; selection and viewport live in a scoped Zustand store.
-- Design direction: Preserve the Kofa neutral and terracotta tokens from `IDEA.MD`; use the references for hierarchy and density cues, not as a visual copy. Label the screen as a prototype and keep persistence and presentation playback out of this slice.
-- Verification: 38 tests pass (including Claude's persistence tests); formatting, web typecheck and production build pass. Browser smoke checks at 390, 768, 1024 and 1440 px had no horizontal overflow. At narrow widths the inspector and slide rail hide; that responsive behavior is provisional.
-- Avoid editing: `packages/engine/**`, `packages/persistence/**`, `IMPLEMENTATION_PLAN.md`, root package and workspace manifests.
+- Status: Complete
+- Files: `apps/web/src/components/home/deck-library.tsx`, new `apps/web/src/lib/decks/workspaces.ts`, this coordination note
+- Result: Reworked Home into a searchable presentation library with a workspace rail. People can create local workspaces, filter and move decks between them, and new or duplicated decks stay with the selected/source workspace. Workspace names and assignments persist in local storage. The page states that workspaces are device-local and not shared or synced.
+- Verification: Web TypeScript, formatting, and `git diff --check` pass. Browser DevTools could not attach in this session; tests were not run.
+
+### Remove chart data series — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/panels/chart-data-panel.tsx`
+- Result: Each series column has a trash action in its header. Removing it deletes the series and its values; the last remaining series cannot be removed because chart data requires at least one.
+- Verification: Web TypeScript, formatting, and `git diff --check` pass. Tests were not run.
+
+### Dock and sidebar panel transitions — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/components/workspace/timeline-scrubber.tsx`, `apps/web/src/components/workspace/panels/chart-data-panel.tsx`, `apps/web/src/components/workspace/panels/animate-panel.tsx`, `apps/web/src/styles.css`, new `apps/web/src/hooks/use-dock-presence.ts`
+- Result: Timeline and chart data docks retain their panels through a downward slide and fade before collapsing; dock content enters with a subtle upward fade. The right inspector shell slides in from the right over 150 ms and exits at full opacity over 150 ms; its header and panel contents fade over the final 60 ms before reaching the tab rail, which is layered above the moving shell. Reduced motion skips translation and keeps an opacity-only exit. Tab content uses short transitions, and Animate's Enter/Exit phase panels animate through UI SDK lifecycle states. Resize dragging remains untouched.
+- Verification: Browser computed styles previously confirmed the shell stays opaque during travel while its direct content fades after a 90 ms delay over 60 ms; at the rail, hit-testing puts the tab icon above the overlapping shell. Dock slide and presence timeout both run for 120 ms. `git diff --check` passes. Chrome was unavailable for this visual follow-up; tests were not run.
+
+### Draggable animation timeline dock — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/components/workspace/timeline-scrubber.tsx`
+- Result: The animation timeline now sits in its own vertical UI SDK resizable panel, with a keyboard accessible drag handle, persisted height, and a maximize/restore control using the same controller pattern as the chart data dock.
+- Verification: Web TypeScript, formatting and `git diff --check` pass. Tests and browser interaction were not run.
+
+### Animation timeline visibility and viewport layout — Codex
+
+- Status: Complete
+- Files: `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/components/workspace/panels/animate-panel.tsx`, `apps/web/src/components/workspace/timeline-scrubber.tsx`, `apps/web/src/state/advanced-sections.ts`, `apps/web/src/routes/animate-lab.tsx`
+- Result: The animation timeline is hidden by default and can be enabled in the Animate panel's Advanced settings. It has an expand/restore control. The editor root is pinned to the viewport so document scrolling cannot expose empty space beneath it. Constrained the canvas column to keep stage content inside the editor.
+- Verification: Web TypeScript check and `git diff --check` pass. The first root `pnpm exec tsc` attempt could not find the workspace binary; reran successfully with `pnpm --filter @kofa/web exec tsc --noEmit -p tsconfig.json`. Formatting check passed after formatting the timeline file. Tests were not run.
+
+### Create-to-present reliability pass and roadmap refresh — Codex
+
+- Status: In progress
+- Scope: `IMPLEMENTATION_PLAN.md`, `README.md`, this coordination note; test and fix issues within create/edit/Present, responsive layouts, gradients, slide sizes, exports and offline fonts. Current files for the follow-up: `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/components/workspace/slide-size-control.tsx`, `apps/web/src/styles.css`, `apps/web/src/components/workspace/panels/chart-data-panel.tsx`, and `IMPLEMENTATION_PLAN.md`/`README.md` for closeout.
+- Verification: Google Chrome Modern Web Guidance was installed at `agent-skills/modern-web-guidance` and used for browser checks. Passed: create/open, reload persistence, chart insertion and Present rendering, keyboard slide navigation with reduced motion, 320px chart-data scrolling without page overflow, gradient rendering in editor/Present/export, 16:9/4:3/portrait dimensions in Present and PDF, image ZIP export (six PNGs), offline Present loading and font availability. Follow-up: the chart resize target now stays 24×24 CSS px at zoomed-out narrow widths and grows to 44×44 for coarse pointers; a 30×20 screen-pixel drag changed the chart by the correct zoom-adjusted delta. Custom 1200×800 size worked in the editor, Present SVG and PDF page rule. None, Fade, Push, Cover and Smart move were selected in the editor and advanced through in Present. The size form crash was fixed by capturing each input value before scheduling the state update. Web/persistence typechecks, production build, `pnpm format:check`, `git diff --check`, and all 290 tests pass. Remaining: editor/Present/export typography parity.
+- Existing workspace shell prototype is superseded by the integrated `/deck/<id>` editor; its original scope is no longer active.
 
 ### Serializable motion evaluation — Codex
 
@@ -235,6 +289,7 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-12: Claude Code finished continuity (see its section); it is now unblocked to commit continuity, then start the slide rail. Shared files: the root script includes continuity tests once, and `routeTree.gen.ts` was regenerated for `/continuity-lab`.
 - 2026-12-12: Claude Code committed continuity (`cfa9381`) after Codex's history commit, then built `slide-rail.tsx` (memoized; measured in a worktree; Virtual not needed). Integration in `workspace-editor.tsx` is Codex's; see the slide rail section.
 - 2026-12-12: Codex integrated the committed memoized `SlideRail` into `workspace-editor.tsx` and removed the duplicate local thumbnail renderer. Validation passed: 67 tests, web typecheck, production build, repository formatting, `/workspace` browser smoke check (rail and Add slide visible), and `git diff --check`. An initial format check flagged Claude Code's new service-worker file; the later repository-wide check passed without Codex editing that file.
+- 2026-12-14: Codex refreshed `IMPLEMENTATION_PLAN.md` and the README roadmap to mark marquee selection, timeline scrubbing, gradient fills and custom slide sizes complete. Reliability pass started: `pnpm test` (290 passing), web and persistence TypeScript checks, production build, format check and `git diff --check` pass. Production preview served `/`, `/workspace`, `/deck/<id>`, `/present`, `/export` and `/sw.js` with 200 responses. A clean headless Chrome profile created a deck and opened the editor; Home, renderer, continuity and animation lab routes were checked at 390/768/1024/1440px without horizontal overflow. Chart insertion, transition playback, export rendering and offline-font behavior remain to be exercised; keep this workstream in progress.
 - 2026-12-12: Claude Code claimed offline app loading (service worker, production only), with one registration line in `__root.tsx`. See its section.
 - 2026-12-12: Codex confirmed it is not editing `__root.tsx`, so Claude Code can continue the service-worker registration. Codex changed the web `start` script from the missing `.output/server/index.mjs` to `vite preview`.
 - 2026-12-12: Codex rebuilt after the offline registration changes, passed web typecheck and repository formatting, and confirmed `pnpm --filter @kofa/web start --port 4174 --host 127.0.0.1 --bypass-lock` serves `/workspace` with HTTP 200. Review note: confirm the service worker does not cache future user-specific same-origin GET endpoints.
@@ -594,3 +649,9 @@ Not adopted yet; each one touches Codex's workspace files, so the owner decides.
 - 2026-12-14: **Claude Code finished timeline scrubbing and marquee selection; claims released.** Scrubbing: `lib/motion/timeline.ts` holds the pure `previewSchedule`/`previewFrame` (moved from state) and `slideTimeline` (rows, bars and click/exit markers; tests in apps/web/test/lib/motion). The preview store has `scrub`/`setScrub`/`clearScrub`, and `useCanvasPreview` shows the scrubbed frame. `workspace/timeline-scrubber.tsx` is under the canvas in the Animate tab: ruler, rows, play/pause, a keyboard slider playhead, Escape or a click elsewhere to edit. Docked panels publish `--bottom-dock`; the save pill sits above it. Marquee: `canvas-behavior.ts` has `onMarquee`, a `marquee` slot, `startMarquee`, and Space or middle-button panning (`panning` state, `data-panning`). Empty-canvas drag selects instead of panning. The editor's `handleMarquee` (through a ref, because the primitive keeps its first callback) selects unlocked elements at the current group level, additive with Shift, ⌘ or Ctrl. **For Codex:** I updated 'dragging the empty canvas…' in your moved apps/web/test/components/editor/canvas-behavior.test.ts (plus the old path in HEAD); please commit the moved copy with your migration. The deck-library tests currently fail because your uncommitted schema 14 engine isn't matched by the save guard yet.
 - 2026-12-14: **Codex completed ADRs 0024 and 0025; claims released.** Schema 14 adds validated solid/linear/radial fills (2–8 stops) for shapes, sticky notes and slide backgrounds, with gradient stop controls, Smart move interpolation or crossfade, and SVG/CSS rendering in the editor, Present, thumbnails, PDF and image export. Deck-wide size controls provide 16:9, 4:3, 9:16 and custom dimensions; changing size uniformly scales and centres all slides and scales text, table rows, shape strokes/corners and x/y animation offsets. The editor page, slide rail, Home thumbnails, Present, PDF/image export and loading skeleton use the saved format. `document.format` required no schema bump. Persistence and web typechecks, production build, formatting and `git diff --check` pass. Tests were not run; Chrome DevTools was unavailable for a visual browser pass.
 - 2026-12-14: **Codex follow-up to the timeline/marquee handoff.** Confirmed persistence is already at schema 14 with the 13→14 identity migration; the showcase save guard passes. Kept Claude's marquee/panning changes in the moved canvas behavior test and the committed timeline test under `apps/web/test/lib/motion`. Deck-library and persistence suites pass (49 tests). Added a shared bottom-dock height registry so the chart data panel and timeline can both publish their heights without overwriting each other; save status clears the tallest open dock. Persistence/web typechecks, production build and `git diff --check` pass.
+- 2026-12-14: **Codex timeline visibility follow-up.** Timeline visibility is a persisted Advanced preference; the timeline has a larger expanded view, and the workspace root is pinned to the viewport. Web TypeScript and formatting checks pass.
+- 2026-12-14: **Codex draggable animation dock follow-up.** Added a separate vertical resizable timeline pane within the canvas stage. Its divider supports keyboard and pointer resizing, saves its layout locally, and maximizes/restores like the chart data editor.
+- 2026-12-14: **Codex dock and sidebar motion follow-up.** Added interruptible opacity/translation entry and exit for the timeline dock, chart data dock, right inspector shell and panel tabs. Animate phase tabs use UI SDK lifecycle states. Reduced motion retains fades and removes translation; resize handles remain direct-manipulation.
+- 2026-12-14: **Codex chart data follow-up.** Added a per-series delete control to the chart data headers; the final series is protected by the engine's minimum-one-series constraint.
+- 2026-12-15: **Codex sidebar motion refinement.** Changed the inspector from a subtle 6 px nudge to a full-width slide from and back to the right; after browser review, shortened entry to 150 ms. Normal exit retains panel content during the first 90 ms, then fades it over the last 60 ms while the shell completes its 150 ms slide. The tab rail stacks above the moving shell. Reduced motion uses an opacity-only exit.
+- 2026-12-15: **Codex dock exit direction.** Timeline and chart data docks now slide down while fading on close; the 120 ms CSS exit matches the presence timeout. Reduced motion still removes translation. `git diff --check` passes; Chrome was unavailable for this follow-up.

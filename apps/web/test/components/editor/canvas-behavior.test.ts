@@ -554,16 +554,14 @@ test('pressing an element already in a multi-selection keeps the selection; a cl
     assert.equal(moved.length, 1, 'and moves')
 
     const press = (type: string) =>
-      view
-        .part('box', 'two')!
-        .dispatchEvent(
-          new window.PointerEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            button: 0,
-            pointerId: 2,
-          }),
-        )
+      view.part('box', 'two')!.dispatchEvent(
+        new window.PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          pointerId: 2,
+        }),
+      )
     press('pointerdown')
     press('pointerup')
     await view.settle()

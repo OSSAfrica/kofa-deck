@@ -15,6 +15,7 @@ import { Route as ContinuityLabRouteImport } from './routes/continuity-lab'
 import { Route as LabRouteImport } from './routes/lab'
 import { Route as PresentRouteImport } from './routes/present'
 import { Route as RendererLabRouteImport } from './routes/renderer-lab'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as WorkspaceRouteImport } from './routes/workspace'
 import { Route as DeckDeckIdRouteImport } from './routes/deck.$deckId'
 import { Route as ExportDeckIdRouteImport } from './routes/export.$deckId'
@@ -49,6 +50,11 @@ const RendererLabRoute = RendererLabRouteImport.update({
   path: '/renderer-lab',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkspaceRoute = WorkspaceRouteImport.update({
   id: '/workspace',
   path: '/workspace',
@@ -72,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/lab': typeof LabRoute
   '/present': typeof PresentRoute
   '/renderer-lab': typeof RendererLabRoute
+  '/settings': typeof SettingsRoute
   '/workspace': typeof WorkspaceRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
   '/export/$deckId': typeof ExportDeckIdRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/lab': typeof LabRoute
   '/present': typeof PresentRoute
   '/renderer-lab': typeof RendererLabRoute
+  '/settings': typeof SettingsRoute
   '/workspace': typeof WorkspaceRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
   '/export/$deckId': typeof ExportDeckIdRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/lab': typeof LabRoute
   '/present': typeof PresentRoute
   '/renderer-lab': typeof RendererLabRoute
+  '/settings': typeof SettingsRoute
   '/workspace': typeof WorkspaceRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
   '/export/$deckId': typeof ExportDeckIdRoute
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/lab'
     | '/present'
     | '/renderer-lab'
+    | '/settings'
     | '/workspace'
     | '/deck/$deckId'
     | '/export/$deckId'
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/lab'
     | '/present'
     | '/renderer-lab'
+    | '/settings'
     | '/workspace'
     | '/deck/$deckId'
     | '/export/$deckId'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/lab'
     | '/present'
     | '/renderer-lab'
+    | '/settings'
     | '/workspace'
     | '/deck/$deckId'
     | '/export/$deckId'
@@ -142,6 +154,7 @@ export interface RootRouteChildren {
   LabRoute: typeof LabRoute
   PresentRoute: typeof PresentRoute
   RendererLabRoute: typeof RendererLabRoute
+  SettingsRoute: typeof SettingsRoute
   WorkspaceRoute: typeof WorkspaceRoute
   DeckDeckIdRoute: typeof DeckDeckIdRoute
   ExportDeckIdRoute: typeof ExportDeckIdRoute
@@ -191,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RendererLabRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workspace': {
       id: '/workspace'
       path: '/workspace'
@@ -222,6 +242,7 @@ const rootRouteChildren: RootRouteChildren = {
   LabRoute: LabRoute,
   PresentRoute: PresentRoute,
   RendererLabRoute: RendererLabRoute,
+  SettingsRoute: SettingsRoute,
   WorkspaceRoute: WorkspaceRoute,
   DeckDeckIdRoute: DeckDeckIdRoute,
   ExportDeckIdRoute: ExportDeckIdRoute,

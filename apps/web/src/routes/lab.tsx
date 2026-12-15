@@ -1,10 +1,13 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { Home, Search3 } from 'reicon-react'
 import { Button } from '@/components/ui/button'
 import { useLabStore } from '@/state/lab-store'
 import { KofaLogo } from '@/components/brand/kofa-logo'
 
 export const Route = createFileRoute('/lab')({
+  beforeLoad: () => {
+    if (!import.meta.env.DEV) throw redirect({ to: '/' })
+  },
   head: () => ({ meta: [{ title: 'Kofa Deck · Engine lab' }] }),
   component: LabHome,
 })
@@ -32,10 +35,7 @@ function LabHome() {
       </header>
 
       <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-360 grid-cols-[190px_minmax(0,1fr)]">
-        <nav
-          aria-label="Lab navigation"
-          className="border-r border-border px-4 py-8"
-        >
+        <nav aria-label="Lab navigation" className="border-r border-border px-4 py-8">
           <p className="mb-4 px-2 font-mono text-[9px] tracking-[.14em] text-foreground-faint">
             WORKSPACE
           </p>
@@ -173,9 +173,7 @@ function Plan() {
         >
           <span className="font-mono text-[10px] text-[#a05e45]">{number}</span>
           <strong className="text-xs font-medium">{title}</strong>
-          <p className="text-xs leading-5 text-foreground-muted">
-            {description}
-          </p>
+          <p className="text-xs leading-5 text-foreground-muted">{description}</p>
         </li>
       ))}
     </ol>

@@ -1,7 +1,7 @@
 'use client'
 
 import {
-  ArrowLeft,
+  Home,
   Bold,
   Chart as ChartIcon,
   Grid2,
@@ -136,6 +136,7 @@ import { useMeasure } from '@uidotdev/usehooks'
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -197,12 +198,15 @@ import {
 } from '@/components/ui/tooltip'
 import { useCanvasPreview } from '@/state/animation-preview'
 import { useAdvancedSection } from '@/state/advanced-sections'
+import { useDockPresence } from '@/hooks/use-dock-presence'
+import { slideTimeline } from '@/lib/motion/timeline'
 import { imageFilesFrom } from '@/lib/assets/ingest'
 import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
 import { ImageCropEditor } from './image-crop-editor'
 import { RotateZones, RotatedResizeHandle } from './rotation-handles'
 import { TimelineScrubber } from './timeline-scrubber'
+import { PanelPresence } from './panel-presence'
 import { PanelSection } from './panels/panel-parts'
 import { TransitionControl } from './panels/transition-control'
 import {
@@ -390,41 +394,53 @@ const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] 
 ]
 
 const RESIZE_HANDLES = [
-  { edge: 'nw', label: 'top left', position: '-top-1.5 -left-1.5 cursor-nwse-resize' },
+  {
+    edge: 'nw',
+    label: 'top left',
+    position:
+      '-top-3 -left-3 pointer-coarse:-top-5.5 pointer-coarse:-left-5.5 cursor-nwse-resize',
+  },
   {
     edge: 'n',
     label: 'top edge',
-    position: '-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize',
+    position:
+      '-top-3 left-1/2 -translate-x-1/2 pointer-coarse:-top-5.5 cursor-ns-resize',
   },
   {
     edge: 'ne',
     label: 'top right',
-    position: '-top-1.5 -right-1.5 cursor-nesw-resize',
+    position:
+      '-top-3 -right-3 pointer-coarse:-top-5.5 pointer-coarse:-right-5.5 cursor-nesw-resize',
   },
   {
     edge: 'e',
     label: 'right edge',
-    position: 'top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize',
+    position:
+      'top-1/2 -right-3 -translate-y-1/2 pointer-coarse:-right-5.5 cursor-ew-resize',
   },
   {
     edge: 'se',
     label: 'bottom right',
-    position: '-bottom-1.5 -right-1.5 cursor-nwse-resize',
+    position:
+      '-bottom-3 -right-3 pointer-coarse:-bottom-5.5 pointer-coarse:-right-5.5 cursor-nwse-resize',
   },
   {
     edge: 's',
     label: 'bottom edge',
-    position: '-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize',
+    position:
+      '-bottom-3 left-1/2 -translate-x-1/2 pointer-coarse:-bottom-5.5 cursor-ns-resize',
   },
   {
     edge: 'sw',
     label: 'bottom left',
-    position: '-bottom-1.5 -left-1.5 cursor-nesw-resize',
+    position:
+      '-bottom-3 -left-3 pointer-coarse:-bottom-5.5 pointer-coarse:-left-5.5 cursor-nesw-resize',
   },
   {
     edge: 'w',
     label: 'left edge',
-    position: 'top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize',
+    position:
+      'top-1/2 -left-3 -translate-y-1/2 pointer-coarse:-left-5.5 cursor-ew-resize',
   },
 ] as const
 
@@ -493,12 +509,14 @@ const LINE_HANDLES = [
   {
     edge: 'w',
     label: 'start',
-    position: 'top-1/2 -left-1.75 -translate-y-1/2 cursor-ew-resize',
+    position:
+      'top-1/2 -left-3 -translate-y-1/2 pointer-coarse:-left-5.5 cursor-ew-resize',
   },
   {
     edge: 'e',
     label: 'end',
-    position: 'top-1/2 -right-1.75 -translate-y-1/2 cursor-ew-resize',
+    position:
+      'top-1/2 -right-3 -translate-y-1/2 pointer-coarse:-right-5.5 cursor-ew-resize',
   },
 ] as const
 
@@ -524,7 +542,9 @@ function canHandleWorkspaceShortcut(event: KeyboardEvent, allowControls = false)
   if (!(target instanceof HTMLElement)) return true
   if (
     target.isContentEditable ||
-    target.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')
+    target.closest(
+      'input, textarea, [contenteditable]:not([contenteditable="false"]), [role="region"][tabindex]',
+    )
   )
     return false
 
@@ -617,6 +637,11 @@ export function WorkspaceEditor({
   const [expandedGroups, setExpandedGroups] = useState<string[]>(activeGroupPath)
   const [layerMenu] = useState(() => createMenuController<LayerMenuPayload>())
   const [positionAdvanced, setPositionAdvanced] = useAdvancedSection('design.position')
+  const [showAnimationTimeline, setShowAnimationTimeline] =
+    useAdvancedSection('animate.timeline')
+  const [chartDockNode, setChartDockNode] = useState<ChartNode | null>(null)
+  const [timelineController] = useState(createResizableController)
+  const [timelineMaximized, setTimelineMaximized] = useState(false)
   const [shapeFill, setShapeFill] = useState<string>(SHAPE_COLORS[1].value)
   const [shapeCategory, setShapeCategory] = useState<ShapeCategory>('Essential')
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
@@ -640,6 +665,21 @@ export function WorkspaceEditor({
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
   const presentSlide = document.slides.findIndex((item) => item.id === slide.id) + 1
   const previewFrame = useCanvasPreview(slide)
+  const hasAnimationTimeline = useMemo(
+    () => slideTimeline(slide).rows.length > 0,
+    [slide],
+  )
+  const timelineDockWanted =
+    activePanel === 'animate' && showAnimationTimeline && hasAnimationTimeline
+  const timelineDockPresence = useDockPresence(timelineDockWanted)
+  const sidebarPresence = useDockPresence(activePanel !== null, 150)
+  const lastSidebarPanel = useRef(activePanel)
+  useLayoutEffect(() => {
+    if (activePanel !== null) lastSidebarPanel.current = activePanel
+  }, [activePanel])
+  const sidebarPanel =
+    activePanel ?? (sidebarPresence.present ? lastSidebarPanel.current : null)
+  const sidebarClosing = activePanel === null && sidebarPresence.present
   const activeGroupId = activeGroupPath.at(-1)
   const activeGroupEntry = activeGroupId
     ? findNode(slide.root, activeGroupId)
@@ -651,20 +691,34 @@ export function WorkspaceEditor({
     ? findNode(slide.root, selectedNodeId)
     : undefined
   const selectedNode = selectedEntry?.node
+  const chartDockPresence = useDockPresence(
+    chartDataOpen && selectedNode?.type === 'chart',
+  )
   useEffect(() => {
     setChartDataOpen(selectedNode?.type === 'chart')
   }, [selectedNodeId, selectedSlideId])
   useEffect(() => {
-    if (
-      chartDataOpen &&
-      selectedNode?.type === 'chart' &&
-      chartDataController.isCollapsed('chart-data')
-    ) {
-      chartDataController.expand('chart-data')
-    } else if (!chartDataOpen || selectedNode?.type !== 'chart') {
+    if (selectedNode?.type === 'chart') setChartDockNode(selectedNode)
+  }, [selectedNode])
+  useEffect(() => {
+    if (chartDockPresence.present) {
+      if (chartDataController.isCollapsed('chart-data')) {
+        chartDataController.expand('chart-data')
+      }
+    } else {
       chartDataController.collapse('chart-data')
     }
-  }, [chartDataController, chartDataOpen, selectedNode?.type])
+  }, [chartDataController, chartDockPresence.present])
+  useEffect(() => {
+    if (timelineDockPresence.present) {
+      if (timelineController.isCollapsed('animation-timeline')) {
+        timelineController.expand('animation-timeline')
+      }
+    } else {
+      timelineController.collapse('animation-timeline')
+      setTimelineMaximized(false)
+    }
+  }, [timelineController, timelineDockPresence.present])
   const selectionEntries = selectedNodeIds
     .map((id) => findNode(slide.root, id))
     .filter((entry): entry is NonNullable<typeof entry> => !!entry)
@@ -2905,12 +2959,13 @@ export function WorkspaceEditor({
   }, [dragDraft, boxes, document, slide.id, selectedNodeIds, visibleEntries])
 
   return (
-    <main className="flex h-svh min-h-130 flex-col overflow-hidden bg-background text-foreground">
+    <main className="fixed inset-0 flex min-h-130 flex-col overflow-hidden bg-background text-foreground">
+      <h1 className="sr-only">{document.title}</h1>
       <header className="grid h-14 shrink-0 grid-cols-[minmax(220px,1fr)_auto_minmax(220px,1fr)] items-center border-b border-border bg-surface px-4 max-[760px]:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex min-w-0 items-center gap-3">
           <Button asChild variant="ghost" size="icon" aria-label="Back" title="Back">
             <a href="/">
-              <ArrowLeft size={17} weight="Outline" />
+              <Home size={17} weight="Outline" />
             </a>
           </Button>
           <KofaLogo />
@@ -3046,9 +3101,7 @@ export function WorkspaceEditor({
                         }}
                       />
                       <div className="flex items-center justify-between border-t border-border pt-3">
-                        <span className="text-xs text-foreground-muted">
-                          Color
-                        </span>
+                        <span className="text-xs text-foreground-muted">Color</span>
                         <div className="flex gap-1.5">
                           {SHAPE_COLORS.slice(0, 4).map((color) => (
                             <Button
@@ -3283,6 +3336,17 @@ export function WorkspaceEditor({
           </ShortcutTip>
           <SharePopover document={document} beforePdfExport={flush} />
           <ThemePicker />
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            aria-label="Settings"
+            title="Settings"
+          >
+            <RouterLink to="/settings" search={{ deck: document.id }}>
+              <Sliders size={16} weight="Outline" />
+            </RouterLink>
+          </Button>
           <Button asChild variant="outline" size="icon">
             <RouterLink
               to="/present"
@@ -3322,7 +3386,7 @@ export function WorkspaceEditor({
           <ResizablePanel
             id="canvas"
             minSize="360px"
-            className="flex min-h-0 min-w-0 flex-col"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden"
           >
             <Resizable
               orientation="vertical"
@@ -3336,549 +3400,627 @@ export function WorkspaceEditor({
                 minSize={25}
                 className="flex min-h-0 flex-col"
               >
-                <section
-                  className="flex min-h-0 min-w-0 flex-1 flex-col"
-                  aria-label="Slide editor"
+                <Resizable
+                  orientation="vertical"
+                  controller={timelineController}
+                  defaultLayout={[100, 0]}
+                  autoSaveId="kofa/animation-timeline-layout"
+                  onLayoutChange={(layout) =>
+                    setTimelineMaximized((current) => {
+                      const maximized = (layout[1] ?? 0) >= 50
+                      return current === maximized ? current : maximized
+                    })
+                  }
+                  className="flex min-h-0 flex-1 flex-col"
                 >
-                  <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
-                    <InlineSlideTitle
-                      title={slide.title}
-                      ariaLabel="Slide title"
-                      className="max-w-64 text-left text-xs font-medium hover:text-accent-strong"
-                      inputClassName="h-7 w-64 max-w-full rounded border border-ring bg-background px-1 text-xs font-medium text-foreground outline-none"
-                      onRename={(title) => renameSlideTitle(slide.id, title)}
-                    />
-                    {activeGroupPath.length > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 text-[10px]"
-                        onClick={exitGroup}
-                      >
-                        Exit group
-                        <span className="ml-1 text-foreground-faint">Esc</span>
-                      </Button>
-                    )}
-                    <span className="text-[10px] text-foreground-faint">
-                      {document.format.width} × {document.format.height}
-                    </span>
-                    <span className="ml-auto">
-                      <CanvasZoomControl
+                  <ResizablePanel
+                    id="canvas-content"
+                    minSize={25}
+                    className="flex min-h-0 flex-col"
+                  >
+                    <section
+                      className="flex min-h-0 min-w-0 flex-1 flex-col"
+                      aria-label="Slide editor"
+                    >
+                      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
+                        <InlineSlideTitle
+                          title={slide.title}
+                          ariaLabel="Slide title"
+                          className="max-w-64 text-left text-xs font-medium hover:text-accent-strong"
+                          inputClassName="h-7 w-64 max-w-full rounded border border-ring bg-background px-1 text-xs font-medium text-foreground outline-none"
+                          onRename={(title) => renameSlideTitle(slide.id, title)}
+                        />
+                        {activeGroupPath.length > 0 && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-[10px]"
+                            onClick={exitGroup}
+                          >
+                            Exit group
+                            <span className="ml-1 text-foreground-faint">Esc</span>
+                          </Button>
+                        )}
+                        <span className="text-[10px] text-foreground-faint">
+                          {document.format.width} × {document.format.height}
+                        </span>
+                        <span className="ml-auto">
+                          <CanvasZoomControl
+                            viewport={viewport}
+                            stage={stage}
+                            page={page}
+                            onChange={(next, { fit }) => {
+                              setFitMode(fit)
+                              setViewport(next)
+                            }}
+                          />
+                        </span>
+                      </div>
+
+                      <CanvasRoot
+                        className="presentation-canvas flex min-h-0 flex-1 flex-col"
+                        boxes={boxes}
+                        selectedIds={selectedNodeIds}
+                        lockedIds={lockedIds}
+                        onSelectedIdsChange={selectNodes}
                         viewport={viewport}
-                        stage={stage}
+                        onBoxesChange={updateNodeBoxes}
+                        onDraftChange={(draft) => setDragDraft(draft)}
                         page={page}
-                        onChange={(next, { fit }) => {
-                          setFitMode(fit)
+                        onMarquee={(rect, details) =>
+                          marqueeHandler.current(rect, details)
+                        }
+                        onViewportChange={(next) => {
+                          setFitMode(false)
                           setViewport(next)
                         }}
-                      />
-                    </span>
-                  </div>
-
-                  <CanvasRoot
-                    className="presentation-canvas flex min-h-0 flex-1 flex-col"
-                    boxes={boxes}
-                    selectedIds={selectedNodeIds}
-                    lockedIds={lockedIds}
-                    onSelectedIdsChange={selectNodes}
-                    viewport={viewport}
-                    onBoxesChange={updateNodeBoxes}
-                    onDraftChange={(draft) => setDragDraft(draft)}
-                    page={page}
-                    onMarquee={(rect, details) => marqueeHandler.current(rect, details)}
-                    onViewportChange={(next) => {
-                      setFitMode(false)
-                      setViewport(next)
-                    }}
-                  >
-                    <div
-                      ref={stageRef}
-                      className="relative min-h-0 flex-1 overflow-hidden bg-surface-muted"
-                    >
-                      <div className="absolute inset-0">
-                        <Menu onAction={handleCanvasMenuAction}>
-                          <MenuContextTrigger
-                            tabIndex={0}
-                            render={
-                              <CanvasFrame
-                                className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-4 data-panning:!cursor-grab active:data-panning:!cursor-grabbing"
-                                style={{ cursor: CANVAS_CURSORS.default }}
-                                onContextMenuCapture={handleCanvasContextMenu}
-                                onClick={(event) => {
-                                  if (event.target === event.currentTarget)
-                                    selectNode(null)
-                                }}
-                              >
-                                <CanvasWorld
-                                  className="origin-top-left"
-                                  style={{ width: page.width, height: page.height }}
-                                  onDragOver={(event) => {
-                                    if (!event.dataTransfer.types.includes('Files'))
-                                      return
-                                    event.preventDefault()
-                                    event.dataTransfer.dropEffect = 'copy'
-                                  }}
-                                  onDrop={(event) => {
-                                    if (!event.dataTransfer.types.includes('Files'))
-                                      return
-                                    event.preventDefault()
-                                    const files = imageFilesFrom(event.dataTransfer)
-                                    if (files.length === 0) return
-                                    const rect =
-                                      event.currentTarget.getBoundingClientRect()
-                                    if (!rect.width || !rect.height) return
-                                    const point = {
-                                      x:
-                                        ((event.clientX - rect.left) / rect.width) *
-                                        document.format.width,
-                                      y:
-                                        ((event.clientY - rect.top) / rect.height) *
-                                        document.format.height,
-                                    }
-                                    void importFiles(files, point)
-                                  }}
-                                  onClick={(event) => {
-                                    if (event.target === event.currentTarget)
-                                      selectNode(null)
-                                  }}
-                                >
-                                  {/* The slide itself: a page on the stage that scales with zoom. */}
-                                  <div
-                                    aria-hidden
-                                    className="pointer-events-none absolute left-0 top-0 shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/5"
-                                    style={{
-                                      width: page.width,
-                                      height: page.height,
-                                      background: cssFill(slide.background),
+                      >
+                        <div
+                          ref={stageRef}
+                          className="relative min-h-0 flex-1 overflow-hidden bg-surface-muted"
+                        >
+                          <div className="absolute inset-0">
+                            <Menu onAction={handleCanvasMenuAction}>
+                              <MenuContextTrigger
+                                tabIndex={0}
+                                render={
+                                  <CanvasFrame
+                                    className="h-full w-full focus-visible:outline focus-visible:outline-1 focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-4 data-panning:!cursor-grab active:data-panning:!cursor-grabbing"
+                                    style={{ cursor: CANVAS_CURSORS.default }}
+                                    onContextMenuCapture={handleCanvasContextMenu}
+                                    onClick={(event) => {
+                                      if (event.target === event.currentTarget)
+                                        selectNode(null)
                                     }}
-                                  />
-                                  <div
-                                    className="pointer-events-none absolute left-0 top-0 overflow-hidden"
-                                    style={{ width: page.width, height: page.height }}
                                   >
-                                    <DomScene
-                                      nodes={hideNode(
-                                        (previewFrame ?? draggedSlide ?? slide).root,
-                                        editingTextId,
-                                      )}
-                                      appearingIds={appearingIds}
-                                      editingTableCell={(id) =>
-                                        editingCell?.nodeId === id ? editingCell : null
-                                      }
-                                    />
-                                  </div>
-                                  {visibleEntries.map((entry) => {
-                                    const node = entry.node
-                                    const editableTextNode = isEditableTextNode(node)
-                                    const selected = selectedNodeIds.includes(node.id)
-                                    const locked = isEffectivelyLocked(entry)
-                                    const bounds = boxes[node.id]!
-                                    const rotation = [
-                                      ...entry.parents.map(
-                                        (parent) => parent.transform.rotation,
-                                      ),
-                                      node.transform.rotation,
-                                    ].reduce((total, value) => total + value, 0)
-
-                                    return (
-                                      <CanvasBox
-                                        key={node.id}
-                                        id={node.id}
+                                    <CanvasWorld
+                                      className="origin-top-left"
+                                      style={{ width: page.width, height: page.height }}
+                                      onDragOver={(event) => {
+                                        if (!event.dataTransfer.types.includes('Files'))
+                                          return
+                                        event.preventDefault()
+                                        event.dataTransfer.dropEffect = 'copy'
+                                      }}
+                                      onDrop={(event) => {
+                                        if (!event.dataTransfer.types.includes('Files'))
+                                          return
+                                        event.preventDefault()
+                                        const files = imageFilesFrom(event.dataTransfer)
+                                        if (files.length === 0) return
+                                        const rect =
+                                          event.currentTarget.getBoundingClientRect()
+                                        if (!rect.width || !rect.height) return
+                                        const point = {
+                                          x:
+                                            ((event.clientX - rect.left) / rect.width) *
+                                            document.format.width,
+                                          y:
+                                            ((event.clientY - rect.top) / rect.height) *
+                                            document.format.height,
+                                        }
+                                        void importFiles(files, point)
+                                      }}
+                                      onClick={(event) => {
+                                        if (event.target === event.currentTarget)
+                                          selectNode(null)
+                                      }}
+                                    >
+                                      {/* The slide itself: a page on the stage that scales with zoom. */}
+                                      <div
+                                        aria-hidden
+                                        className="pointer-events-none absolute left-0 top-0 shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_rgba(0,0,0,0.08)] ring-1 ring-black/5"
                                         style={{
-                                          zIndex: node.transform.zIndex,
-                                          background: 'transparent',
-                                          rotate: rotation
-                                            ? `${rotation}deg`
-                                            : undefined,
-                                          // Other selected elements follow a drag live.
-                                          translate:
-                                            groupDragOffset &&
-                                            selected &&
-                                            node.id !== groupDragOffset.key
-                                              ? `${groupDragOffset.x}px ${groupDragOffset.y}px`
-                                              : undefined,
-                                          cursor: selected
-                                            ? CANVAS_CURSORS.move
-                                            : CANVAS_CURSORS.default,
+                                          width: page.width,
+                                          height: page.height,
+                                          background: cssFill(slide.background),
                                         }}
-                                        className={cn(
-                                          selected &&
-                                            'outline outline-1 outline-accent',
-                                          // Outlines and handles step aside while an animation previews.
-                                          previewFrame && 'invisible',
-                                        )}
-                                        onDoubleClick={(event) => {
-                                          if (locked) return
-                                          event.stopPropagation()
-                                          if (node.type === 'group') {
-                                            enterSelectedGroup(node.id)
-                                          } else if (editableTextNode) {
-                                            beginTextEditing(node.id)
-                                          } else if (node.type === 'image') {
-                                            beginImageCrop(node.id)
-                                          } else if (node.type === 'table') {
-                                            const rect =
-                                              event.currentTarget.getBoundingClientRect()
-                                            const zoom = Math.max(0.05, viewport.zoom)
-                                            // The click, in the table's own unrotated space.
-                                            const local = rotateVector(
-                                              {
-                                                x:
-                                                  (event.clientX -
-                                                    (rect.left + rect.width / 2)) /
-                                                  zoom,
-                                                y:
-                                                  (event.clientY -
-                                                    (rect.top + rect.height / 2)) /
-                                                  zoom,
-                                              },
-                                              -rotation,
-                                            )
-                                            const layout = layoutTable(
-                                              node,
-                                              node.transform,
-                                              tableMeasureFor,
-                                            )
-                                            const cell = tableCellAtPoint(
-                                              layout,
-                                              local.x + node.transform.width / 2,
-                                              local.y + node.transform.height / 2,
-                                            )
-                                            selectNode(node.id)
-                                            editGroup.current = false
-                                            setEditingCell({ nodeId: node.id, ...cell })
-                                          }
+                                      />
+                                      <div
+                                        className="pointer-events-none absolute left-0 top-0 overflow-hidden"
+                                        style={{
+                                          width: page.width,
+                                          height: page.height,
                                         }}
                                       >
-                                        <div className="h-full w-full bg-transparent" />
-                                        {node.type === 'table' &&
-                                        !locked &&
-                                        !previewFrame &&
-                                        ((selected && selectedNodeIds.length === 1) ||
-                                          editingCell?.nodeId === node.id)
-                                          ? (() => {
-                                              const layout = layoutTable(
-                                                node,
-                                                node.transform,
-                                                tableMeasureFor,
-                                              )
-                                              return (
-                                                <>
-                                                  <TableStrips
-                                                    layout={layout}
-                                                    zoom={viewport.zoom}
-                                                    onAction={(action) =>
-                                                      handleTableStrip(node.id, action)
-                                                    }
-                                                    onResizeStart={() => {
-                                                      editGroup.current = false
-                                                    }}
-                                                    onResizeColumn={(index, width) =>
-                                                      updateTable(
-                                                        node.id,
-                                                        (current) => {
-                                                          const next =
-                                                            resizeTableColumn(
-                                                              current.columnWidths,
-                                                              current.transform.width,
-                                                              index,
-                                                              width,
-                                                            )
-                                                          return {
-                                                            ...current,
-                                                            columnWidths:
-                                                              next.columnWidths,
-                                                            transform: {
-                                                              ...current.transform,
-                                                              width: next.width,
-                                                            },
-                                                          }
-                                                        },
-                                                        'edit',
-                                                      )
-                                                    }
-                                                    onResizeRow={(index, height) =>
-                                                      updateTable(
-                                                        node.id,
-                                                        (current) =>
-                                                          resizeTableRow(
-                                                            current,
-                                                            layoutTable(
-                                                              current,
-                                                              current.transform,
-                                                              tableMeasureFor,
-                                                            ).rows.map(
-                                                              (row) => row.height,
-                                                            ),
-                                                            index,
-                                                            height,
-                                                          ),
-                                                        'edit',
-                                                      )
-                                                    }
-                                                  />
-                                                  {editingCell?.nodeId === node.id ? (
-                                                    <TableCellEditor
-                                                      node={node}
-                                                      layout={layout}
-                                                      cell={editingCell}
-                                                      onChange={(text) =>
-                                                        updateTable(
-                                                          node.id,
-                                                          (current) =>
-                                                            setTableCell(
-                                                              current,
-                                                              editingCell.row,
-                                                              editingCell.column,
-                                                              text,
-                                                            ),
-                                                          'edit',
-                                                        )
-                                                      }
-                                                      onMove={(cell) => {
-                                                        editGroup.current = false
-                                                        setEditingCell({
-                                                          nodeId: node.id,
-                                                          ...cell,
-                                                        })
-                                                      }}
-                                                      onAddRow={() =>
-                                                        updateTable(
-                                                          node.id,
-                                                          (current) =>
-                                                            insertTableRow(
-                                                              current,
-                                                              current.cells.length,
-                                                            ),
-                                                        )
-                                                      }
-                                                      onClose={() => {
-                                                        editGroup.current = false
-                                                        setEditingCell(null)
-                                                      }}
-                                                    />
-                                                  ) : null}
-                                                </>
-                                              )
-                                            })()
-                                          : null}
-                                        {editingTextId === node.id &&
-                                        editableTextNode ? (
-                                          <Textarea
-                                            ref={textEditorRef}
-                                            aria-label={`Edit ${node.name}`}
-                                            className="absolute z-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none outline-1 outline-offset-2 outline-dashed outline-accent focus-visible:ring-0"
-                                            wrap={node.typography.wrap ? 'soft' : 'off'}
-                                            value={node.text}
-                                            style={{
-                                              // The canvas box is the node's own frame and
-                                              // already turns with it.
-                                              left: 0,
-                                              top: 0,
-                                              width: node.transform.width,
-                                              height: node.transform.height,
-                                              padding: node.type === 'sticky' ? 14 : 0,
-                                              background: 'transparent',
-                                              cursor: CANVAS_CURSORS.text,
-                                              caretColor: 'var(--accent)',
-                                              ...editorTextCss(node),
-                                              textAlign: node.typography.textAlign,
-                                            }}
-                                            onPointerDown={(event) =>
-                                              event.stopPropagation()
-                                            }
-                                            onContextMenu={(event) =>
-                                              event.stopPropagation()
-                                            }
-                                            onFocus={() => {
-                                              editGroup.current = false
-                                            }}
-                                            onBlur={() => {
-                                              editGroup.current = false
-                                              setEditingTextId(null)
-                                            }}
-                                            onChange={(event) =>
-                                              updateSelectedText(
-                                                event.currentTarget.value,
-                                                event.currentTarget.selectionStart,
-                                                event.currentTarget.selectionEnd,
-                                              )
-                                            }
-                                            onSelect={(event) =>
-                                              recordTextSelection(
-                                                node.id,
-                                                event.currentTarget.selectionStart,
-                                                event.currentTarget.selectionEnd,
-                                              )
-                                            }
-                                            onKeyDown={(event) => {
-                                              handleTextKeyDown(event, node)
-                                              if (event.defaultPrevented) return
+                                        <DomScene
+                                          nodes={hideNode(
+                                            (previewFrame ?? draggedSlide ?? slide)
+                                              .root,
+                                            editingTextId,
+                                          )}
+                                          appearingIds={appearingIds}
+                                          editingTableCell={(id) =>
+                                            editingCell?.nodeId === id
+                                              ? editingCell
+                                              : null
+                                          }
+                                        />
+                                      </div>
+                                      {visibleEntries.map((entry) => {
+                                        const node = entry.node
+                                        const editableTextNode =
+                                          isEditableTextNode(node)
+                                        const selected = selectedNodeIds.includes(
+                                          node.id,
+                                        )
+                                        const locked = isEffectivelyLocked(entry)
+                                        const bounds = boxes[node.id]!
+                                        const rotation = [
+                                          ...entry.parents.map(
+                                            (parent) => parent.transform.rotation,
+                                          ),
+                                          node.transform.rotation,
+                                        ].reduce((total, value) => total + value, 0)
 
-                                              if (
-                                                event.key === 'Escape' ||
-                                                ((event.metaKey || event.ctrlKey) &&
-                                                  event.key === 'Enter')
-                                              ) {
-                                                event.preventDefault()
-                                                event.stopPropagation()
-                                                setEditingTextId(null)
+                                        return (
+                                          <CanvasBox
+                                            key={node.id}
+                                            id={node.id}
+                                            style={{
+                                              zIndex: node.transform.zIndex,
+                                              background: 'transparent',
+                                              rotate: rotation
+                                                ? `${rotation}deg`
+                                                : undefined,
+                                              // Other selected elements follow a drag live.
+                                              translate:
+                                                groupDragOffset &&
+                                                selected &&
+                                                node.id !== groupDragOffset.key
+                                                  ? `${groupDragOffset.x}px ${groupDragOffset.y}px`
+                                                  : undefined,
+                                              cursor: selected
+                                                ? CANVAS_CURSORS.move
+                                                : CANVAS_CURSORS.default,
+                                            }}
+                                            className={cn(
+                                              selected &&
+                                                'outline outline-1 outline-accent',
+                                              // Outlines and handles step aside while an animation previews.
+                                              previewFrame && 'invisible',
+                                            )}
+                                            onDoubleClick={(event) => {
+                                              if (locked) return
+                                              event.stopPropagation()
+                                              if (node.type === 'group') {
+                                                enterSelectedGroup(node.id)
+                                              } else if (editableTextNode) {
+                                                beginTextEditing(node.id)
+                                              } else if (node.type === 'image') {
+                                                beginImageCrop(node.id)
+                                              } else if (node.type === 'table') {
+                                                const rect =
+                                                  event.currentTarget.getBoundingClientRect()
+                                                const zoom = Math.max(
+                                                  0.05,
+                                                  viewport.zoom,
+                                                )
+                                                // The click, in the table's own unrotated space.
+                                                const local = rotateVector(
+                                                  {
+                                                    x:
+                                                      (event.clientX -
+                                                        (rect.left + rect.width / 2)) /
+                                                      zoom,
+                                                    y:
+                                                      (event.clientY -
+                                                        (rect.top + rect.height / 2)) /
+                                                      zoom,
+                                                  },
+                                                  -rotation,
+                                                )
+                                                const layout = layoutTable(
+                                                  node,
+                                                  node.transform,
+                                                  tableMeasureFor,
+                                                )
+                                                const cell = tableCellAtPoint(
+                                                  layout,
+                                                  local.x + node.transform.width / 2,
+                                                  local.y + node.transform.height / 2,
+                                                )
+                                                selectNode(node.id)
                                                 editGroup.current = false
+                                                setEditingCell({
+                                                  nodeId: node.id,
+                                                  ...cell,
+                                                })
                                               }
                                             }}
-                                          />
-                                        ) : null}
-                                        {node.type === 'image' &&
-                                        croppingImageId === node.id ? (
-                                          <ImageCropEditor
-                                            node={node}
-                                            canvasZoom={viewport.zoom}
-                                            onStart={() => {
-                                              editGroup.current = false
-                                            }}
-                                            onChange={(crop) =>
-                                              setImageCrop(node.id, crop)
-                                            }
-                                            onDone={() => {
-                                              editGroup.current = false
-                                              setCroppingImageId(null)
-                                              focusCanvasSoon()
-                                            }}
-                                          />
-                                        ) : null}
-                                        {selected &&
-                                        selectedNodeIds.length === 1 &&
-                                        croppingImageId !== node.id &&
-                                        !locked &&
-                                        !editingTextId &&
-                                        editingCell?.nodeId !== node.id &&
-                                        !previewFrame ? (
-                                          <RotateZones
-                                            name={node.name}
-                                            rotation={rotation}
-                                            zoom={viewport.zoom}
-                                            onStart={() => startRotate(entry)}
-                                            onRotate={applyRotate}
-                                            onEnd={endRotate}
-                                          />
-                                        ) : null}
-                                        {selected &&
-                                          selectedNodeIds.length === 1 &&
-                                          croppingImageId !== node.id &&
-                                          normalizeAngle(rotation) !== 0 &&
-                                          resizeHandlesFor(node).map(
-                                            ({ edge, label, position }) => (
-                                              <RotatedResizeHandle
-                                                key={edge}
-                                                handle={edge}
-                                                label={`Resize ${node.name} from the ${label}`}
-                                                rotation={rotation}
-                                                className={
-                                                  isLineNode(node)
-                                                    ? `absolute z-10 size-3.5 rounded-full border-2 border-accent bg-white shadow ${position}`
-                                                    : `absolute z-10 size-3 rounded-sm border border-white bg-accent shadow ${position}`
+                                          >
+                                            <div className="h-full w-full bg-transparent" />
+                                            {node.type === 'table' &&
+                                            !locked &&
+                                            !previewFrame &&
+                                            ((selected &&
+                                              selectedNodeIds.length === 1) ||
+                                              editingCell?.nodeId === node.id)
+                                              ? (() => {
+                                                  const layout = layoutTable(
+                                                    node,
+                                                    node.transform,
+                                                    tableMeasureFor,
+                                                  )
+                                                  return (
+                                                    <>
+                                                      <TableStrips
+                                                        layout={layout}
+                                                        zoom={viewport.zoom}
+                                                        onAction={(action) =>
+                                                          handleTableStrip(
+                                                            node.id,
+                                                            action,
+                                                          )
+                                                        }
+                                                        onResizeStart={() => {
+                                                          editGroup.current = false
+                                                        }}
+                                                        onResizeColumn={(
+                                                          index,
+                                                          width,
+                                                        ) =>
+                                                          updateTable(
+                                                            node.id,
+                                                            (current) => {
+                                                              const next =
+                                                                resizeTableColumn(
+                                                                  current.columnWidths,
+                                                                  current.transform
+                                                                    .width,
+                                                                  index,
+                                                                  width,
+                                                                )
+                                                              return {
+                                                                ...current,
+                                                                columnWidths:
+                                                                  next.columnWidths,
+                                                                transform: {
+                                                                  ...current.transform,
+                                                                  width: next.width,
+                                                                },
+                                                              }
+                                                            },
+                                                            'edit',
+                                                          )
+                                                        }
+                                                        onResizeRow={(index, height) =>
+                                                          updateTable(
+                                                            node.id,
+                                                            (current) =>
+                                                              resizeTableRow(
+                                                                current,
+                                                                layoutTable(
+                                                                  current,
+                                                                  current.transform,
+                                                                  tableMeasureFor,
+                                                                ).rows.map(
+                                                                  (row) => row.height,
+                                                                ),
+                                                                index,
+                                                                height,
+                                                              ),
+                                                            'edit',
+                                                          )
+                                                        }
+                                                      />
+                                                      {editingCell?.nodeId ===
+                                                      node.id ? (
+                                                        <TableCellEditor
+                                                          node={node}
+                                                          layout={layout}
+                                                          cell={editingCell}
+                                                          onChange={(text) =>
+                                                            updateTable(
+                                                              node.id,
+                                                              (current) =>
+                                                                setTableCell(
+                                                                  current,
+                                                                  editingCell.row,
+                                                                  editingCell.column,
+                                                                  text,
+                                                                ),
+                                                              'edit',
+                                                            )
+                                                          }
+                                                          onMove={(cell) => {
+                                                            editGroup.current = false
+                                                            setEditingCell({
+                                                              nodeId: node.id,
+                                                              ...cell,
+                                                            })
+                                                          }}
+                                                          onAddRow={() =>
+                                                            updateTable(
+                                                              node.id,
+                                                              (current) =>
+                                                                insertTableRow(
+                                                                  current,
+                                                                  current.cells.length,
+                                                                ),
+                                                            )
+                                                          }
+                                                          onClose={() => {
+                                                            editGroup.current = false
+                                                            setEditingCell(null)
+                                                          }}
+                                                        />
+                                                      ) : null}
+                                                    </>
+                                                  )
+                                                })()
+                                              : null}
+                                            {editingTextId === node.id &&
+                                            editableTextNode ? (
+                                              <Textarea
+                                                ref={textEditorRef}
+                                                aria-label={`Edit ${node.name}`}
+                                                className="absolute z-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none outline-1 outline-offset-2 outline-dashed outline-accent focus-visible:ring-0"
+                                                wrap={
+                                                  node.typography.wrap ? 'soft' : 'off'
                                                 }
-                                                onStart={() =>
-                                                  startFrameResize(entry, edge)
-                                                }
-                                                onResize={applyFrameResize}
-                                                onEnd={endFrameResize}
-                                              />
-                                            ),
-                                          )}
-                                        {selected &&
-                                          selectedNodeIds.length === 1 &&
-                                          croppingImageId !== node.id &&
-                                          normalizeAngle(rotation) === 0 &&
-                                          resizeHandlesFor(node).map(
-                                            ({ edge, label, position }) => (
-                                              <CanvasHandle
-                                                key={edge}
-                                                id={`${node.id}-${edge}`}
-                                                targetId={node.id}
-                                                edge={edge}
-                                                aria-label={`Resize ${node.name} from the ${label}`}
-                                                title="Hold Shift to keep proportions. Hold Option, Control or Command to resize from the center."
-                                                tabIndex={locked ? -1 : 0}
+                                                value={node.text}
+                                                style={{
+                                                  // The canvas box is the node's own frame and
+                                                  // already turns with it.
+                                                  left: 0,
+                                                  top: 0,
+                                                  width: node.transform.width,
+                                                  height: node.transform.height,
+                                                  padding:
+                                                    node.type === 'sticky' ? 14 : 0,
+                                                  background: 'transparent',
+                                                  cursor: CANVAS_CURSORS.text,
+                                                  caretColor: 'var(--accent)',
+                                                  ...editorTextCss(node),
+                                                  textAlign: node.typography.textAlign,
+                                                }}
                                                 onPointerDown={(event) =>
                                                   event.stopPropagation()
                                                 }
-                                                className={
-                                                  isLineNode(node)
-                                                    ? `absolute z-10 size-3.5 rounded-full border-2 border-accent bg-white shadow ${position}`
-                                                    : `absolute z-10 size-3 rounded-sm border border-white bg-accent shadow ${position}`
+                                                onContextMenu={(event) =>
+                                                  event.stopPropagation()
                                                 }
+                                                onFocus={() => {
+                                                  editGroup.current = false
+                                                }}
+                                                onBlur={() => {
+                                                  editGroup.current = false
+                                                  setEditingTextId(null)
+                                                }}
+                                                onChange={(event) =>
+                                                  updateSelectedText(
+                                                    event.currentTarget.value,
+                                                    event.currentTarget.selectionStart,
+                                                    event.currentTarget.selectionEnd,
+                                                  )
+                                                }
+                                                onSelect={(event) =>
+                                                  recordTextSelection(
+                                                    node.id,
+                                                    event.currentTarget.selectionStart,
+                                                    event.currentTarget.selectionEnd,
+                                                  )
+                                                }
+                                                onKeyDown={(event) => {
+                                                  handleTextKeyDown(event, node)
+                                                  if (event.defaultPrevented) return
+
+                                                  if (
+                                                    event.key === 'Escape' ||
+                                                    ((event.metaKey || event.ctrlKey) &&
+                                                      event.key === 'Enter')
+                                                  ) {
+                                                    event.preventDefault()
+                                                    event.stopPropagation()
+                                                    setEditingTextId(null)
+                                                    editGroup.current = false
+                                                  }
+                                                }}
                                               />
-                                            ),
-                                          )}
-                                      </CanvasBox>
-                                    )
-                                  })}
-                                  {dragDraft && dragDraft.guides.length > 0 ? (
-                                    <svg
-                                      aria-hidden
-                                      className="pointer-events-none absolute left-0 top-0 overflow-visible"
-                                      style={{ width: page.width, height: page.height }}
-                                      viewBox={`0 0 ${document.format.width} ${document.format.height}`}
-                                    >
-                                      {dragDraft.guides.map((guide) => (
-                                        <line
-                                          key={`${guide.x1}:${guide.y1}:${guide.x2}:${guide.y2}`}
-                                          {...guide}
-                                          stroke="var(--guide)"
-                                          strokeWidth={1}
-                                          vectorEffect="non-scaling-stroke"
-                                          shapeRendering="crispEdges"
-                                        />
-                                      ))}
-                                    </svg>
-                                  ) : null}
-                                  {/* The selection box, a hairline at any zoom. */}
-                                  <CanvasMarquee className="rounded-xs border-[length:calc(1px/var(--canvas-zoom,1))] border-accent bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" />
-                                </CanvasWorld>
-                              </CanvasFrame>
-                            }
-                          />
-                          <CanvasContextMenu
-                            selectionCount={selectedNodeIds.length}
-                            canEditText={
-                              isEditableTextNode(selectedNode) &&
-                              !!selectedEntry &&
-                              !isEffectivelyLocked(selectedEntry)
-                            }
-                            canGroup={selectedNodeIds.length >= 2}
-                            canUngroup={
-                              selectedNodeIds.length === 1 &&
-                              selectedNode?.type === 'group'
-                            }
-                            canDelete={canDeleteSelection}
-                            canArrange={selectedNodeIds.length === 1}
-                          />
-                        </Menu>
-                      </div>
-                    </div>
-                    {rotationBadge ? (
-                      <div
-                        aria-live="polite"
-                        className="pointer-events-none fixed z-[90] rounded-md bg-foreground px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-background shadow"
-                        style={{
-                          left: rotationBadge.x + 16,
-                          top: rotationBadge.y + 16,
+                                            ) : null}
+                                            {node.type === 'image' &&
+                                            croppingImageId === node.id ? (
+                                              <ImageCropEditor
+                                                node={node}
+                                                canvasZoom={viewport.zoom}
+                                                onStart={() => {
+                                                  editGroup.current = false
+                                                }}
+                                                onChange={(crop) =>
+                                                  setImageCrop(node.id, crop)
+                                                }
+                                                onDone={() => {
+                                                  editGroup.current = false
+                                                  setCroppingImageId(null)
+                                                  focusCanvasSoon()
+                                                }}
+                                              />
+                                            ) : null}
+                                            {selected &&
+                                            selectedNodeIds.length === 1 &&
+                                            croppingImageId !== node.id &&
+                                            !locked &&
+                                            !editingTextId &&
+                                            editingCell?.nodeId !== node.id &&
+                                            !previewFrame ? (
+                                              <RotateZones
+                                                name={node.name}
+                                                rotation={rotation}
+                                                zoom={viewport.zoom}
+                                                onStart={() => startRotate(entry)}
+                                                onRotate={applyRotate}
+                                                onEnd={endRotate}
+                                              />
+                                            ) : null}
+                                            {selected &&
+                                              selectedNodeIds.length === 1 &&
+                                              croppingImageId !== node.id &&
+                                              normalizeAngle(rotation) !== 0 &&
+                                              resizeHandlesFor(node).map(
+                                                ({ edge, label, position }) => (
+                                                  <RotatedResizeHandle
+                                                    key={edge}
+                                                    handle={edge}
+                                                    label={`Resize ${node.name} from the ${label}`}
+                                                    rotation={rotation}
+                                                    className={`canvas-resize-target absolute z-10 ${isLineNode(node) ? 'canvas-resize-target--line' : ''} ${position}`}
+                                                    style={{
+                                                      scale: `${1 / Math.max(viewport.zoom, 0.05)}`,
+                                                    }}
+                                                    onStart={() =>
+                                                      startFrameResize(entry, edge)
+                                                    }
+                                                    onResize={applyFrameResize}
+                                                    onEnd={endFrameResize}
+                                                  />
+                                                ),
+                                              )}
+                                            {selected &&
+                                              selectedNodeIds.length === 1 &&
+                                              croppingImageId !== node.id &&
+                                              normalizeAngle(rotation) === 0 &&
+                                              resizeHandlesFor(node).map(
+                                                ({ edge, label, position }) => (
+                                                  <CanvasHandle
+                                                    key={edge}
+                                                    id={`${node.id}-${edge}`}
+                                                    targetId={node.id}
+                                                    edge={edge}
+                                                    aria-label={`Resize ${node.name} from the ${label}`}
+                                                    title="Hold Shift to keep proportions. Hold Option, Control or Command to resize from the center."
+                                                    tabIndex={locked ? -1 : 0}
+                                                    onPointerDown={(event) =>
+                                                      event.stopPropagation()
+                                                    }
+                                                    className={`canvas-resize-target absolute z-10 ${isLineNode(node) ? 'canvas-resize-target--line' : ''} ${position}`}
+                                                    style={{
+                                                      scale: `${1 / Math.max(viewport.zoom, 0.05)}`,
+                                                    }}
+                                                  />
+                                                ),
+                                              )}
+                                          </CanvasBox>
+                                        )
+                                      })}
+                                      {dragDraft && dragDraft.guides.length > 0 ? (
+                                        <svg
+                                          aria-hidden
+                                          className="pointer-events-none absolute left-0 top-0 overflow-visible"
+                                          style={{
+                                            width: page.width,
+                                            height: page.height,
+                                          }}
+                                          viewBox={`0 0 ${document.format.width} ${document.format.height}`}
+                                        >
+                                          {dragDraft.guides.map((guide) => (
+                                            <line
+                                              key={`${guide.x1}:${guide.y1}:${guide.x2}:${guide.y2}`}
+                                              {...guide}
+                                              stroke="var(--guide)"
+                                              strokeWidth={1}
+                                              vectorEffect="non-scaling-stroke"
+                                              shapeRendering="crispEdges"
+                                            />
+                                          ))}
+                                        </svg>
+                                      ) : null}
+                                      {/* The selection box, a hairline at any zoom. */}
+                                      <CanvasMarquee className="rounded-xs border-[length:calc(1px/var(--canvas-zoom,1))] border-accent bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" />
+                                    </CanvasWorld>
+                                  </CanvasFrame>
+                                }
+                              />
+                              <CanvasContextMenu
+                                selectionCount={selectedNodeIds.length}
+                                canEditText={
+                                  isEditableTextNode(selectedNode) &&
+                                  !!selectedEntry &&
+                                  !isEffectivelyLocked(selectedEntry)
+                                }
+                                canGroup={selectedNodeIds.length >= 2}
+                                canUngroup={
+                                  selectedNodeIds.length === 1 &&
+                                  selectedNode?.type === 'group'
+                                }
+                                canDelete={canDeleteSelection}
+                                canArrange={selectedNodeIds.length === 1}
+                              />
+                            </Menu>
+                          </div>
+                        </div>
+                        {rotationBadge ? (
+                          <div
+                            aria-live="polite"
+                            className="pointer-events-none fixed z-[90] rounded-md bg-foreground px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-background shadow"
+                            style={{
+                              left: rotationBadge.x + 16,
+                              top: rotationBadge.y + 16,
+                            }}
+                          >
+                            {Math.round(rotationBadge.angle)}°
+                          </div>
+                        ) : null}
+                      </CanvasRoot>
+                    </section>
+                  </ResizablePanel>
+                  <ResizableHandle
+                    aria-label="Resize animation timeline"
+                    disabled={
+                      !timelineDockPresence.present || timelineDockPresence.closing
+                    }
+                    className={`h-2 w-full shrink-0 cursor-row-resize bg-border/70 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-dragging:bg-accent ${timelineDockPresence.present ? '' : 'hidden'}`}
+                  />
+                  <ResizablePanel
+                    id="animation-timeline"
+                    defaultSize={28}
+                    minSize={15}
+                    maxSize={65}
+                    collapsible
+                    collapsedSize={0}
+                    className="min-h-0"
+                  >
+                    {timelineDockPresence.present ? (
+                      <TimelineScrubber
+                        slide={slide}
+                        maximized={timelineMaximized}
+                        closing={timelineDockPresence.closing}
+                        onToggleMaximize={(maximized) => {
+                          setTimelineMaximized(maximized)
+                          timelineController.resize(
+                            'animation-timeline',
+                            maximized ? 55 : 28,
+                          )
                         }}
-                      >
-                        {Math.round(rotationBadge.angle)}°
-                      </div>
+                      />
                     ) : null}
-                  </CanvasRoot>
-                  {activePanel === 'animate' ? (
-                    <TimelineScrubber slide={slide} />
-                  ) : null}
-                </section>
+                  </ResizablePanel>
+                </Resizable>
               </ResizablePanel>
               <ResizableHandle
                 aria-label="Resize chart data editor"
-                disabled={!chartDataOpen}
-                className={`h-2 w-full shrink-0 cursor-row-resize bg-border/70 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-dragging:bg-accent ${chartDataOpen ? '' : 'hidden'}`}
+                disabled={!chartDockPresence.present || chartDockPresence.closing}
+                className={`h-2 w-full shrink-0 cursor-row-resize bg-border/70 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-dragging:bg-accent ${chartDockPresence.present ? '' : 'hidden'}`}
               />
               <ResizablePanel
                 id="chart-data"
@@ -3889,12 +4031,13 @@ export function WorkspaceEditor({
                 collapsedSize={0}
                 className="min-h-0"
               >
-                {selectedNode?.type === 'chart' && chartDataOpen ? (
+                {chartDockPresence.present && chartDockNode ? (
                   <ChartDataPanel
-                    node={selectedNode}
+                    node={chartDockNode}
+                    closing={chartDockPresence.closing}
                     onChange={(nextNode) =>
                       commitEdit((current) =>
-                        updateNodeDeep(current, selectedNode.id, (node) =>
+                        updateNodeDeep(current, chartDockNode.id, (node) =>
                           node.type === 'chart' ? nextNode : node,
                         ),
                       )
@@ -3909,9 +4052,13 @@ export function WorkspaceEditor({
             </Resizable>
           </ResizablePanel>
 
-          {activePanel ? (
+          {sidebarPresence.present ? (
             <>
-              <ResizableHandle aria-label="Resize panel" className={RESIZE_HANDLE} />
+              <ResizableHandle
+                aria-label="Resize panel"
+                disabled={sidebarClosing}
+                className={RESIZE_HANDLE}
+              />
               <ResizablePanel
                 id="inspector"
                 defaultSize="272px"
@@ -3919,10 +4066,15 @@ export function WorkspaceEditor({
                 maxSize="480px"
                 className="flex min-h-0 flex-col max-[760px]:hidden"
               >
-                <aside className="flex min-h-0 flex-1 flex-col border-l border-border bg-surface">
+                <aside
+                  aria-hidden={sidebarClosing}
+                  inert={sidebarClosing}
+                  data-dock-closing={sidebarClosing ? '' : undefined}
+                  className="kd-sidebar-shell flex min-h-0 flex-1 flex-col border-l border-border bg-surface"
+                >
                   <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
                     <h2 className="text-xs font-semibold">
-                      {PANEL_TABS.find((tab) => tab.panel === activePanel)?.label}
+                      {PANEL_TABS.find((tab) => tab.panel === sidebarPanel)?.label}
                     </h2>
                     {selectionTitle ? (
                       <span className="ml-auto max-w-36 truncate text-xs text-foreground-muted">
@@ -3931,92 +4083,384 @@ export function WorkspaceEditor({
                     ) : null}
                   </div>
 
-                  {activePanel === 'design' ? (
-                    <div className={panelStyles.body}>
-                      {isMultiSelection ? (
-                        <MultiSelectionPanel
-                          nodes={selectionNodes}
-                          canGroup={canGroupSelection}
-                          opacity={selectionOpacityValue}
-                          opacityMixed={selectionOpacityMixed}
-                          shadow={selectionShadow}
-                          textStyle={multiTextStyle}
-                          mixedText={mixedMultiTextStyle}
-                          onArrange={arrangeSelectedNode}
-                          onGroup={groupSelection}
-                          onAlign={alignSelection}
-                          onDistribute={distributeSelection}
-                          onOpacity={updateSelectionOpacity}
-                          onShadow={updateSelectionShadow}
-                          onEditStart={() => {
-                            editGroup.current = false
-                          }}
-                          onTextStyle={applyMultiTextStyle}
-                        />
-                      ) : selectedNode ? (
-                        <>
-                          <Collapsible
-                            open={positionAdvanced}
-                            onOpenChange={setPositionAdvanced}
-                          >
-                            <section
-                              className="space-y-3"
-                              aria-labelledby="geometry-heading"
+                  <PanelPresence panelKey={sidebarPanel ?? 'closed'}>
+                    {sidebarPanel === 'design' ? (
+                      <div className={panelStyles.body}>
+                        {isMultiSelection ? (
+                          <MultiSelectionPanel
+                            nodes={selectionNodes}
+                            canGroup={canGroupSelection}
+                            opacity={selectionOpacityValue}
+                            opacityMixed={selectionOpacityMixed}
+                            shadow={selectionShadow}
+                            textStyle={multiTextStyle}
+                            mixedText={mixedMultiTextStyle}
+                            onArrange={arrangeSelectedNode}
+                            onGroup={groupSelection}
+                            onAlign={alignSelection}
+                            onDistribute={distributeSelection}
+                            onOpacity={updateSelectionOpacity}
+                            onShadow={updateSelectionShadow}
+                            onEditStart={() => {
+                              editGroup.current = false
+                            }}
+                            onTextStyle={applyMultiTextStyle}
+                          />
+                        ) : selectedNode ? (
+                          <>
+                            <Collapsible
+                              open={positionAdvanced}
+                              onOpenChange={setPositionAdvanced}
                             >
-                              <CollapsibleTrigger
-                                id="geometry-heading"
-                                className="flex h-auto w-full items-center justify-between rounded-none border-0 bg-transparent p-0 text-left text-[13px] font-semibold text-foreground hover:bg-transparent"
+                              <section
+                                className="space-y-3"
+                                aria-labelledby="geometry-heading"
                               >
-                                <span>Position and size</span>
-                                <span className="text-[11px] font-medium text-foreground-muted hover:text-foreground">
-                                  {positionAdvanced ? 'Hide' : 'Advanced'}
-                                </span>
-                              </CollapsibleTrigger>
-                              <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-(--ease-out) data-starting-style:h-0 data-ending-style:h-0">
-                                <div className="grid grid-cols-2 gap-3 pt-3">
-                                  {(['x', 'y', 'width', 'height'] as const).map(
-                                    (key) => (
-                                      <label
-                                        key={key}
-                                        className="space-y-1.5 text-xs capitalize text-foreground-muted"
-                                      >
-                                        <span>{key}</span>
-                                        <Input
-                                          type="number"
-                                          min={
-                                            key === 'width' || key === 'height'
-                                              ? 1
-                                              : undefined
-                                          }
-                                          value={Math.round(
-                                            selectedNode.transform[key],
-                                          )}
-                                          onFocus={() => {
-                                            editGroup.current = false
-                                          }}
-                                          onBlur={() => {
-                                            editGroup.current = false
-                                          }}
-                                          onChange={(event) =>
-                                            updateGeometry(
-                                              key,
-                                              Number(event.target.value),
-                                            )
-                                          }
-                                        />
-                                      </label>
+                                <CollapsibleTrigger
+                                  id="geometry-heading"
+                                  className="flex h-auto w-full items-center justify-between rounded-none border-0 bg-transparent p-0 text-left text-[13px] font-semibold text-foreground hover:bg-transparent"
+                                >
+                                  <span>Position and size</span>
+                                  <span className="text-[11px] font-medium text-foreground-muted hover:text-foreground">
+                                    {positionAdvanced ? 'Hide' : 'Advanced'}
+                                  </span>
+                                </CollapsibleTrigger>
+                                <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-(--ease-out) data-starting-style:h-0 data-ending-style:h-0">
+                                  <div className="grid grid-cols-2 gap-3 pt-3">
+                                    {(['x', 'y', 'width', 'height'] as const).map(
+                                      (key) => (
+                                        <label
+                                          key={key}
+                                          className="space-y-1.5 text-xs capitalize text-foreground-muted"
+                                        >
+                                          <span>{key}</span>
+                                          <Input
+                                            type="number"
+                                            min={
+                                              key === 'width' || key === 'height'
+                                                ? 1
+                                                : undefined
+                                            }
+                                            value={Math.round(
+                                              selectedNode.transform[key],
+                                            )}
+                                            onFocus={() => {
+                                              editGroup.current = false
+                                            }}
+                                            onBlur={() => {
+                                              editGroup.current = false
+                                            }}
+                                            onChange={(event) =>
+                                              updateGeometry(
+                                                key,
+                                                Number(event.target.value),
+                                              )
+                                            }
+                                          />
+                                        </label>
+                                      ),
+                                    )}
+                                    <label className="space-y-1.5 text-xs text-foreground-muted">
+                                      <span>Rotation (°)</span>
+                                      <Input
+                                        type="number"
+                                        min={-179}
+                                        max={180}
+                                        step={1}
+                                        value={Math.round(
+                                          normalizeAngle(
+                                            selectedNode.transform.rotation,
+                                          ),
+                                        )}
+                                        onFocus={() => {
+                                          editGroup.current = false
+                                        }}
+                                        onBlur={() => {
+                                          editGroup.current = false
+                                        }}
+                                        onChange={(event) =>
+                                          updateGeometry(
+                                            'rotation',
+                                            Number(event.target.value),
+                                          )
+                                        }
+                                      />
+                                    </label>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      className="self-end"
+                                      title="Rotate 90° clockwise (Shift-click for counterclockwise)"
+                                      onClick={(event) => {
+                                        editGroup.current = false
+                                        updateGeometry(
+                                          'rotation',
+                                          selectedNode.transform.rotation +
+                                            (event.shiftKey ? -90 : 90),
+                                        )
+                                      }}
+                                    >
+                                      Rotate 90°
+                                    </Button>
+                                  </div>
+                                </CollapsiblePanel>
+                              </section>
+                            </Collapsible>
+
+                            {selectedNode.type === 'group' ? (
+                              <PanelSection title="Group">
+                                <ArrangeControls
+                                  onArrange={arrangeSelectedNode}
+                                  onGroup={groupSelection}
+                                  canGroup={false}
+                                  onUngroup={ungroupSelection}
+                                />
+                              </PanelSection>
+                            ) : null}
+
+                            {selectedNode.type === 'table' ? (
+                              <TablePanel
+                                node={selectedNode}
+                                onArrange={arrangeSelectedNode}
+                                onGroup={groupSelection}
+                                canGroup={selectedNodeIds.length > 1}
+                                onChange={(nextNode) =>
+                                  updateTable(selectedNode.id, () => nextNode, 'edit')
+                                }
+                              />
+                            ) : null}
+
+                            {selectedNode.type === 'chart' ? (
+                              <ChartPanel
+                                node={selectedNode}
+                                onEditData={() => setChartDataOpen(true)}
+                                onArrange={arrangeSelectedNode}
+                                onGroup={groupSelection}
+                                canGroup={selectedNodeIds.length > 1}
+                                onChange={(nextNode) =>
+                                  commitEdit((current) =>
+                                    updateNodeDeep(current, selectedNode.id, (node) =>
+                                      node.type === 'chart' ? nextNode : node,
                                     ),
-                                  )}
-                                  <label className="space-y-1.5 text-xs text-foreground-muted">
-                                    <span>Rotation (°)</span>
+                                  )
+                                }
+                              />
+                            ) : null}
+
+                            {selectedNode.type === 'image' ? (
+                              <ImagePanel
+                                node={selectedNode}
+                                onFocus={() => {
+                                  editGroup.current = false
+                                }}
+                                onUpdate={(patch) =>
+                                  commitEdit((current) =>
+                                    updateNodeDeep(current, selectedNode.id, (node) =>
+                                      node.type === 'image'
+                                        ? { ...node, ...patch }
+                                        : node,
+                                    ),
+                                  )
+                                }
+                                onReplace={(files) => void replaceImageFiles(files)}
+                                replaceMessage={replaceImageMessage}
+                                onAdjustCrop={() => beginImageCrop(selectedNode.id)}
+                                onResetCrop={() => {
+                                  editGroup.current = false
+                                  setImageCrop(selectedNode.id, undefined)
+                                }}
+                                onArrange={arrangeSelectedNode}
+                                onGroup={groupSelection}
+                                canGroup={selectedNodeIds.length > 1}
+                              />
+                            ) : null}
+
+                            {selectedNode.type === 'shape' ? (
+                              <ShapePanel
+                                node={selectedNode}
+                                onArrange={arrangeSelectedNode}
+                                onGroup={groupSelection}
+                                canGroup={selectedNodeIds.length > 1}
+                                onChange={(nextNode) =>
+                                  commitEdit((current) =>
+                                    updateNodeDeep(current, selectedNode.id, (node) =>
+                                      node.type === 'shape' ? nextNode : node,
+                                    ),
+                                  )
+                                }
+                              />
+                            ) : selectedNode.type === 'sticky' ? (
+                              <StickyNotePanel
+                                node={selectedNode}
+                                onArrange={arrangeSelectedNode}
+                                onGroup={groupSelection}
+                                canGroup={selectedNodeIds.length > 1}
+                                onChange={(nextNode) =>
+                                  commitEdit((current) =>
+                                    updateNodeDeep(current, selectedNode.id, (node) =>
+                                      node.type === 'sticky' ? nextNode : node,
+                                    ),
+                                  )
+                                }
+                              />
+                            ) : null}
+
+                            <ContinuityPanel
+                              document={document}
+                              slide={slide}
+                              node={selectedNode}
+                              onLink={(targetId) =>
+                                commitDocument((current) =>
+                                  linkContinuity(current, selectedNode.id, targetId),
+                                )
+                              }
+                              onUnlink={unlinkSelectedNode}
+                            />
+
+                            {selectedNode.type === 'text' && (
+                              <section
+                                className={panelStyles.section}
+                                aria-labelledby="text-heading"
+                              >
+                                <h3
+                                  id="text-heading"
+                                  className={panelStyles.sectionTitle}
+                                >
+                                  Text
+                                </h3>
+                                <ArrangeControls
+                                  onArrange={arrangeSelectedNode}
+                                  onGroup={groupSelection}
+                                  canGroup={selectedNodeIds.length > 1}
+                                />
+                                <label className={panelStyles.field}>
+                                  <span>Content</span>
+                                  <Textarea
+                                    value={selectedNode.text}
+                                    onFocus={() => {
+                                      editGroup.current = false
+                                    }}
+                                    onBlur={() => {
+                                      editGroup.current = false
+                                    }}
+                                    onKeyDown={(event) =>
+                                      handleTextKeyDown(event, selectedNode)
+                                    }
+                                    onSelect={(event) =>
+                                      recordTextSelection(
+                                        selectedNode.id,
+                                        event.currentTarget.selectionStart,
+                                        event.currentTarget.selectionEnd,
+                                      )
+                                    }
+                                    onChange={(event) =>
+                                      updateSelectedText(
+                                        event.currentTarget.value,
+                                        event.currentTarget.selectionStart,
+                                        event.currentTarget.selectionEnd,
+                                      )
+                                    }
+                                  />
+                                </label>
+                                <Field label="Font">
+                                  <label>
+                                    <span className="sr-only">Font family</span>
+                                    <Select
+                                      value={fontFamilyValue}
+                                      disabled={!canStyleText}
+                                      onOpenChange={setFontPickerOpen}
+                                      onValueChange={(value) =>
+                                        applyTextStyle({ fontFamily: value })
+                                      }
+                                    >
+                                      <SelectTrigger
+                                        aria-label="Font family"
+                                        className="h-9 w-full text-xs"
+                                        onFocus={() => {
+                                          editGroup.current = false
+                                        }}
+                                      >
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {(selectedFontFamily === 'mixed' ||
+                                          customFontFamily) && (
+                                          <>
+                                            <SelectGroup>
+                                              <SelectLabel>Current</SelectLabel>
+                                              {selectedFontFamily === 'mixed' ? (
+                                                <SelectItem value="__mixed__">
+                                                  Mixed fonts
+                                                </SelectItem>
+                                              ) : null}
+                                              {customFontFamily ? (
+                                                <SelectItem value={customFontFamily}>
+                                                  {primaryFamily(customFontFamily)}
+                                                </SelectItem>
+                                              ) : null}
+                                            </SelectGroup>
+                                            <SelectSeparator />
+                                          </>
+                                        )}
+                                        {(
+                                          [
+                                            ['bundled', 'Core'],
+                                            ['catalogue', 'Catalogue'],
+                                            ['system', 'System'],
+                                          ] as const
+                                        ).map(([source, label]) => {
+                                          const fonts = fontRegistry.filter(
+                                            (font) => font.source === source,
+                                          )
+                                          if (fonts.length === 0) return null
+
+                                          return (
+                                            <SelectGroup key={source}>
+                                              <SelectLabel>{label}</SelectLabel>
+                                              {fonts.map((font) => (
+                                                <SelectItem
+                                                  key={font.id}
+                                                  value={font.stack}
+                                                  style={{ fontFamily: font.stack }}
+                                                  onPointerMove={() =>
+                                                    previewFont(font)
+                                                  }
+                                                  onFocus={() => previewFont(font)}
+                                                >
+                                                  {font.label}
+                                                  {font.source === 'catalogue' &&
+                                                  catalogueFontCache[font.id] === false
+                                                    ? ' · Not downloaded yet'
+                                                    : ''}
+                                                </SelectItem>
+                                              ))}
+                                            </SelectGroup>
+                                          )
+                                        })}
+                                      </SelectContent>
+                                    </Select>
+                                  </label>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <ColorPicker
+                                      compact
+                                      label={
+                                        selectedTextFill === 'mixed'
+                                          ? 'Text color, mixed selection'
+                                          : 'Text color'
+                                      }
+                                      value={colorValue}
+                                      disabled={!canStyleText}
+                                      onFocus={() => {
+                                        editGroup.current = false
+                                      }}
+                                      onChange={(fill) => applyTextStyle({ fill })}
+                                    />
                                     <Input
+                                      aria-label="Font size"
+                                      className="h-9 w-16 text-xs tabular-nums"
                                       type="number"
-                                      min={-179}
-                                      max={180}
-                                      step={1}
-                                      value={Math.round(
-                                        normalizeAngle(selectedNode.transform.rotation),
-                                      )}
+                                      min={1}
+                                      value={selectedNode.typography.fontSize}
                                       onFocus={() => {
                                         editGroup.current = false
                                       }}
@@ -4024,642 +4468,361 @@ export function WorkspaceEditor({
                                         editGroup.current = false
                                       }}
                                       onChange={(event) =>
-                                        updateGeometry(
-                                          'rotation',
-                                          Number(event.target.value),
+                                        commitEdit((current) =>
+                                          updateTextStyle(current, selectedNode.id, {
+                                            fontSize: Number(event.target.value),
+                                          }),
                                         )
                                       }
                                     />
-                                  </label>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="self-end"
-                                    title="Rotate 90° clockwise (Shift-click for counterclockwise)"
-                                    onClick={(event) => {
-                                      editGroup.current = false
-                                      updateGeometry(
-                                        'rotation',
-                                        selectedNode.transform.rotation +
-                                          (event.shiftKey ? -90 : 90),
-                                      )
-                                    }}
-                                  >
-                                    Rotate 90°
-                                  </Button>
-                                </div>
-                              </CollapsiblePanel>
-                            </section>
-                          </Collapsible>
-
-                          {selectedNode.type === 'group' ? (
-                            <PanelSection title="Group">
-                              <ArrangeControls
-                                onArrange={arrangeSelectedNode}
-                                onGroup={groupSelection}
-                                canGroup={false}
-                                onUngroup={ungroupSelection}
-                              />
-                            </PanelSection>
-                          ) : null}
-
-                          {selectedNode.type === 'table' ? (
-                            <TablePanel
-                              node={selectedNode}
-                              onArrange={arrangeSelectedNode}
-                              onGroup={groupSelection}
-                              canGroup={selectedNodeIds.length > 1}
-                              onChange={(nextNode) =>
-                                updateTable(selectedNode.id, () => nextNode, 'edit')
-                              }
-                            />
-                          ) : null}
-
-                          {selectedNode.type === 'chart' ? (
-                            <ChartPanel
-                              node={selectedNode}
-                              onEditData={() => setChartDataOpen(true)}
-                              onArrange={arrangeSelectedNode}
-                              onGroup={groupSelection}
-                              canGroup={selectedNodeIds.length > 1}
-                              onChange={(nextNode) =>
-                                commitEdit((current) =>
-                                  updateNodeDeep(current, selectedNode.id, (node) =>
-                                    node.type === 'chart' ? nextNode : node,
-                                  ),
-                                )
-                              }
-                            />
-                          ) : null}
-
-                          {selectedNode.type === 'image' ? (
-                            <ImagePanel
-                              node={selectedNode}
+                                    <div
+                                      className="flex items-center rounded-md border border-border p-0.5"
+                                      role="group"
+                                      aria-label="Text formatting"
+                                    >
+                                      <TooltipIconButton
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className={`size-7 ${isBold ? 'bg-surface-muted text-foreground' : ''}`}
+                                        label="Bold"
+                                        aria-pressed={
+                                          selectedFontWeight === 'mixed'
+                                            ? 'mixed'
+                                            : isBold
+                                        }
+                                        disabled={!canStyleText}
+                                        onMouseDown={(event) => event.preventDefault()}
+                                        onClick={() =>
+                                          applyTextStyle({
+                                            fontWeight: isBold
+                                              ? fontWeightNormal
+                                              : fontWeightBold,
+                                          })
+                                        }
+                                      >
+                                        <Bold
+                                          size={14}
+                                          weight={isBold ? 'Filled' : 'Outline'}
+                                        />
+                                      </TooltipIconButton>
+                                      <TooltipIconButton
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className={`size-7 ${isItalic ? 'bg-surface-muted text-foreground' : ''}`}
+                                        label="Italic"
+                                        aria-pressed={
+                                          selectedFontStyle === 'mixed'
+                                            ? 'mixed'
+                                            : isItalic
+                                        }
+                                        disabled={!canStyleText}
+                                        onMouseDown={(event) => event.preventDefault()}
+                                        onClick={() =>
+                                          applyTextStyle({
+                                            fontStyle: isItalic ? 'normal' : 'italic',
+                                          })
+                                        }
+                                      >
+                                        <Italic
+                                          size={14}
+                                          weight={isItalic ? 'Filled' : 'Outline'}
+                                        />
+                                      </TooltipIconButton>
+                                      <TooltipIconButton
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className={`size-7 ${isUnderlined ? 'bg-surface-muted text-foreground' : ''}`}
+                                        label="Underline"
+                                        aria-pressed={
+                                          selectedUnderline === 'mixed'
+                                            ? 'mixed'
+                                            : isUnderlined
+                                        }
+                                        disabled={!canStyleText}
+                                        onMouseDown={(event) => event.preventDefault()}
+                                        onClick={() =>
+                                          applyTextStyle({ underline: !isUnderlined })
+                                        }
+                                      >
+                                        <Underline
+                                          size={14}
+                                          weight={isUnderlined ? 'Filled' : 'Outline'}
+                                        />
+                                      </TooltipIconButton>
+                                    </div>
+                                  </div>
+                                </Field>
+                                <Field label="Paragraph">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <TextAlignmentControl
+                                      showLabel={false}
+                                      value={selectedNode.typography.textAlign}
+                                      onChange={(textAlign) =>
+                                        commitEdit((current) =>
+                                          updateTextStyle(current, selectedNode.id, {
+                                            textAlign,
+                                          }),
+                                        )
+                                      }
+                                    />
+                                    <div
+                                      className="flex items-center rounded-md border border-border p-0.5"
+                                      role="group"
+                                      aria-label="Paragraph list style"
+                                    >
+                                      <TooltipIconButton
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className={`size-7 ${bulletListState === true ? 'bg-surface-muted text-foreground' : ''}`}
+                                        label="Bulleted list"
+                                        aria-pressed={bulletListState}
+                                        disabled={!selectedTextNode}
+                                        onMouseDown={(event) => event.preventDefault()}
+                                        onClick={() => applyParagraphList('bullet')}
+                                      >
+                                        <UnorderedList
+                                          size={14}
+                                          weight={
+                                            bulletListState === true
+                                              ? 'Filled'
+                                              : 'Outline'
+                                          }
+                                        />
+                                      </TooltipIconButton>
+                                      <TooltipIconButton
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className={`size-7 ${numberListState === true ? 'bg-surface-muted text-foreground' : ''}`}
+                                        label="Numbered list"
+                                        aria-pressed={numberListState}
+                                        disabled={!selectedTextNode}
+                                        onMouseDown={(event) => event.preventDefault()}
+                                        onClick={() => applyParagraphList('number')}
+                                      >
+                                        <OrderedList
+                                          size={14}
+                                          weight={
+                                            numberListState === true
+                                              ? 'Filled'
+                                              : 'Outline'
+                                          }
+                                        />
+                                      </TooltipIconButton>
+                                    </div>
+                                  </div>
+                                </Field>
+                              </section>
+                            )}
+                          </>
+                        ) : (
+                          <section
+                            className="space-y-3 pt-0"
+                            aria-labelledby="background-heading"
+                          >
+                            <h3
+                              id="background-heading"
+                              className={panelStyles.sectionTitle}
+                            >
+                              Background
+                            </h3>
+                            <FillControl
+                              label="Slide background"
+                              value={slide.background}
                               onFocus={() => {
                                 editGroup.current = false
                               }}
-                              onUpdate={(patch) =>
-                                commitEdit((current) =>
-                                  updateNodeDeep(current, selectedNode.id, (node) =>
-                                    node.type === 'image'
-                                      ? { ...node, ...patch }
-                                      : node,
+                              onChange={(background) =>
+                                commitEdit((current) => ({
+                                  ...current,
+                                  slides: current.slides.map((item) =>
+                                    item.id === slide.id
+                                      ? { ...item, background }
+                                      : item,
                                   ),
-                                )
+                                }))
                               }
-                              onReplace={(files) => void replaceImageFiles(files)}
-                              replaceMessage={replaceImageMessage}
-                              onAdjustCrop={() => beginImageCrop(selectedNode.id)}
-                              onResetCrop={() => {
-                                editGroup.current = false
-                                setImageCrop(selectedNode.id, undefined)
+                            />
+                            <SlideSizeControl
+                              value={{
+                                width: document.format.width,
+                                height: document.format.height,
                               }}
-                              onArrange={arrangeSelectedNode}
-                              onGroup={groupSelection}
-                              canGroup={selectedNodeIds.length > 1}
-                            />
-                          ) : null}
-
-                          {selectedNode.type === 'shape' ? (
-                            <ShapePanel
-                              node={selectedNode}
-                              onArrange={arrangeSelectedNode}
-                              onGroup={groupSelection}
-                              canGroup={selectedNodeIds.length > 1}
-                              onChange={(nextNode) =>
-                                commitEdit((current) =>
-                                  updateNodeDeep(current, selectedNode.id, (node) =>
-                                    node.type === 'shape' ? nextNode : node,
-                                  ),
+                              onChange={(size) =>
+                                commitDocument((current) =>
+                                  resizeDocumentFormat(current, size),
                                 )
                               }
                             />
-                          ) : selectedNode.type === 'sticky' ? (
-                            <StickyNotePanel
-                              node={selectedNode}
-                              onArrange={arrangeSelectedNode}
-                              onGroup={groupSelection}
-                              canGroup={selectedNodeIds.length > 1}
-                              onChange={(nextNode) =>
-                                commitEdit((current) =>
-                                  updateNodeDeep(current, selectedNode.id, (node) =>
-                                    node.type === 'sticky' ? nextNode : node,
-                                  ),
-                                )
-                              }
-                            />
-                          ) : null}
-
-                          <ContinuityPanel
-                            document={document}
-                            slide={slide}
-                            node={selectedNode}
-                            onLink={(targetId) =>
-                              commitDocument((current) =>
-                                linkContinuity(current, selectedNode.id, targetId),
-                              )
-                            }
-                            onUnlink={unlinkSelectedNode}
-                          />
-
-                          {selectedNode.type === 'text' && (
-                            <section
-                              className={panelStyles.section}
-                              aria-labelledby="text-heading"
+                          </section>
+                        )}
+                      </div>
+                    ) : sidebarPanel === 'transition' ? (
+                      <div className={panelStyles.body}>
+                        <TransitionControl
+                          slide={slide}
+                          deckTransition={document.defaultTransition}
+                          onChange={(scope, transition) =>
+                            commitDocument((current) =>
+                              scope === 'slide'
+                                ? setSlideTransition(current, slide.id, transition)
+                                : setDeckTransition(current, transition),
+                            )
+                          }
+                        />
+                      </div>
+                    ) : sidebarPanel === 'layers' ? (
+                      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                        {slide.root.length > 0 ? (
+                          <>
+                            <Menu
+                              controller={layerMenu}
+                              onAction={handleLayerMenuAction}
                             >
-                              <h3
-                                id="text-heading"
-                                className={panelStyles.sectionTitle}
+                              <Tree
+                                aria-label="Slide layers"
+                                aria-describedby={`layer-order-help-${slide.id}`}
+                                className="space-y-0.5"
+                                items={layerItems}
+                                mode="multiple"
+                                value={selectedNodeIds}
+                                onValueChange={onLayersChange}
+                                expanded={expandedGroups}
+                                onExpandedChange={setExpandedGroups}
+                                expandOnPress={false}
                               >
-                                Text
-                              </h3>
-                              <ArrangeControls
-                                onArrange={arrangeSelectedNode}
-                                onGroup={groupSelection}
-                                canGroup={selectedNodeIds.length > 1}
-                              />
-                              <label className={panelStyles.field}>
-                                <span>Content</span>
-                                <Textarea
-                                  value={selectedNode.text}
-                                  onFocus={() => {
-                                    editGroup.current = false
-                                  }}
-                                  onBlur={() => {
-                                    editGroup.current = false
-                                  }}
-                                  onKeyDown={(event) =>
-                                    handleTextKeyDown(event, selectedNode)
-                                  }
-                                  onSelect={(event) =>
-                                    recordTextSelection(
-                                      selectedNode.id,
-                                      event.currentTarget.selectionStart,
-                                      event.currentTarget.selectionEnd,
-                                    )
-                                  }
-                                  onChange={(event) =>
-                                    updateSelectedText(
-                                      event.currentTarget.value,
-                                      event.currentTarget.selectionStart,
-                                      event.currentTarget.selectionEnd,
-                                    )
-                                  }
+                                <LayerTreeItems
+                                  nodes={slide.root}
+                                  lockedIds={lockedLayerIds}
+                                  menu={layerMenu}
+                                  onContextMenu={selectLayerFromContextMenu}
+                                  onReorder={reorderLayers}
+                                  renamingId={renamingLayerId}
+                                  onStartRename={setRenamingLayerId}
+                                  onRename={renameLayer}
+                                  onActivate={activateLayer}
                                 />
-                              </label>
-                              <Field label="Font">
-                                <label>
-                                  <span className="sr-only">Font family</span>
-                                  <Select
-                                    value={fontFamilyValue}
-                                    disabled={!canStyleText}
-                                    onOpenChange={setFontPickerOpen}
-                                    onValueChange={(value) =>
-                                      applyTextStyle({ fontFamily: value })
-                                    }
-                                  >
-                                    <SelectTrigger
-                                      aria-label="Font family"
-                                      className="h-9 w-full text-xs"
-                                      onFocus={() => {
-                                        editGroup.current = false
-                                      }}
-                                    >
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {(selectedFontFamily === 'mixed' ||
-                                        customFontFamily) && (
+                              </Tree>
+                              <MenuContent<LayerMenuPayload> className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+                                {(state) => {
+                                  const nodeId = state.payload?.nodeId
+                                  const entry = nodeId
+                                    ? findNode(slide.root, nodeId)
+                                    : null
+                                  const node = entry?.node
+                                  const locked = !entry || isEffectivelyLocked(entry)
+
+                                  return (
+                                    <>
+                                      {node?.type === 'text' ? (
                                         <>
-                                          <SelectGroup>
-                                            <SelectLabel>Current</SelectLabel>
-                                            {selectedFontFamily === 'mixed' ? (
-                                              <SelectItem value="__mixed__">
-                                                Mixed fonts
-                                              </SelectItem>
-                                            ) : null}
-                                            {customFontFamily ? (
-                                              <SelectItem value={customFontFamily}>
-                                                {primaryFamily(customFontFamily)}
-                                              </SelectItem>
-                                            ) : null}
-                                          </SelectGroup>
-                                          <SelectSeparator />
+                                          <LayerMenuItem
+                                            value="edit"
+                                            icon={Edit2}
+                                            disabled={locked}
+                                          >
+                                            Edit text
+                                          </LayerMenuItem>
+                                          <LayerMenuSeparator />
                                         </>
-                                      )}
-                                      {(
-                                        [
-                                          ['bundled', 'Core'],
-                                          ['catalogue', 'Catalogue'],
-                                          ['system', 'System'],
-                                        ] as const
-                                      ).map(([source, label]) => {
-                                        const fonts = fontRegistry.filter(
-                                          (font) => font.source === source,
-                                        )
-                                        if (fonts.length === 0) return null
-
-                                        return (
-                                          <SelectGroup key={source}>
-                                            <SelectLabel>{label}</SelectLabel>
-                                            {fonts.map((font) => (
-                                              <SelectItem
-                                                key={font.id}
-                                                value={font.stack}
-                                                style={{ fontFamily: font.stack }}
-                                                onPointerMove={() => previewFont(font)}
-                                                onFocus={() => previewFont(font)}
-                                              >
-                                                {font.label}
-                                                {font.source === 'catalogue' &&
-                                                catalogueFontCache[font.id] === false
-                                                  ? ' · Not downloaded yet'
-                                                  : ''}
-                                              </SelectItem>
-                                            ))}
-                                          </SelectGroup>
-                                        )
-                                      })}
-                                    </SelectContent>
-                                  </Select>
-                                </label>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <ColorPicker
-                                    compact
-                                    label={
-                                      selectedTextFill === 'mixed'
-                                        ? 'Text color, mixed selection'
-                                        : 'Text color'
-                                    }
-                                    value={colorValue}
-                                    disabled={!canStyleText}
-                                    onFocus={() => {
-                                      editGroup.current = false
-                                    }}
-                                    onChange={(fill) => applyTextStyle({ fill })}
-                                  />
-                                  <Input
-                                    aria-label="Font size"
-                                    className="h-9 w-16 text-xs tabular-nums"
-                                    type="number"
-                                    min={1}
-                                    value={selectedNode.typography.fontSize}
-                                    onFocus={() => {
-                                      editGroup.current = false
-                                    }}
-                                    onBlur={() => {
-                                      editGroup.current = false
-                                    }}
-                                    onChange={(event) =>
-                                      commitEdit((current) =>
-                                        updateTextStyle(current, selectedNode.id, {
-                                          fontSize: Number(event.target.value),
-                                        }),
-                                      )
-                                    }
-                                  />
-                                  <div
-                                    className="flex items-center rounded-md border border-border p-0.5"
-                                    role="group"
-                                    aria-label="Text formatting"
-                                  >
-                                    <TooltipIconButton
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className={`size-7 ${isBold ? 'bg-surface-muted text-foreground' : ''}`}
-                                      label="Bold"
-                                      aria-pressed={
-                                        selectedFontWeight === 'mixed'
-                                          ? 'mixed'
-                                          : isBold
-                                      }
-                                      disabled={!canStyleText}
-                                      onMouseDown={(event) => event.preventDefault()}
-                                      onClick={() =>
-                                        applyTextStyle({
-                                          fontWeight: isBold
-                                            ? fontWeightNormal
-                                            : fontWeightBold,
-                                        })
-                                      }
-                                    >
-                                      <Bold
-                                        size={14}
-                                        weight={isBold ? 'Filled' : 'Outline'}
-                                      />
-                                    </TooltipIconButton>
-                                    <TooltipIconButton
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className={`size-7 ${isItalic ? 'bg-surface-muted text-foreground' : ''}`}
-                                      label="Italic"
-                                      aria-pressed={
-                                        selectedFontStyle === 'mixed'
-                                          ? 'mixed'
-                                          : isItalic
-                                      }
-                                      disabled={!canStyleText}
-                                      onMouseDown={(event) => event.preventDefault()}
-                                      onClick={() =>
-                                        applyTextStyle({
-                                          fontStyle: isItalic ? 'normal' : 'italic',
-                                        })
-                                      }
-                                    >
-                                      <Italic
-                                        size={14}
-                                        weight={isItalic ? 'Filled' : 'Outline'}
-                                      />
-                                    </TooltipIconButton>
-                                    <TooltipIconButton
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className={`size-7 ${isUnderlined ? 'bg-surface-muted text-foreground' : ''}`}
-                                      label="Underline"
-                                      aria-pressed={
-                                        selectedUnderline === 'mixed'
-                                          ? 'mixed'
-                                          : isUnderlined
-                                      }
-                                      disabled={!canStyleText}
-                                      onMouseDown={(event) => event.preventDefault()}
-                                      onClick={() =>
-                                        applyTextStyle({ underline: !isUnderlined })
-                                      }
-                                    >
-                                      <Underline
-                                        size={14}
-                                        weight={isUnderlined ? 'Filled' : 'Outline'}
-                                      />
-                                    </TooltipIconButton>
-                                  </div>
-                                </div>
-                              </Field>
-                              <Field label="Paragraph">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <TextAlignmentControl
-                                    showLabel={false}
-                                    value={selectedNode.typography.textAlign}
-                                    onChange={(textAlign) =>
-                                      commitEdit((current) =>
-                                        updateTextStyle(current, selectedNode.id, {
-                                          textAlign,
-                                        }),
-                                      )
-                                    }
-                                  />
-                                  <div
-                                    className="flex items-center rounded-md border border-border p-0.5"
-                                    role="group"
-                                    aria-label="Paragraph list style"
-                                  >
-                                    <TooltipIconButton
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className={`size-7 ${bulletListState === true ? 'bg-surface-muted text-foreground' : ''}`}
-                                      label="Bulleted list"
-                                      aria-pressed={bulletListState}
-                                      disabled={!selectedTextNode}
-                                      onMouseDown={(event) => event.preventDefault()}
-                                      onClick={() => applyParagraphList('bullet')}
-                                    >
-                                      <UnorderedList
-                                        size={14}
-                                        weight={
-                                          bulletListState === true
-                                            ? 'Filled'
-                                            : 'Outline'
-                                        }
-                                      />
-                                    </TooltipIconButton>
-                                    <TooltipIconButton
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className={`size-7 ${numberListState === true ? 'bg-surface-muted text-foreground' : ''}`}
-                                      label="Numbered list"
-                                      aria-pressed={numberListState}
-                                      disabled={!selectedTextNode}
-                                      onMouseDown={(event) => event.preventDefault()}
-                                      onClick={() => applyParagraphList('number')}
-                                    >
-                                      <OrderedList
-                                        size={14}
-                                        weight={
-                                          numberListState === true
-                                            ? 'Filled'
-                                            : 'Outline'
-                                        }
-                                      />
-                                    </TooltipIconButton>
-                                  </div>
-                                </div>
-                              </Field>
-                            </section>
-                          )}
-                        </>
-                      ) : (
-                        <section
-                          className="space-y-3 pt-0"
-                          aria-labelledby="background-heading"
-                        >
-                          <h3
-                            id="background-heading"
-                            className={panelStyles.sectionTitle}
-                          >
-                            Background
-                          </h3>
-                          <FillControl
-                            label="Slide background"
-                            value={slide.background}
-                            onFocus={() => {
-                              editGroup.current = false
-                            }}
-                            onChange={(background) =>
-                              commitEdit((current) => ({
-                                ...current,
-                                slides: current.slides.map((item) =>
-                                  item.id === slide.id ? { ...item, background } : item,
-                                ),
-                              }))
-                            }
-                          />
-                          <SlideSizeControl
-                            value={{
-                              width: document.format.width,
-                              height: document.format.height,
-                            }}
-                            onChange={(size) =>
-                              commitDocument((current) =>
-                                resizeDocumentFormat(current, size),
-                              )
-                            }
-                          />
-                        </section>
-                      )}
-                    </div>
-                  ) : activePanel === 'transition' ? (
-                    <div className={panelStyles.body}>
-                      <TransitionControl
-                        slide={slide}
-                        deckTransition={document.defaultTransition}
-                        onChange={(scope, transition) =>
-                          commitDocument((current) =>
-                            scope === 'slide'
-                              ? setSlideTransition(current, slide.id, transition)
-                              : setDeckTransition(current, transition),
-                          )
-                        }
-                      />
-                    </div>
-                  ) : activePanel === 'layers' ? (
-                    <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                      {slide.root.length > 0 ? (
-                        <>
-                          <Menu controller={layerMenu} onAction={handleLayerMenuAction}>
-                            <Tree
-                              aria-label="Slide layers"
-                              aria-describedby={`layer-order-help-${slide.id}`}
-                              className="space-y-0.5"
-                              items={layerItems}
-                              mode="multiple"
-                              value={selectedNodeIds}
-                              onValueChange={onLayersChange}
-                              expanded={expandedGroups}
-                              onExpandedChange={setExpandedGroups}
-                              expandOnPress={false}
-                            >
-                              <LayerTreeItems
-                                nodes={slide.root}
-                                lockedIds={lockedLayerIds}
-                                menu={layerMenu}
-                                onContextMenu={selectLayerFromContextMenu}
-                                onReorder={reorderLayers}
-                                renamingId={renamingLayerId}
-                                onStartRename={setRenamingLayerId}
-                                onRename={renameLayer}
-                                onActivate={activateLayer}
-                              />
-                            </Tree>
-                            <MenuContent<LayerMenuPayload> className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
-                              {(state) => {
-                                const nodeId = state.payload?.nodeId
-                                const entry = nodeId
-                                  ? findNode(slide.root, nodeId)
-                                  : null
-                                const node = entry?.node
-                                const locked = !entry || isEffectivelyLocked(entry)
-
-                                return (
-                                  <>
-                                    {node?.type === 'text' ? (
-                                      <>
-                                        <LayerMenuItem
-                                          value="edit"
-                                          icon={Edit2}
-                                          disabled={locked}
-                                        >
-                                          Edit text
-                                        </LayerMenuItem>
-                                        <LayerMenuSeparator />
-                                      </>
-                                    ) : null}
-                                    <LayerMenuItem
-                                      value="rename"
-                                      icon={Edit2}
-                                      disabled={locked}
-                                    >
-                                      Rename
-                                    </LayerMenuItem>
-                                    <LayerMenuItem
-                                      value="copy"
-                                      icon={Copy}
-                                      disabled={locked}
-                                      shortcut="Mod+C"
-                                    >
-                                      Copy
-                                    </LayerMenuItem>
-                                    <LayerMenuItem
-                                      value="duplicate"
-                                      icon={DocumentCopy}
-                                      disabled={locked}
-                                      shortcut="Mod+D"
-                                    >
-                                      Duplicate
-                                    </LayerMenuItem>
-                                    <LayerMenuSeparator />
-                                    {ARRANGE_ACTIONS.map(
-                                      ({ position, label, hotkey, Icon }) => (
-                                        <LayerMenuItem
-                                          key={position}
-                                          value={LAYER_ARRANGE_ACTION[position]}
-                                          icon={Icon}
-                                          shortcut={hotkey}
-                                          disabled={locked}
-                                        >
-                                          {label}
-                                        </LayerMenuItem>
-                                      ),
-                                    )}
-                                    {selectedNodeIds.length > 1 ? (
+                                      ) : null}
                                       <LayerMenuItem
-                                        value="group"
-                                        icon={Group}
-                                        disabled={lockedLayerIds.some((id) =>
-                                          selectedNodeIds.includes(id),
-                                        )}
-                                        shortcut="Mod+G"
-                                      >
-                                        Group selection
-                                      </LayerMenuItem>
-                                    ) : null}
-                                    {node?.type === 'group' ? (
-                                      <LayerMenuItem
-                                        value="ungroup"
-                                        icon={Layers}
+                                        value="rename"
+                                        icon={Edit2}
                                         disabled={locked}
-                                        shortcut="Mod+Shift+G"
                                       >
-                                        Ungroup
+                                        Rename
                                       </LayerMenuItem>
-                                    ) : null}
-                                    <LayerMenuSeparator />
-                                    <LayerMenuItem
-                                      value="delete"
-                                      icon={Trash}
-                                      disabled={!canDeleteSelection}
-                                      destructive
-                                      shortcut="Delete"
-                                    >
-                                      Delete
-                                    </LayerMenuItem>
-                                  </>
-                                )
-                              }}
-                            </MenuContent>
-                          </Menu>
-                          <p id={`layer-order-help-${slide.id}`} className="sr-only">
-                            Drag a layer to change its front-to-back order. With the
-                            keyboard, focus a layer, press Space, use the arrow keys,
-                            then press Space again to drop it.
+                                      <LayerMenuItem
+                                        value="copy"
+                                        icon={Copy}
+                                        disabled={locked}
+                                        shortcut="Mod+C"
+                                      >
+                                        Copy
+                                      </LayerMenuItem>
+                                      <LayerMenuItem
+                                        value="duplicate"
+                                        icon={DocumentCopy}
+                                        disabled={locked}
+                                        shortcut="Mod+D"
+                                      >
+                                        Duplicate
+                                      </LayerMenuItem>
+                                      <LayerMenuSeparator />
+                                      {ARRANGE_ACTIONS.map(
+                                        ({ position, label, hotkey, Icon }) => (
+                                          <LayerMenuItem
+                                            key={position}
+                                            value={LAYER_ARRANGE_ACTION[position]}
+                                            icon={Icon}
+                                            shortcut={hotkey}
+                                            disabled={locked}
+                                          >
+                                            {label}
+                                          </LayerMenuItem>
+                                        ),
+                                      )}
+                                      {selectedNodeIds.length > 1 ? (
+                                        <LayerMenuItem
+                                          value="group"
+                                          icon={Group}
+                                          disabled={lockedLayerIds.some((id) =>
+                                            selectedNodeIds.includes(id),
+                                          )}
+                                          shortcut="Mod+G"
+                                        >
+                                          Group selection
+                                        </LayerMenuItem>
+                                      ) : null}
+                                      {node?.type === 'group' ? (
+                                        <LayerMenuItem
+                                          value="ungroup"
+                                          icon={Layers}
+                                          disabled={locked}
+                                          shortcut="Mod+Shift+G"
+                                        >
+                                          Ungroup
+                                        </LayerMenuItem>
+                                      ) : null}
+                                      <LayerMenuSeparator />
+                                      <LayerMenuItem
+                                        value="delete"
+                                        icon={Trash}
+                                        disabled={!canDeleteSelection}
+                                        destructive
+                                        shortcut="Delete"
+                                      >
+                                        Delete
+                                      </LayerMenuItem>
+                                    </>
+                                  )
+                                }}
+                              </MenuContent>
+                            </Menu>
+                            <p id={`layer-order-help-${slide.id}`} className="sr-only">
+                              Drag a layer to change its front-to-back order. With the
+                              keyboard, focus a layer, press Space, use the arrow keys,
+                              then press Space again to drop it.
+                            </p>
+                          </>
+                        ) : (
+                          <p className="p-1 text-xs text-foreground-muted">
+                            Add text or a shape to start this slide.
                           </p>
-                        </>
-                      ) : (
-                        <p className="p-1 text-xs text-foreground-muted">
-                          Add text or a shape to start this slide.
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <div className={panelStyles.body}>
-                      {selectedNode ? (
+                        )}
+                      </div>
+                    ) : sidebarPanel === 'animate' ? (
+                      <div className={panelStyles.body}>
                         <AnimatePanel
                           slide={slide}
-                          selectedNode={selectedNode}
+                          selectedNode={selectedNode ?? null}
+                          showTimeline={showAnimationTimeline}
+                          onShowTimelineChange={setShowAnimationTimeline}
                           onUpdateSlide={(update) =>
                             commitDocument((current) => ({
                               ...current,
@@ -4670,13 +4833,9 @@ export function WorkspaceEditor({
                           }
                           onSelectNode={(nodeId) => selectNode(nodeId)}
                         />
-                      ) : (
-                        <p className="text-xs text-foreground-muted">
-                          Select an element to add or adjust its motion.
-                        </p>
-                      )}
-                    </div>
-                  )}
+                      </div>
+                    ) : null}
+                  </PanelPresence>
                 </aside>
               </ResizablePanel>
             </>
@@ -4685,7 +4844,7 @@ export function WorkspaceEditor({
 
         <nav
           aria-label="Editor tools"
-          className="flex min-h-0 w-13 shrink-0 flex-col items-center gap-1 border-l border-border bg-surface py-3 max-[760px]:hidden"
+          className="relative z-20 flex min-h-0 w-13 shrink-0 flex-col items-center gap-1 border-l border-border bg-surface py-3 max-[760px]:hidden"
         >
           <TooltipProvider delayDuration={300}>
             {/* One highlight slides to the active tab (spatial consistency).
@@ -4699,7 +4858,7 @@ export function WorkspaceEditor({
                 aria-hidden="true"
                 className="segmented-highlight pointer-events-none absolute left-0 top-0 z-20 size-10 overflow-hidden rounded-md bg-accent"
                 style={{
-                  visibility: activePanelIndex >= 0 ? 'visible' : 'hidden',
+                  opacity: activePanelIndex >= 0 ? 1 : 0,
                   transform: `translateY(${Math.max(0, activePanelIndex) * TAB_STEP_PX}px)`,
                 }}
               >
@@ -5066,9 +5225,7 @@ function LayerMenuItem({
       <MenuItemIcon
         className={cn(
           'grid size-4 shrink-0 place-items-center',
-          destructive
-            ? 'text-accent-strong'
-            : 'text-foreground-muted',
+          destructive ? 'text-accent-strong' : 'text-foreground-muted',
         )}
       >
         <Icon size={15} weight="Outline" />

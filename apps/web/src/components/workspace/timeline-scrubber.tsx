@@ -1,7 +1,7 @@
 'use client'
 
 import type { Slide } from '@kofa/engine'
-import { Pause, Play } from 'reicon-react'
+import { Maximize, Minimize, Pause, Play } from 'reicon-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { formatSeconds, slideTimeline } from '@/lib/motion/timeline'
 import { cn } from '@/lib/utils'
@@ -24,7 +24,17 @@ function tickStep(end: number) {
  * keyboard, to see the canvas at that moment; Play runs it from there.
  * Clicking the canvas or pressing Escape goes back to editing.
  */
-export function TimelineScrubber({ slide }: { slide: Slide }) {
+export function TimelineScrubber({
+  slide,
+  maximized,
+  closing,
+  onToggleMaximize,
+}: {
+  slide: Slide
+  maximized: boolean
+  closing: boolean
+  onToggleMaximize: (maximized: boolean) => void
+}) {
   const timeline = useMemo(() => slideTimeline(slide), [slide])
   const { schedule, rows, markers } = timeline
   const end = Math.max(1, schedule.end)
@@ -111,7 +121,13 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
       ref={root}
       role="region"
       aria-label="Animation timeline"
-      className="kd-fade-in flex max-h-56 shrink-0 flex-col border-t border-border bg-surface text-foreground"
+      aria-hidden={closing}
+      inert={closing}
+      data-dock-closing={closing ? '' : undefined}
+      className={cn(
+        'kd-dock-surface flex min-h-0 shrink-0 flex-col overflow-hidden border-t border-border bg-surface text-foreground',
+        'h-full',
+      )}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && time !== null) {
           event.stopPropagation()
@@ -135,16 +151,26 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
         </button>
         <span className="text-[11px] font-medium tabular-nums">
           {formatSeconds(shown)}
-          <span className="text-foreground-faint">
-            {' '}
-            / {formatSeconds(end)}
-          </span>
+          <span className="text-foreground-faint"> / {formatSeconds(end)}</span>
         </span>
         <span className="ml-auto text-[11px] text-foreground-faint">
           {time === null
             ? 'Drag along the timeline to preview'
             : 'Click the canvas or press Esc to edit'}
         </span>
+        <button
+          type="button"
+          aria-label={maximized ? 'Restore timeline height' : 'Expand timeline'}
+          aria-pressed={maximized}
+          className="grid size-7 place-items-center rounded-md text-foreground-muted hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => onToggleMaximize(!maximized)}
+        >
+          {maximized ? (
+            <Minimize size={14} aria-hidden />
+          ) : (
+            <Maximize size={14} aria-hidden />
+          )}
+        </button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
@@ -204,9 +230,7 @@ export function TimelineScrubber({ slide }: { slide: Slide }) {
                     aria-hidden="true"
                     className={cn(
                       'absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full',
-                      bar.phase === 'enter'
-                        ? 'bg-motion-enter'
-                        : 'bg-motion-exit',
+                      bar.phase === 'enter' ? 'bg-motion-enter' : 'bg-motion-exit',
                     )}
                     style={{
                       left: percent(bar.start),

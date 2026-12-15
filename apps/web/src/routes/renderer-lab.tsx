@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import {
   rendererFixture,
   moveNode,
@@ -22,7 +22,12 @@ import { DomScene, TextLayoutSummary } from '@/components/editor/text-renderers'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { cssFill, SvgFillRect } from '@/lib/fills'
 
-export const Route = createFileRoute('/renderer-lab')({ component: RendererLab })
+export const Route = createFileRoute('/renderer-lab')({
+  beforeLoad: () => {
+    if (!import.meta.env.DEV) throw redirect({ to: '/' })
+  },
+  component: RendererLab,
+})
 
 function RendererLab() {
   const [document, setDocument] = useState<PresentationDocument>(rendererFixture)
@@ -287,10 +292,7 @@ function RendererLab() {
                         ['letterSpacing', 'Letter spacing', -5, 0.1],
                       ] as const
                     ).map(([key, label, min, step]) => (
-                      <label
-                        key={key}
-                        className="text-[10px] text-foreground-muted"
-                      >
+                      <label key={key} className="text-[10px] text-foreground-muted">
                         {label}
                         <Input
                           type="number"

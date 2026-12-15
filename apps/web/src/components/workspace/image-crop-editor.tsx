@@ -187,9 +187,7 @@ export function ImageCropEditor({
         }}
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <span className="text-[11px] font-medium text-foreground-muted">
-          Zoom
-        </span>
+        <span className="text-[11px] font-medium text-foreground-muted">Zoom</span>
         <Slider
           aria-label="Crop zoom"
           className="w-28"

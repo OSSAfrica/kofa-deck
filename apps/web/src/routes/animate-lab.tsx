@@ -13,6 +13,7 @@ import { AnimatePanel } from '@/components/workspace/panels/animate-panel'
 import { TransitionControl } from '@/components/workspace/panels/transition-control'
 import { Button } from '@/components/ui/button'
 import { SvgFillRect } from '@/lib/fills'
+import { useAdvancedSection } from '@/state/advanced-sections'
 
 export const Route = createFileRoute('/animate-lab')({
   head: () => ({ meta: [{ title: 'Kofa Deck · Animate panel lab' }] }),
@@ -36,6 +37,7 @@ function AnimateLab() {
   const { width, height } = rendererFixture.format
   const previewFrame = useCanvasPreview(slide)
   const [deckTransition, setDeckTransition] = useState<SlideTransition>()
+  const [showTimeline, setShowTimeline] = useAdvancedSection('animate.timeline')
 
   return (
     <main className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -46,8 +48,7 @@ function AnimateLab() {
           </Link>
         </Button>
         <span className="text-xs text-foreground-muted">
-          Creative Engine Lab{' '}
-          <span className="px-2 text-foreground-faint">/</span>
+          Creative Engine Lab <span className="px-2 text-foreground-faint">/</span>
           <span className="text-foreground">Animate panel</span>
         </span>
       </header>
@@ -75,13 +76,12 @@ function AnimateLab() {
             </svg>
           </div>
         </section>
-        <aside
-          className="border-l border-border bg-surface p-4"
-          aria-label="Animate"
-        >
+        <aside className="border-l border-border bg-surface p-4" aria-label="Animate">
           <AnimatePanel
             slide={slide}
             selectedNode={selectedNode}
+            showTimeline={showTimeline}
+            onShowTimelineChange={setShowTimeline}
             onUpdateSlide={(update) => setSlide(update)}
             onSelectNode={setSelectedId}
           />

@@ -126,11 +126,7 @@ export function SharePopover({
                 <Icon
                   size={20}
                   weight={format === id ? 'Filled' : 'Outline'}
-                  className={
-                    format === id
-                      ? 'text-accent'
-                      : 'text-foreground-muted'
-                  }
+                  className={format === id ? 'text-accent' : 'text-foreground-muted'}
                   aria-hidden
                 />
                 <span className="text-xs font-medium">{label}</span>
@@ -146,10 +142,7 @@ export function SharePopover({
             </p>
           ) : null}
           <div className="flex items-center justify-between gap-3">
-            <span
-              aria-live="polite"
-              className="text-[11px] text-foreground-muted"
-            >
+            <span aria-live="polite" className="text-[11px] text-foreground-muted">
               {busy
                 ? `Rendering slide ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`
                 : ''}
