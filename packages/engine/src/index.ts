@@ -37,10 +37,14 @@ export type ResponsiveLayout = {
   columns?: number
   gap: number
   padding?: number
+  order?: string[]
+  autoHeight?: boolean
+  nestedLayouts?: Record<string, ResponsiveLayout>
   breakpoints?: ResponsiveLayoutBreakpoint[]
 }
 export type ResponsiveLayoutBreakpoint = {
   minWidth: number
+  mode?: 'stack' | 'grid' | 'authored'
   direction?: ResponsiveLayoutDirection
   columns?: number
   gap?: number
@@ -215,7 +219,10 @@ export type PresentationDocument = {
   slides: Slide[]
 }
 
-export { resolveResponsiveSlideLayout } from './responsive-layout.ts'
+export {
+  createAutoResponsiveLayout,
+  resolveResponsiveSlideLayout,
+} from './responsive-layout.ts'
 
 export const rendererFixture: PresentationDocument = {
   schemaVersion: 18,

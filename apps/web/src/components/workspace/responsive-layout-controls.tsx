@@ -49,11 +49,15 @@ function getLayoutMode(layout: ResponsiveLayout): LayoutMode {
 export function ResponsiveLayoutControls({
   layout,
   previewWidth,
+  onAutoLayout,
+  autoLayoutAvailable,
   onChange,
   onPreviewChange,
 }: {
   layout?: ResponsiveLayout
   previewWidth: number | null
+  onAutoLayout: () => void
+  autoLayoutAvailable: boolean
   onChange: (layout?: ResponsiveLayout) => void
   onPreviewChange: (width: number | null) => void
 }) {
@@ -61,28 +65,56 @@ export function ResponsiveLayoutControls({
     return (
       <PanelSection title="Responsive layout">
         <p className={panelStyles.helper}>
-          Adapt this slide to mobile, tablet and desktop widths.
+          Arrange the slide for smaller screens while keeping its current desktop
+          composition.
         </p>
         <Button
           type="button"
           variant="outline"
           size="sm"
           className="w-full"
-          onClick={() => onChange(layoutForMode('vertical'))}
+          onClick={onAutoLayout}
+          disabled={!autoLayoutAvailable}
         >
-          Create responsive layout
+          Auto layout this slide
         </Button>
         <p className={panelStyles.helper}>
-          Your current freeform arrangement stays saved and can be restored by removing
-          the responsive layout.
+          Kofa follows the objects’ visual order, stacks them on mobile and tablet, and
+          keeps the original arrangement on desktop.
         </p>
       </PanelSection>
     )
   }
 
   const mode = getLayoutMode(layout)
-  const setMode = (nextMode: LayoutMode) =>
-    onChange(layoutForMode(nextMode, layout.gap, layout.padding ?? 0))
+  const setMode = (nextMode: LayoutMode) => {
+    const next = layoutForMode(nextMode, layout.gap, layout.padding ?? 0)
+    const authoredBreakpoint = layout.breakpoints?.find(
+      (breakpoint) => breakpoint.mode === 'authored',
+    )
+    const breakpoints = new Map(
+      (next.breakpoints ?? []).map((breakpoint) => [breakpoint.minWidth, breakpoint]),
+    )
+    if (authoredBreakpoint) {
+      breakpoints.set(authoredBreakpoint.minWidth, {
+        ...breakpoints.get(authoredBreakpoint.minWidth),
+        ...authoredBreakpoint,
+      })
+    }
+    onChange({
+      ...next,
+      ...(layout.order ? { order: layout.order } : {}),
+      ...(layout.autoHeight ? { autoHeight: true } : {}),
+      ...(layout.nestedLayouts ? { nestedLayouts: layout.nestedLayouts } : {}),
+      ...(authoredBreakpoint
+        ? {
+            breakpoints: [...breakpoints.values()].sort(
+              (a, b) => a.minWidth - b.minWidth,
+            ),
+          }
+        : {}),
+    })
+  }
   const setSpacing = (key: 'gap' | 'padding', value: number) =>
     onChange({ ...layout, [key]: value })
 
@@ -90,7 +122,8 @@ export function ResponsiveLayoutControls({
     <>
       <PanelSection title="Responsive layout">
         <p className={panelStyles.helper}>
-          Preview a reflowed version without changing the slide canvas.
+          Preview and adjust the smaller-screen arrangement. Desktop keeps the original
+          composition.
         </p>
         <Field label="Arrangement">
           <div
@@ -188,6 +221,16 @@ export function ResponsiveLayoutControls({
           </p>
         ) : null}
       </PanelSection>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="mt-3 w-full"
+        onClick={onAutoLayout}
+        disabled={!autoLayoutAvailable}
+      >
+        Reset to auto layout
+      </Button>
       <Button
         type="button"
         variant="ghost"

@@ -103,11 +103,15 @@ See ADRs 0024 and 0025 and the completion notes in
   stack/grid semantics, a pure viewport-width resolver, per-slide layout
   controls and read-only mobile/tablet/desktop preview without changing saved
   freeform geometry. Present mode now reflows opted-in slides to the browser
-  width and supports vertical scrolling. Next add constraint editing,
+  width and supports vertical scrolling. The next slice adds one-click Auto
+  layout: infer reading order from authored positions, stack content below
+  desktop width, resize text to fit, and preserve the authored composition at
+  desktop width. Then add manual per-viewport layout so users can override
+  mobile, tablet and desktop independently. Follow with constraint editing,
   fixed-to-responsive conversion and responsive export. Transitions across
   responsive slides currently navigate directly; add layout-aware transitions
-  after responsive geometry is editable. Require predictable reflow without
-  content loss.
+  after responsive geometry is editable. Require predictable, reversible
+  reflow without content loss.
 - **Media workflows:** after the responsive layout slice, add real
   import/source connections and video support.
 - **Later AI phase — custom interactive slide elements:** working label
@@ -124,6 +128,31 @@ asset storage, shapes and sticky notes, tables, snapping, clipboard and nudge
 shortcuts, context menus, multi-selection alignment, element rotation, themes,
 PDF/image export, timeline scrubbing, marquee selection, gradient fills and
 custom slide sizes.
+
+## Presentation workflow ideas to revisit
+
+These are candidate patterns from presentation-product research, not committed roadmap items or requirements to match another product.
+
+### Useful workflow patterns
+
+- **Searchable slide gallery:** browse reusable slide compositions by purpose and content type, such as data, diagrams, comparisons and people.
+- **AI creation flow:** accept a prompt and optional source files, then show a numbered outline users can review before generating designed slides.
+- **Contextual slide editing:** show controls that fit the selected content, such as format and icon choices on a data visualization.
+- **Live theme editing:** edit theme colors and separate heading, title and body fonts beside a live slide and deck preview.
+- **Contextual image editing:** make image replacement, removal and crop or adjustment controls easy to find near the selected image.
+- **Team workflows:** version history, viewer analytics, centralized assets, permissions, presenter videos and shared libraries are possible later capabilities; they require a clear collaboration and sharing model.
+
+### Kofa fit and suggested order
+
+1. **Finish responsive layouts, then build a searchable layout gallery.** Start with one-click Auto layout for smaller screens, using the visual reading order and content-aware text sizing while preserving the authored desktop composition. Next add manual per-viewport overrides for mobile, tablet and desktop. Then use the stack/grid semantics as a foundation for curated, editable starting layouts. Let people search by purpose and content type, preserve a freeform path, and make every inserted layout easy to edit.
+2. **Improve content-aware layout behavior.** Continue the responsive POC with constraints and text-aware sizing beyond Auto layout before promising automatic resizing for every content type. Make reflow predictable and reversible, and preserve the authored freeform composition.
+3. **Make chart creation easier with imported data.** Charts and tables already exist; explore importing spreadsheet data and placing it into an editable chart. Prompting with source files is a useful later extension, not a reason to couple AI to chart editing.
+4. **Extend themes into reusable brand kits.** Presentation styles already exist. A future workspace-level kit could include logos and named color/font roles, then apply them across a deck or a shared team's decks. This depends on shared workspace storage.
+5. **Build on existing media controls.** Image import, crop and replacement foundations exist. Improve source discovery and replacement before considering generated-image providers; keep licenses and offline behavior clear.
+6. **Add AI outline-to-deck and focused rewrite tools in the later AI phase.** Let users provide a prompt and optional source files, review and revise the outline, then generate editable slides. AI should use the same document operations as people, explain its changes, and keep edits reviewable and undoable. Provider choice, privacy and source attribution need decisions first.
+7. **Defer hosted team capabilities until collaboration foundations are planned.** Comments, simultaneous editing, permissions, shared libraries and cloud version history depend on hosted storage, identity and conflict handling. Viewer analytics and embedded presenter video should follow a clear sharing workflow and privacy model.
+
+Kofa already has animation authoring and playback, transitions, themes, chart/table editing, image crop, local asset storage and responsive layout work in progress. Treat these ideas as workflow inspiration; speed and quality claims are not product requirements.
 
 ## Deferred
 

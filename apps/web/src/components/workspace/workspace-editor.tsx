@@ -135,6 +135,7 @@ import {
   setSlideTransition,
   resolveTextStyle,
   resolveResponsiveSlideLayout,
+  createAutoResponsiveLayout,
   styleAt,
 } from '@kofa/engine'
 import { useMeasure } from '@uidotdev/usehooks'
@@ -348,6 +349,84 @@ function ShapePreview({
     >
       <ShapeArtwork node={node} />
     </svg>
+  )
+}
+
+type ResponsiveDeviceKind = 'phone' | 'tablet' | 'laptop'
+
+function ResponsiveDeviceFrame({
+  kind,
+  width,
+  height,
+  scale,
+  children,
+}: {
+  kind: ResponsiveDeviceKind
+  width: number
+  height: number
+  scale: number
+  children: React.ReactNode
+}) {
+  const bezel = kind === 'phone' ? 10 : kind === 'tablet' ? 14 : 12
+  const base = kind === 'laptop' ? 14 : 0
+  const shellWidth = width + bezel * 2
+  const shellHeight = height + bezel * 2 + base
+  const visibleWidth = shellWidth * scale
+  const visibleHeight = shellHeight * scale
+  const shellStyle =
+    kind === 'phone'
+      ? 'rounded-[2.7rem] bg-[#24282a] shadow-[inset_0_0_0_1px_rgb(255_255_255/16%),0_18px_36px_rgb(20_24_26/25%)]'
+      : kind === 'tablet'
+        ? 'rounded-[2rem] bg-[#34393b] shadow-[inset_0_0_0_1px_rgb(255_255_255/14%),0_18px_36px_rgb(20_24_26/22%)]'
+        : 'rounded-t-xl bg-[#34393b] shadow-[inset_0_0_0_1px_rgb(255_255_255/14%),0_18px_36px_rgb(20_24_26/22%)]'
+  const screenStyle =
+    kind === 'phone'
+      ? 'rounded-[2.1rem]'
+      : kind === 'tablet'
+        ? 'rounded-[1.35rem]'
+        : 'rounded-t-md'
+
+  return (
+    <div
+      className="relative mx-auto"
+      style={{ width: visibleWidth, height: visibleHeight }}
+    >
+      <div
+        className={`absolute left-0 top-0 origin-top-left ${shellStyle}`}
+        style={{
+          width: shellWidth,
+          height: height + bezel * 2,
+          padding: bezel,
+          transform: `scale(${scale})`,
+        }}
+      >
+        <div
+          className={`relative h-full w-full overflow-hidden bg-black ${screenStyle}`}
+          style={{ width, height }}
+        >
+          {kind === 'phone' ? (
+            <>
+              <span className="pointer-events-none absolute left-1/2 top-2 z-10 h-1.5 w-12 -translate-x-1/2 rounded-full bg-[#151719]" />
+              <span className="pointer-events-none absolute bottom-2 left-1/2 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-black/45" />
+            </>
+          ) : kind === 'tablet' ? (
+            <span className="pointer-events-none absolute left-1/2 top-1.5 z-10 size-1.5 -translate-x-1/2 rounded-full bg-[#25292b]" />
+          ) : null}
+          {children}
+        </div>
+      </div>
+      {kind === 'laptop' ? (
+        <div
+          className="absolute left-1/2 rounded-b-[0.7rem] bg-[#aeb4b7] shadow-[0_6px_12px_rgb(20_24_26/18%)]"
+          style={{
+            top: (height + bezel * 2) * scale,
+            width: (width + 32) * scale,
+            height: base * scale,
+            transform: 'translateX(-50%) perspective(100px) rotateX(2deg)',
+          }}
+        />
+      ) : null}
+    </div>
   )
 }
 
@@ -709,6 +788,20 @@ export function WorkspaceEditor({
         : null,
     [responsivePreviewWidth, slide],
   )
+  const responsiveDeviceKind: ResponsiveDeviceKind | null =
+    responsivePreviewWidth === null
+      ? null
+      : responsivePreviewWidth <= 480
+        ? 'phone'
+        : responsivePreviewWidth <= 800
+          ? 'tablet'
+          : 'laptop'
+  const responsiveDeviceLabel =
+    responsiveDeviceKind === 'phone'
+      ? 'Phone'
+      : responsiveDeviceKind === 'tablet'
+        ? 'Tablet'
+        : 'Laptop'
   const presentSlide = document.slides.findIndex((item) => item.id === slide.id) + 1
   const previewFrame = useCanvasPreview(slide)
   const hasAnimationTimeline = useMemo(
@@ -2097,8 +2190,24 @@ export function WorkspaceEditor({
     [],
   )
 
-  const nudge = (event: KeyboardEvent, x: number, y: number) => {
-    if (!canHandleWorkspaceShortcut(event) || !nudgeSelection(x, y)) return
+  const nudge = (
+    event: KeyboardEvent,
+    x: number,
+    y: number,
+    emptySelectionSlideDirection?: -1 | 1,
+  ) => {
+    if (event.defaultPrevented || !canHandleWorkspaceShortcut(event)) return
+    if (selectedNodeIds.length === 0 && emptySelectionSlideDirection) {
+      const currentIndex = document.slides.findIndex((item) => item.id === slide.id)
+      if (currentIndex < 0 || document.slides.length === 0) return
+      const nextIndex =
+        (currentIndex + emptySelectionSlideDirection + document.slides.length) %
+        document.slides.length
+      event.preventDefault()
+      selectSlide(document.slides[nextIndex]!.id)
+      return
+    }
+    if (!nudgeSelection(x, y)) return
     event.preventDefault()
   }
 
@@ -2381,19 +2490,19 @@ export function WorkspaceEditor({
       },
       {
         hotkey: 'ArrowUp',
-        callback: (event) => nudge(event, 0, -1),
+        callback: (event) => nudge(event, 0, -1, -1),
       },
       {
         hotkey: 'ArrowDown',
-        callback: (event) => nudge(event, 0, 1),
+        callback: (event) => nudge(event, 0, 1, 1),
       },
       {
         hotkey: 'ArrowLeft',
-        callback: (event) => nudge(event, -1, 0),
+        callback: (event) => nudge(event, -1, 0, -1),
       },
       {
         hotkey: 'ArrowRight',
-        callback: (event) => nudge(event, 1, 0),
+        callback: (event) => nudge(event, 1, 0, 1),
       },
       {
         hotkey: 'Shift+ArrowUp',
@@ -4641,12 +4750,13 @@ export function WorkspaceEditor({
                           </div>
                           {responsivePreview ? (
                             <section
-                              aria-label={`${responsivePreviewWidth}px responsive slide preview`}
+                              aria-label={`${responsiveDeviceLabel} responsive slide preview`}
                               className="absolute left-1/2 top-3 z-50 w-fit max-w-[calc(100%-24px)] -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface shadow-[0_16px_48px_rgba(22,30,28,0.22)]"
                             >
                               <div className="flex h-10 items-center gap-3 border-b border-border px-3">
                                 <span className="text-xs font-medium">
-                                  Responsive preview · {responsivePreviewWidth}px
+                                  {responsiveDeviceLabel} preview ·{' '}
+                                  {responsivePreviewWidth}px
                                 </span>
                                 <Button
                                   type="button"
@@ -4672,37 +4782,52 @@ export function WorkspaceEditor({
                                 }}
                               >
                                 {(() => {
+                                  const kind = responsiveDeviceKind ?? 'laptop'
+                                  const bezel =
+                                    kind === 'phone' ? 10 : kind === 'tablet' ? 14 : 12
+                                  const minimumHeight =
+                                    kind === 'phone'
+                                      ? 640
+                                      : kind === 'tablet'
+                                        ? 720
+                                        : 560
+                                  const screenHeight = Math.max(
+                                    responsivePreview.height,
+                                    minimumHeight,
+                                  )
                                   const scale = Math.min(
                                     1,
                                     Math.max(
                                       0.1,
                                       ((stageSize.width ?? 640) - 48) /
-                                        responsivePreview.width,
+                                        (responsivePreview.width + bezel * 2),
                                     ),
                                   )
                                   return (
-                                    <div
-                                      className="relative mx-auto overflow-hidden ring-1 ring-black/10"
-                                      style={{
-                                        width: responsivePreview.width * scale,
-                                        height: Math.max(
-                                          80,
-                                          responsivePreview.height * scale,
-                                        ),
-                                        background: cssFill(slide.background),
-                                      }}
+                                    <ResponsiveDeviceFrame
+                                      kind={kind}
+                                      width={responsivePreview.width}
+                                      height={screenHeight}
+                                      scale={scale}
                                     >
                                       <div
                                         style={{
                                           width: responsivePreview.width,
-                                          height: responsivePreview.height,
-                                          transform: `scale(${scale})`,
-                                          transformOrigin: 'top left',
+                                          height: screenHeight,
+                                          background: cssFill(slide.background),
+                                          overflow: 'hidden',
                                         }}
                                       >
-                                        <DomScene nodes={responsivePreview.root} />
+                                        <div
+                                          style={{
+                                            width: responsivePreview.width,
+                                            height: responsivePreview.height,
+                                          }}
+                                        >
+                                          <DomScene nodes={responsivePreview.root} />
+                                        </div>
                                       </div>
-                                    </div>
+                                    </ResponsiveDeviceFrame>
                                   )
                                 })()}
                               </div>
@@ -5462,6 +5587,21 @@ export function WorkspaceEditor({
                               <ResponsiveLayoutControls
                                 layout={slide.responsiveLayout}
                                 previewWidth={responsivePreviewWidth}
+                                autoLayoutAvailable={slide.root.length > 0}
+                                onAutoLayout={() => {
+                                  const responsiveLayout =
+                                    createAutoResponsiveLayout(slide)
+                                  if (!responsiveLayout) return
+                                  setResponsivePreviewWidth(360)
+                                  commitDocument((current) => ({
+                                    ...current,
+                                    slides: current.slides.map((item) =>
+                                      item.id === slide.id
+                                        ? { ...item, responsiveLayout }
+                                        : item,
+                                    ),
+                                  }))
+                                }}
                                 onChange={(responsiveLayout) => {
                                   if (!responsiveLayout) setResponsivePreviewWidth(null)
                                   commitDocument((current) => ({

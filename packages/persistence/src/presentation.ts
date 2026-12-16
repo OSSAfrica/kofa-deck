@@ -579,6 +579,21 @@ function isValidResponsiveLayout(value: unknown): boolean {
   )
     return false
   if (value.type === 'grid' && value.direction !== undefined) return false
+  if (
+    value.order !== undefined &&
+    (!Array.isArray(value.order) ||
+      value.order.some((id) => typeof id !== 'string') ||
+      new Set(value.order).size !== value.order.length)
+  )
+    return false
+  if (value.autoHeight !== undefined && typeof value.autoHeight !== 'boolean')
+    return false
+  if (
+    value.nestedLayouts !== undefined &&
+    (!isObject(value.nestedLayouts) ||
+      !Object.values(value.nestedLayouts).every(isValidResponsiveLayout))
+  )
+    return false
   if (value.breakpoints === undefined) return true
   if (!Array.isArray(value.breakpoints)) return false
   let previousWidth = -1
@@ -592,8 +607,10 @@ function isValidResponsiveLayout(value: unknown): boolean {
       return false
     previousWidth = rule.minWidth as number
     return (
+      (rule.mode === undefined ||
+        ['stack', 'grid', 'authored'].includes(rule.mode as string)) &&
       (rule.direction === undefined ||
-        (value.type === 'stack' &&
+        ((rule.mode ?? value.type) === 'stack' &&
           ['horizontal', 'vertical'].includes(rule.direction as string))) &&
       (rule.columns === undefined ||
         (Number.isInteger(rule.columns) &&

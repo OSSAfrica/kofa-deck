@@ -32,10 +32,21 @@ composition or introducing browser layout dependencies into the engine.
 
 The first slices add the serializable model, validator, migration, deterministic
 engine resolver, per-slide stack/grid controls, a read-only viewport preview
-and width-aware scrollable Present output. Fixed-to-responsive conversion,
-text-aware sizing, constraint editing and responsive export remain follow-up
-work. Responsive conversion must preserve the original freeform composition
-and make every generated placement reversible.
+and width-aware scrollable Present output. The next slice adds one-click Auto
+layout: infer reading order from authored positions, stack content below
+desktop width, calculate text height for its reflowed width, and preserve the
+authored composition at desktop width. Group contents receive nested flow
+rules only when a group has its own explicit responsive layout; otherwise the
+group stays one item in the parent flow and its children keep their authored
+internal arrangement. The generated order and rules remain metadata; resolving
+them never changes saved node geometry.
+
+Manual per-viewport editing is a follow-up: users should be able to override
+mobile, tablet and desktop independently after the automatic baseline is
+available. Fixed-to-responsive conversion, broader constraint editing and
+responsive export also remain follow-up work. Responsive conversion must
+preserve the original freeform composition and make every generated placement
+reversible.
 
 ## Consequences
 
@@ -45,5 +56,6 @@ and make every generated placement reversible.
 - Responsive Present output currently skips transitions whenever either slide
   uses responsive rules; add layout-aware transitions after alternate geometry
   can be authored directly.
-- Content-aware text measurement and mobile-specific image behavior need to be
-  addressed before responsive layouts are considered complete.
+- Auto layout uses engine text measurement to estimate wrapped text height;
+  further content-specific sizing and mobile image behavior are still needed
+  before responsive layouts are considered complete.

@@ -4,6 +4,7 @@ import type {
   SceneNode,
   Slide,
 } from './index.ts'
+import { layoutRichText } from './rich-text.ts'
 
 export type ResponsiveSlideLayout = {
   width: number
@@ -17,7 +18,54 @@ function activeRules(layout: ResponsiveLayout, width: number) {
     .sort((a, b) => a.minWidth - b.minWidth)
     .reduce<ResponsiveLayoutBreakpoint>((active, rule) => ({ ...active, ...rule }), {
       minWidth: 0,
+      mode: layout.type,
     })
+}
+
+function authoredHeight(nodes: readonly SceneNode[]) {
+  return Math.max(0, ...nodes.map((node) => node.transform.y + node.transform.height))
+}
+
+function visualOrder(nodes: readonly SceneNode[]) {
+  const rows: Array<{ centerY: number; items: SceneNode[] }> = []
+  for (const node of [...nodes].sort((a, b) => a.transform.y - b.transform.y)) {
+    const centerY = node.transform.y + node.transform.height / 2
+    const row = rows.find(
+      (candidate) =>
+        Math.abs(candidate.centerY - centerY) <=
+        Math.max(
+          24,
+          Math.min(node.transform.height, candidate.items[0]!.transform.height) * 0.35,
+        ),
+    )
+    if (row) {
+      row.items.push(node)
+      row.centerY =
+        row.items.reduce(
+          (sum, item) => sum + item.transform.y + item.transform.height / 2,
+          0,
+        ) / row.items.length
+    } else rows.push({ centerY, items: [node] })
+  }
+  return rows.flatMap((row) =>
+    row.items.sort((a, b) => a.transform.x - b.transform.x).map((node) => node.id),
+  )
+}
+
+function autoLayoutForNodes(nodes: readonly SceneNode[]): ResponsiveLayout {
+  return {
+    type: 'stack',
+    direction: 'vertical',
+    gap: 20,
+    padding: 20,
+    order: visualOrder(nodes),
+    autoHeight: true,
+    breakpoints: [{ minWidth: 960, mode: 'authored' }],
+  }
+}
+
+export function createAutoResponsiveLayout(slide: Slide): ResponsiveLayout | null {
+  return slide.root.length > 0 ? autoLayoutForNodes(slide.root) : null
 }
 
 function stackWidths(
@@ -61,23 +109,34 @@ function layoutNodes(
   width: number,
 ): { nodes: SceneNode[]; height: number } {
   const rules = activeRules(layout, width)
+  if (rules.mode === 'authored')
+    return { nodes: [...nodes], height: authoredHeight(nodes) }
   const gap = rules.gap ?? layout.gap
   const padding = rules.padding ?? layout.padding ?? 0
   const innerWidth = Math.max(0, width - padding * 2)
-  const isGrid = layout.type === 'grid'
+  const isGrid = (rules.mode ?? layout.type) === 'grid'
+  const explicitOrder = new Map(layout.order?.map((id, index) => [id, index]))
+  const orderedNodes = layout.order?.length
+    ? [...nodes].sort((a, b) => {
+        return (
+          (explicitOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+          (explicitOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+        )
+      })
+    : [...nodes]
   const direction = rules.direction ?? layout.direction ?? 'vertical'
   const columns = isGrid ? Math.max(1, rules.columns ?? layout.columns ?? 2) : 1
-  const rows = isGrid ? Math.ceil(nodes.length / columns) : nodes.length
+  const rows = isGrid ? Math.ceil(orderedNodes.length / columns) : orderedNodes.length
   const cellWidth = isGrid
     ? Math.max(0, (innerWidth - gap * (columns - 1)) / columns)
     : innerWidth
   const widths = isGrid
-    ? nodes.map(() => cellWidth)
+    ? orderedNodes.map(() => cellWidth)
     : direction === 'horizontal'
-      ? stackWidths(nodes, innerWidth, gap)
-      : nodes.map(() => innerWidth)
+      ? stackWidths(orderedNodes, innerWidth, gap)
+      : orderedNodes.map(() => innerWidth)
 
-  const sizedNodes = nodes.map((node, index) => {
+  const sizedNodes = orderedNodes.map((node, index) => {
     const itemWidth = Math.max(node.layoutItem?.minWidth ?? 0, widths[index]!)
     const aspectRatio =
       node.layoutItem?.aspectRatio ??
@@ -88,21 +147,38 @@ function layoutNodes(
       ...node,
       transform: { ...node.transform, width: itemWidth },
     }
-    if (result.type === 'group' && result.layout) {
-      const nested = layoutNodes(result.children, result.layout, itemWidth)
+    const childLayout =
+      result.type === 'group'
+        ? (layout.nestedLayouts?.[result.id] ?? result.layout)
+        : undefined
+    if (result.type === 'group' && childLayout) {
+      const nested = layoutNodes(result.children, childLayout, itemWidth)
       result = {
         ...result,
         children: nested.nodes,
         transform: { ...result.transform, height: nested.height },
       }
     }
+    const autoTextHeight =
+      layout.autoHeight && result.type === 'text'
+        ? layoutRichText(
+            result.text,
+            result.runs ?? [],
+            { width: itemWidth, height: Number.MAX_SAFE_INTEGER },
+            result.typography,
+            result.fill,
+            (text, style) => Array.from(text).length * style.fontSize * 0.56,
+            undefined,
+            { paragraphs: result.paragraphs },
+          ).contentHeight
+        : result.transform.height
     result = {
       ...result,
       transform: {
         ...result.transform,
         height: Math.max(
           node.layoutItem?.minHeight ?? 0,
-          aspectRatio ? itemWidth / aspectRatio : result.transform.height,
+          aspectRatio ? itemWidth / aspectRatio : autoTextHeight,
         ),
       },
     }
@@ -161,10 +237,7 @@ export function resolveResponsiveSlideLayout(
   if (!slide.responsiveLayout) {
     return {
       width,
-      height: Math.max(
-        0,
-        ...slide.root.map((node) => node.transform.y + node.transform.height),
-      ),
+      height: authoredHeight(slide.root),
       root: [...slide.root],
     }
   }
