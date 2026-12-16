@@ -158,6 +158,10 @@ export default function IconSetBrowser({
   const [loadedIcons, setLoadedIcons] = useState<Record<string, IconOption[]>>({})
   const [loadingPackId, setLoadingPackId] = useState<string | null>(null)
   const [searchingAll, setSearchingAll] = useState(false)
+  const [iconSearchIndex, setIconSearchIndex] = useState<Record<
+    string,
+    readonly string[]
+  > | null>(null)
   const normalizedQuery = query.trim().toLocaleLowerCase()
   const selectedPack = ICON_PACKS.find((pack) => pack.id === selectedPackId) ?? null
   const visiblePacks = selectedPack ? [selectedPack] : ICON_PACKS
@@ -177,27 +181,20 @@ export default function IconSetBrowser({
   )
 
   useEffect(() => {
-    if (!normalizedQuery) {
+    if (!normalizedQuery || selectedPackId || iconSearchIndex) {
       setSearchingAll(false)
       return
     }
-    const packs = ICON_PACKS.filter((pack) => pack.loadIcons && !loadedIcons[pack.id])
-    if (packs.length === 0) return
 
     let cancelled = false
+    setError('')
     setSearchingAll(true)
-    void Promise.all(
-      packs.map(async (pack) => [pack.id, (await pack.loadIcons?.()) ?? []] as const),
-    )
-      .then((results) => {
-        if (cancelled) return
-        setLoadedIcons((current) => ({
-          ...current,
-          ...Object.fromEntries(results.map(([id, icons]) => [id, icons ?? []])),
-        }))
+    void import('@/lib/icons/icon-search-index')
+      .then(({ ICON_SEARCH_INDEX }) => {
+        if (!cancelled) setIconSearchIndex(ICON_SEARCH_INDEX)
       })
       .catch(() => {
-        if (!cancelled) setError('Some icon packs could not be searched. Try again.')
+        if (!cancelled) setError('Icon names could not be searched. Try again.')
       })
       .finally(() => {
         if (!cancelled) setSearchingAll(false)
@@ -206,7 +203,7 @@ export default function IconSetBrowser({
     return () => {
       cancelled = true
     }
-  }, [loadedIcons, normalizedQuery])
+  }, [iconSearchIndex, normalizedQuery, selectedPackId])
 
   const openPack = async (pack: IconPack) => {
     setDirection('forward')
@@ -303,10 +300,15 @@ export default function IconSetBrowser({
         ) : null}
         {searchingAll ? (
           <IconCatalogSkeleton
-            label="Searching all icon packs…"
+            label="Searching icon names…"
             groups={selectedPack ? 1 : 3}
           />
-        ) : visiblePacks.every((pack) => filteredIcons[pack.id].length === 0) ? (
+        ) : visiblePacks.every((pack) => {
+            const matches = iconSearchIndex?.[pack.id]?.filter((name) =>
+              name.toLocaleLowerCase().includes(normalizedQuery),
+            )
+            return matches ? matches.length === 0 : filteredIcons[pack.id].length === 0
+          }) ? (
           <div className="grid min-h-0 flex-1 place-items-center px-5 py-8 text-center text-sm text-foreground-muted">
             No icons match “{query}”.
           </div>
@@ -328,7 +330,11 @@ export default function IconSetBrowser({
           <div className="space-y-6">
             {ICON_PACKS.map((pack) => {
               const icons = filteredIcons[pack.id].slice(0, ICON_PREVIEW_COUNT)
-              if (icons.length === 0) return null
+              const matchingCount = iconSearchIndex?.[pack.id]?.filter((name) =>
+                name.toLocaleLowerCase().includes(normalizedQuery),
+              ).length
+              if (normalizedQuery && matchingCount === 0) return null
+              if (!normalizedQuery && icons.length === 0) return null
               return (
                 <section key={pack.id} aria-labelledby={`icon-pack-${pack.id}`}>
                   <header className="mb-3 flex items-center gap-3">
@@ -346,6 +352,11 @@ export default function IconSetBrowser({
                         by {pack.author}
                         <span className="sr-only"> (opens in a new tab)</span>
                       </a>
+                      {normalizedQuery && matchingCount !== undefined ? (
+                        <span className="ml-2 font-normal text-foreground-muted">
+                          {matchingCount} matches
+                        </span>
+                      ) : null}
                     </h3>
                     <Button
                       type="button"
@@ -354,21 +365,27 @@ export default function IconSetBrowser({
                       className="shrink-0 px-2"
                       onClick={() => void openPack(pack)}
                     >
-                      More
+                      {normalizedQuery ? 'View matches' : 'More'}
                       <ChevronRight size={14} aria-hidden="true" />
                     </Button>
                   </header>
-                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-                    {icons.map((icon) => (
-                      <IconButton
-                        key={icon.name}
-                        icon={icon}
-                        pack={pack}
-                        disabled={addingIcon}
-                        onSelect={() => void addIcon(pack, icon)}
-                      />
-                    ))}
-                  </div>
+                  {icons.length ? (
+                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+                      {icons.map((icon) => (
+                        <IconButton
+                          key={icon.name}
+                          icon={icon}
+                          pack={pack}
+                          disabled={addingIcon}
+                          onSelect={() => void addIcon(pack, icon)}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="rounded-lg border border-border bg-surface px-3 py-4 text-center text-xs text-foreground-muted">
+                      Open this pack to browse {matchingCount} matching icons.
+                    </p>
+                  )}
                 </section>
               )
             })}

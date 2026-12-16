@@ -8,6 +8,7 @@
     "build": "pnpm --filter @kofa/web build",
     "format": "oxfmt apps packages package.json pnpm-workspace.yaml",
     "format:check": "oxfmt --check apps packages package.json pnpm-workspace.yaml",
+    "icons:index": "node scripts/generate-icon-search-index.mjs",
     "test": "node --experimental-strip-types --test \"packages/*/test/**/*.test.ts\" \"apps/*/test/**/*.test.ts\""
   },
   "devDependencies": {
