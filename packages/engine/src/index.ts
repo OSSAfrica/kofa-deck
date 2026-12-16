@@ -3,10 +3,12 @@ import type { AnimationTimeline } from './motion.ts'
 import type { SlideTransition } from './slide-transitions.ts'
 import type { TableData } from './table.ts'
 import type { ImageCrop } from './image-crop.ts'
+import type { DeviceFrameId } from './device-frames.ts'
 import { DEFAULT_PRESENTATION_STYLE, type PresentationStyle } from './styles.ts'
 import { updateNodeDeep } from './scene-graph.ts'
 
 export * from './styles.ts'
+export * from './device-frames.ts'
 
 export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
@@ -39,6 +41,8 @@ export type ResponsiveLayout = {
   padding?: number
   order?: string[]
   autoHeight?: boolean
+  autoTextScale?: boolean
+  referenceWidth?: number
   nestedLayouts?: Record<string, ResponsiveLayout>
   breakpoints?: ResponsiveLayoutBreakpoint[]
 }
@@ -55,7 +59,9 @@ export type ResponsiveLayoutItem = {
   minWidth?: number
   minHeight?: number
   aspectRatio?: number
+  hiddenAt?: ResponsiveViewport[]
 }
+export type ResponsiveViewport = 'mobile' | 'tablet' | 'desktop'
 export type TextNode = BaseSceneNode & {
   type: 'text'
   text: string
@@ -122,6 +128,7 @@ export type GroupNode = BaseSceneNode & {
   type: 'group'
   children: SceneNode[]
   layout?: ResponsiveLayout
+  frame?: { device: DeviceFrameId }
 }
 /** Color-editable built-in artwork keeps its semantic palette with the image. */
 export type IllustrationAppearance = {
@@ -210,7 +217,7 @@ export type Slide = {
   responsiveLayout?: ResponsiveLayout
 }
 export type PresentationDocument = {
-  schemaVersion: 18
+  schemaVersion: 19
   id: string
   title: string
   format: { type: 'fixed'; width: number; height: number }
@@ -221,11 +228,12 @@ export type PresentationDocument = {
 
 export {
   createAutoResponsiveLayout,
+  hasResponsiveBehavior,
   resolveResponsiveSlideLayout,
 } from './responsive-layout.ts'
 
 export const rendererFixture: PresentationDocument = {
-  schemaVersion: 18,
+  schemaVersion: 19,
   id: 'renderer-study',
   title: 'Make ideas visible',
   format: { type: 'fixed', width: 960, height: 540 },

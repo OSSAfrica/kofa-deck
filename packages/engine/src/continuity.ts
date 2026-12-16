@@ -451,6 +451,9 @@ function mixNode(
   if (from.type === 'table' || to.type === 'table' || base.type === 'table') {
     return { ...base, transform }
   }
+  if (from.type === 'group' || to.type === 'group' || base.type === 'group') {
+    return { ...base, transform }
+  }
   const fill = mixFill(from.fill, to.fill, t) ?? base.fill
   if (from.type === 'sticky' && to.type === 'sticky') {
     const note = t < 0.5 ? from : to
@@ -560,6 +563,11 @@ function nonInterpolable(
     return differs
   }
   if (from.type === 'table' || to.type === 'table') return differs
+  if (from.type === 'group' && to.type === 'group') {
+    if (from.frame?.device !== to.frame?.device) differs.push('deviceFrame')
+    return differs
+  }
+  if (from.type === 'group' || to.type === 'group') return differs
   if (
     !compatibleFills(from.fill, to.fill) &&
     JSON.stringify(from.fill) !== JSON.stringify(to.fill)

@@ -6,7 +6,7 @@ import {
   type ContinuityFrame,
   type TextNode,
 } from '@kofa/engine'
-import { SvgImage } from '@/components/editor/svg-scene'
+import { SvgImage, SvgSceneNode } from '@/components/editor/svg-scene'
 import { SvgText } from '@/components/editor/text-renderers'
 import {
   ShapeArtwork,
@@ -30,6 +30,8 @@ export function ContinuityLayers({ frame }: { frame: ContinuityFrame }) {
   return (
     <>
       {frame.layers.map(({ key, node: item }) => {
+        if (item.type === 'group')
+          return item.frame ? <SvgSceneNode key={key} node={item} /> : null
         const { x, y, width, height, rotation, opacity } = item.transform
         const transformParts: string[] = []
         if (rotation)

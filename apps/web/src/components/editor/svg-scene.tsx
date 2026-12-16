@@ -10,6 +10,8 @@ import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
 import { renderNodeChartSvg } from '@/lib/charts/chart-definition'
 import { SvgFillDefinition, svgFillId } from '@/lib/fills'
 import { presenterDataUrl } from '@/lib/illustrations/presenter'
+import { deviceFrameSpec } from '@kofa/engine'
+import { DeviceFrameArtwork } from './device-frame-artwork'
 
 /**
  * Recursive SVG rendering of scene nodes (ADR 0008). Groups become nested
@@ -67,6 +69,73 @@ export const SvgSceneNode = memo(function SvgSceneNode({
   if (node.type === 'group') {
     const inner = aboutCentre(rotation, scale, width / 2, height / 2)
     const local = `translate(${x} ${y})${inner ? ` ${inner}` : ''}`
+    if (node.frame) {
+      const frame = deviceFrameSpec(node.frame.device)
+      const frameScaleX = width / frame.width
+      const frameScaleY = height / frame.height
+      const clipId = `kofa-device-screen-${encodeURIComponent(node.id).replaceAll('%', '_')}`
+      return (
+        <g
+          transform={local}
+          opacity={opacity}
+          onClick={
+            onSelectNode
+              ? (event) => {
+                  event.stopPropagation()
+                  onSelectNode(node.id)
+                }
+              : undefined
+          }
+          className={onSelectNode ? 'cursor-pointer' : undefined}
+        >
+          <DeviceFrameArtwork
+            device={node.frame.device}
+            part="back"
+            className="pointer-events-none"
+            x="0"
+            y="0"
+            width={width}
+            height={height}
+          />
+          <DeviceFrameArtwork
+            device={node.frame.device}
+            part="screen"
+            className="pointer-events-none"
+            x="0"
+            y="0"
+            width={width}
+            height={height}
+          />
+          <defs>
+            <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
+              <rect
+                x={frame.screen.x * frameScaleX}
+                y={frame.screen.y * frameScaleY}
+                width={frame.screen.width * frameScaleX}
+                height={frame.screen.height * frameScaleY}
+                rx={frame.screen.radius * Math.min(frameScaleX, frameScaleY)}
+              />
+            </clipPath>
+          </defs>
+          <g clipPath={`url(#${clipId})`}>
+            <SvgScene
+              nodes={node.children}
+              onSelectNode={onSelectNode}
+              animateCharts={animateCharts}
+            />
+          </g>
+          <DeviceFrameArtwork
+            device={node.frame.device}
+            part="front"
+            className="pointer-events-none"
+            x="0"
+            y="0"
+            width={width}
+            height={height}
+          />
+        </g>
+      )
+    }
     return (
       <g
         transform={local}

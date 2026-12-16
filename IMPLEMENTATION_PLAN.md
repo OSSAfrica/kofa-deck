@@ -103,11 +103,12 @@ See ADRs 0024 and 0025 and the completion notes in
   stack/grid semantics, a pure viewport-width resolver, per-slide layout
   controls and read-only mobile/tablet/desktop preview without changing saved
   freeform geometry. Present mode now reflows opted-in slides to the browser
-  width and supports vertical scrolling. The next slice adds one-click Auto
-  layout: infer reading order from authored positions, stack content below
-  desktop width, resize text to fit, and preserve the authored composition at
-  desktop width. Then add manual per-viewport layout so users can override
-  mobile, tablet and desktop independently. Follow with constraint editing,
+  width and supports vertical scrolling. One-click Auto layout now infers
+  reading order, stacks content below desktop width, scales text for narrower
+  screens, and preserves the authored desktop composition. Users can mark
+  individual objects or groups hidden on mobile, tablet or desktop. Next add
+  manual per-viewport layout so users can override mobile, tablet and desktop
+  geometry independently. Follow with constraint editing,
   fixed-to-responsive conversion and responsive export. Transitions across
   responsive slides currently navigate directly; add layout-aware transitions
   after responsive geometry is editable. Require predictable, reversible

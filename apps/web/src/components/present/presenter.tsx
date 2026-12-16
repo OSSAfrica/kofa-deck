@@ -9,6 +9,7 @@ import {
   evaluateSlideTransition,
   transitionBetween,
   transitionDuration,
+  hasResponsiveBehavior,
   resolveResponsiveSlideLayout,
   type ContinuityPlan,
   type PresentationDocument,
@@ -396,7 +397,7 @@ export function Presenter({
   const slide = slides[index]!
   const responsiveViewport = useMemo(
     () =>
-      slide.responsiveLayout
+      hasResponsiveBehavior(slide)
         ? resolveResponsiveSlideLayout(slide, viewportWidth)
         : null,
     [slide, viewportWidth],
@@ -489,7 +490,7 @@ export function Presenter({
   const position = transition?.to ?? index
   const steps = clickStepCount(slides[position]!)
   const stepsFired = transition ? 0 : timeline.clickTimes.length
-  const responsive = !!slide.responsiveLayout
+  const responsive = hasResponsiveBehavior(slide)
 
   return (
     <main

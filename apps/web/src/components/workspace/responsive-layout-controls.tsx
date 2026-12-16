@@ -1,16 +1,66 @@
-import type { ResponsiveLayout } from '@kofa/engine'
+import type { ResponsiveLayout, ResponsiveViewport, SceneNode } from '@kofa/engine'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Field, PanelSection, SegmentedHighlight } from './panels/panel-parts'
+import { Switch } from '@/components/ui/switch'
+import {
+  Field,
+  InlineField,
+  PanelSection,
+  SegmentedHighlight,
+} from './panels/panel-parts'
 import { panelStyles } from './panels/panel-styles'
 
 type LayoutMode = 'vertical' | 'horizontal' | 'grid'
 
 const VIEWPORTS = [
-  { width: 360, label: 'Mobile' },
-  { width: 768, label: 'Tablet' },
-  { width: 1024, label: 'Desktop' },
+  { width: 360, label: 'Mobile', viewport: 'mobile' },
+  { width: 768, label: 'Tablet', viewport: 'tablet' },
+  { width: 1024, label: 'Desktop', viewport: 'desktop' },
 ] as const
+
+export function ResponsiveVisibilityControls({
+  node,
+  onChange,
+  responsiveEnabled,
+}: {
+  node: SceneNode
+  onChange: (node: SceneNode) => void
+  responsiveEnabled: boolean
+}) {
+  const hiddenAt = node.layoutItem?.hiddenAt ?? []
+  const setVisible = (viewport: ResponsiveViewport, visible: boolean) => {
+    const { hiddenAt: _hiddenAt, ...settings } = node.layoutItem ?? {}
+    const nextHiddenAt = visible
+      ? hiddenAt.filter((item) => item !== viewport)
+      : [...new Set([...hiddenAt, viewport])]
+    const layoutItem =
+      nextHiddenAt.length > 0
+        ? { ...settings, hiddenAt: nextHiddenAt }
+        : Object.keys(settings).length > 0
+          ? settings
+          : undefined
+    onChange({ ...node, layoutItem })
+  }
+
+  return (
+    <PanelSection title="Visibility by screen">
+      <p className={panelStyles.helper}>
+        {responsiveEnabled
+          ? 'Choose where this element appears. Hiding a group hides all of its contents.'
+          : 'Choosing a screen will enable Auto layout so the slide can adapt there.'}
+      </p>
+      {VIEWPORTS.map(({ label, viewport }) => (
+        <InlineField key={viewport} label={label}>
+          <Switch
+            aria-label={`Show on ${label.toLowerCase()}`}
+            checked={!hiddenAt.includes(viewport)}
+            onCheckedChange={(visible) => setVisible(viewport, visible)}
+          />
+        </InlineField>
+      ))}
+    </PanelSection>
+  )
+}
 
 const layoutForMode = (mode: LayoutMode, gap = 24, padding = 24): ResponsiveLayout => {
   if (mode === 'horizontal') {
@@ -79,8 +129,8 @@ export function ResponsiveLayoutControls({
           Auto layout this slide
         </Button>
         <p className={panelStyles.helper}>
-          Kofa follows the objects’ visual order, stacks them on mobile and tablet, and
-          keeps the original arrangement on desktop.
+          Kofa follows the visual order, scales text for narrower screens, and keeps the
+          original arrangement on desktop.
         </p>
       </PanelSection>
     )
@@ -105,6 +155,8 @@ export function ResponsiveLayoutControls({
       ...next,
       ...(layout.order ? { order: layout.order } : {}),
       ...(layout.autoHeight ? { autoHeight: true } : {}),
+      ...(layout.autoTextScale ? { autoTextScale: true } : {}),
+      ...(layout.referenceWidth ? { referenceWidth: layout.referenceWidth } : {}),
       ...(layout.nestedLayouts ? { nestedLayouts: layout.nestedLayouts } : {}),
       ...(authoredBreakpoint
         ? {

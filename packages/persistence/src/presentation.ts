@@ -2,6 +2,7 @@ import {
   IMAGE_CROP_MAX_ZOOM,
   TABLE_LIMITS,
   DEFAULT_PRESENTATION_STYLE,
+  DEVICE_FRAME_IDS,
   isPresentationStyle,
   isValidSlideSize,
   type PresentationDocument,
@@ -13,7 +14,7 @@ import { createMigrator, type Migration } from './migrations.ts'
 import { createDocumentStore, type DocumentStoreOptions } from './store.ts'
 
 /** Must match `PresentationDocument['schemaVersion']` in @kofa/engine. */
-export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 18
+export const PRESENTATION_SCHEMA_VERSION: PresentationDocument['schemaVersion'] = 19
 
 /** The oldest stored schema this build can still open. */
 export const OLDEST_PRESENTATION_SCHEMA_VERSION = 1
@@ -162,6 +163,11 @@ export const presentationMigrations: readonly Migration[] = [
     // 17 → 18: responsive stack and grid layout metadata.
     from: 17,
     migrate: (document) => ({ ...document, schemaVersion: 18 }),
+  },
+  {
+    // 18 → 19: device frame groups.
+    from: 18,
+    migrate: (document) => ({ ...document, schemaVersion: 19 }),
   },
 ]
 
@@ -588,6 +594,13 @@ function isValidResponsiveLayout(value: unknown): boolean {
     return false
   if (value.autoHeight !== undefined && typeof value.autoHeight !== 'boolean')
     return false
+  if (value.autoTextScale !== undefined && typeof value.autoTextScale !== 'boolean')
+    return false
+  if (
+    value.referenceWidth !== undefined &&
+    (!Number.isFinite(value.referenceWidth) || (value.referenceWidth as number) <= 0)
+  )
+    return false
   if (
     value.nestedLayouts !== undefined &&
     (!isObject(value.nestedLayouts) ||
@@ -635,7 +648,13 @@ function isValidResponsiveLayoutItem(value: unknown): boolean {
       (value.minHeight === undefined ||
         (Number.isFinite(value.minHeight) && (value.minHeight as number) >= 0)) &&
       (value.aspectRatio === undefined ||
-        (Number.isFinite(value.aspectRatio) && (value.aspectRatio as number) > 0)))
+        (Number.isFinite(value.aspectRatio) && (value.aspectRatio as number) > 0)) &&
+      (value.hiddenAt === undefined ||
+        (Array.isArray(value.hiddenAt) &&
+          value.hiddenAt.every((viewport) =>
+            ['mobile', 'tablet', 'desktop'].includes(viewport as string),
+          ) &&
+          new Set(value.hiddenAt).size === value.hiddenAt.length)))
   )
 }
 
@@ -677,8 +696,14 @@ function isValidNode(value: unknown, ids: Set<string>, depth: number): boolean {
       return (
         depth < MAX_GROUP_DEPTH &&
         (value.layout === undefined || isValidResponsiveLayout(value.layout)) &&
+        (value.frame === undefined ||
+          (isObject(value.frame) &&
+            typeof value.frame.device === 'string' &&
+            DEVICE_FRAME_IDS.includes(
+              value.frame.device as (typeof DEVICE_FRAME_IDS)[number],
+            ))) &&
         Array.isArray(value.children) &&
-        value.children.length > 0 &&
+        (value.children.length > 0 || value.frame !== undefined) &&
         value.children.every((child) => isValidNode(child, ids, depth + 1))
       )
     default:

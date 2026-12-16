@@ -14,6 +14,7 @@ import {
   type ImageNode,
   type SceneNode,
   imageCropRect,
+  deviceFrameSpec,
 } from '@kofa/engine'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { presenterDataUrl } from '@/lib/illustrations/presenter'
@@ -22,6 +23,7 @@ import { ImageColorFilter, imageFilterCss } from './image-artwork'
 import { StickyNoteArtwork, stickyNoteInsets } from './sticky-note-artwork'
 import { ChartNodeView } from './chart-node-view'
 import { TableNodeView } from './table-node-view'
+import { DeviceFrameArtwork } from './device-frame-artwork'
 
 type TextLayoutResult =
   | {
@@ -355,6 +357,50 @@ export function DomScene({
         }
 
         if (node.type === 'group') {
+          if (node.frame) {
+            const frame = deviceFrameSpec(node.frame.device)
+            const scaleX = width / frame.width
+            const scaleY = height / frame.height
+            const top = frame.screen.y * scaleY
+            const right = width - (frame.screen.x + frame.screen.width) * scaleX
+            const bottom = height - (frame.screen.y + frame.screen.height) * scaleY
+            const left = frame.screen.x * scaleX
+            const radius = frame.screen.radius * Math.min(scaleX, scaleY)
+            return (
+              <div key={node.id} aria-hidden="true" style={style}>
+                <div style={visualStyle}>
+                  <DeviceFrameArtwork
+                    device={node.frame.device}
+                    part="back"
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                  />
+                  <DeviceFrameArtwork
+                    device={node.frame.device}
+                    part="screen"
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      overflow: 'hidden',
+                      clipPath: `inset(${top}px ${right}px ${bottom}px ${left}px round ${radius}px)`,
+                    }}
+                  >
+                    <DomScene
+                      nodes={node.children}
+                      editingTableCell={editingTableCell}
+                    />
+                  </div>
+                  <DeviceFrameArtwork
+                    device={node.frame.device}
+                    part="front"
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                  />
+                </div>
+              </div>
+            )
+          }
           return (
             <div key={node.id} aria-hidden="true" style={style}>
               <div style={visualStyle} className={appear}>

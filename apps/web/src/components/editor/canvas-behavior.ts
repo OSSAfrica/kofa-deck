@@ -36,7 +36,24 @@ export function applyResizeModifiers(
   let adjusted = box
   const ratio = origin.width / origin.height
 
-  if (modifiers.lockAspect && (handle === 'e' || handle === 'w')) {
+  if (
+    modifiers.lockAspect &&
+    (handle === 'ne' || handle === 'nw' || handle === 'se' || handle === 'sw')
+  ) {
+    const widthScale = box.width / origin.width
+    const heightScale = box.height / origin.height
+    const useWidth = Math.abs(widthScale - 1) >= Math.abs(heightScale - 1)
+    const scale = Math.max(0.01, useWidth ? widthScale : heightScale)
+    const width = origin.width * scale
+    const height = origin.height * scale
+    adjusted = {
+      ...box,
+      x: handle.includes('w') ? origin.x + origin.width - width : origin.x,
+      y: handle.includes('n') ? origin.y + origin.height - height : origin.y,
+      width,
+      height,
+    }
+  } else if (modifiers.lockAspect && (handle === 'e' || handle === 'w')) {
     const height = box.width / ratio
     adjusted = {
       ...box,
@@ -58,6 +75,7 @@ type CanvasOptions = {
   boxes: Record<string, Box>
   selectedIds: string[]
   lockedIds: string[]
+  aspectRatioLockedIds?: string[]
   viewport: Viewport
   onBoxesChange: (boxes: Record<string, Box>) => void
   onSelectedIdsChange: (ids: string[]) => void
@@ -100,6 +118,7 @@ export const canvasPrimitive = definePrimitive({
     boxes: 'value',
     selectedIds: 'value',
     lockedIds: 'value',
+    aspectRatioLockedIds: 'value',
     viewport: 'value',
     onBoxesChange: 'callback',
     onSelectedIdsChange: 'callback',
@@ -115,12 +134,19 @@ export const canvasPrimitive = definePrimitive({
     marquee: null,
     panning: false,
   }),
-  controlled: ['boxes', 'selectedIds', 'lockedIds', 'viewport'],
+  controlled: [
+    'boxes',
+    'selectedIds',
+    'lockedIds',
+    'aspectRatioLockedIds',
+    'viewport',
+  ],
   live: ['draft', 'viewport', 'marquee', 'panning'],
   sync: (options: CanvasOptions) => ({
     boxes: options.boxes,
     selectedIds: options.selectedIds,
     lockedIds: options.lockedIds,
+    aspectRatioLockedIds: options.aspectRatioLockedIds ?? [],
     viewport: options.viewport,
   }),
   api: (context) => {
@@ -256,7 +282,8 @@ export const canvasPrimitive = definePrimitive({
           const state = context.store.get()
           const origin = state.boxes[key]
           if (!origin) return box
-          const lockAspect = event.shiftKey
+          const lockAspect =
+            event.shiftKey || (state.aspectRatioLockedIds ?? []).includes(key)
           const fromCenter = event.altKey || event.metaKey || event.ctrlKey
           const adjusted = applyResizeModifiers(box, origin, handle, {
             lockAspect,

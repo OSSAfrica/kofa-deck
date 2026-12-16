@@ -32,18 +32,21 @@ composition or introducing browser layout dependencies into the engine.
 
 The first slices add the serializable model, validator, migration, deterministic
 engine resolver, per-slide stack/grid controls, a read-only viewport preview
-and width-aware scrollable Present output. The next slice adds one-click Auto
-layout: infer reading order from authored positions, stack content below
-desktop width, calculate text height for its reflowed width, and preserve the
-authored composition at desktop width. Group contents receive nested flow
-rules only when a group has its own explicit responsive layout; otherwise the
-group stays one item in the parent flow and its children keep their authored
-internal arrangement. The generated order and rules remain metadata; resolving
-them never changes saved node geometry.
+and width-aware scrollable Present output. One-click Auto layout infers reading
+order, stacks content below desktop width, scales text and calculates its
+wrapped height for narrower screens, then preserves the authored composition
+at desktop width. A selected node can be marked hidden on mobile, tablet or
+desktop; a group visibility rule applies to the complete group. These viewport
+bands are mobile through 480px, tablet from 481px to 800px, and desktop above
+800px, matching the viewport preview device categories. Group contents receive nested flow rules only when a group has its own
+explicit responsive layout; otherwise the group stays one item in the parent
+flow and its children keep their authored internal arrangement. Generated
+order, visibility and layout rules remain metadata; resolving them never
+changes saved node geometry.
 
-Manual per-viewport editing is a follow-up: users should be able to override
-mobile, tablet and desktop independently after the automatic baseline is
-available. Fixed-to-responsive conversion, broader constraint editing and
+Manual per-viewport geometry editing is a follow-up: users should be able to
+override mobile, tablet and desktop independently after the automatic baseline
+is available. Fixed-to-responsive conversion, broader constraint editing and
 responsive export also remain follow-up work. Responsive conversion must
 preserve the original freeform composition and make every generated placement
 reversible.
@@ -56,6 +59,6 @@ reversible.
 - Responsive Present output currently skips transitions whenever either slide
   uses responsive rules; add layout-aware transitions after alternate geometry
   can be authored directly.
-- Auto layout uses engine text measurement to estimate wrapped text height;
-  further content-specific sizing and mobile image behavior are still needed
-  before responsive layouts are considered complete.
+- Auto layout scales text conservatively and uses engine measurement to
+  estimate wrapped height. More content-specific sizing and mobile image
+  behavior are still needed before responsive layouts are considered complete.

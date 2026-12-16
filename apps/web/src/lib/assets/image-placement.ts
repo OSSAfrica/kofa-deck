@@ -1,4 +1,10 @@
-import { worldToParent, type GroupNode, type ImageNode, type Point } from '@kofa/engine'
+import {
+  deviceFrameSpec,
+  worldToParent,
+  type GroupNode,
+  type ImageNode,
+  type Point,
+} from '@kofa/engine'
 import type { IngestedImage } from './ingest'
 
 const SLIDE_MARGIN = 48
@@ -24,6 +30,33 @@ export function createPlacedImageNode({
   zIndex: number
   stackIndex?: number
 }): ImageNode {
+  const parentFrame = parentGroups.at(-1)
+  if (parentFrame?.frame) {
+    const spec = deviceFrameSpec(parentFrame.frame.device)
+    const scaleX = parentFrame.transform.width / spec.width
+    const scaleY = parentFrame.transform.height / spec.height
+    return {
+      id,
+      type: 'image',
+      name: fileName.replace(/\.[^.]+$/, '') || 'Image',
+      visible: true,
+      locked: false,
+      assetId: image.assetId,
+      fit: 'cover',
+      alt: '',
+      natural: image.natural,
+      transform: {
+        x: spec.screen.x * scaleX,
+        y: spec.screen.y * scaleY,
+        width: spec.screen.width * scaleX,
+        height: spec.screen.height * scaleY,
+        rotation: 0,
+        opacity: 1,
+        zIndex,
+      },
+    }
+  }
+
   const safeWidth = Math.max(1, slideSize.width - SLIDE_MARGIN * 2)
   const safeHeight = Math.max(1, slideSize.height - SLIDE_MARGIN * 2)
   const scale = Math.min(

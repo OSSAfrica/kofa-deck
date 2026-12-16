@@ -129,7 +129,9 @@ export type NodeEntry = {
 export const isGroup = (node: SceneNode): node is GroupNode => node.type === 'group'
 
 /** Any node that draws something itself: everything except groups. */
-export type LeafNode = Exclude<SceneNode, GroupNode>
+export type LeafNode =
+  | Exclude<SceneNode, GroupNode>
+  | (GroupNode & { frame: NonNullable<GroupNode['frame']> })
 
 /** Depth-first, in document order: each group before its children. */
 export function* walkNodes(
@@ -248,6 +250,7 @@ export function childBounds(children: readonly SceneNode[]): Rect {
  * the group's origin is corrected for that.
  */
 export function normalizeGroup(group: GroupNode): GroupNode {
+  if (group.frame) return group
   if (group.children.length === 0) return group
   const bounds = childBounds(group.children)
   const { x, y, width, height, rotation } = group.transform
@@ -332,7 +335,9 @@ export function updateNodeDeep(
       const children = visit(node.children)
       if (children === node.children) return node
       changed = true
-      return children.length === 0 ? null : normalizeGroup({ ...node, children })
+      return children.length === 0 && !node.frame
+        ? null
+        : normalizeGroup({ ...node, children })
     })
     if (!changed) return nodes
     return next.filter((node): node is SceneNode => node !== null)
@@ -357,12 +362,16 @@ function updateChildren(
         if (node.id === parentId) {
           changed = true
           const children = update(node.children)
-          return children.length === 0 ? null : normalizeGroup({ ...node, children })
+          return children.length === 0 && !node.frame
+            ? null
+            : normalizeGroup({ ...node, children })
         }
         const children = visit(node.children)
         if (children === node.children) return node
         changed = true
-        return children.length === 0 ? null : normalizeGroup({ ...node, children })
+        return children.length === 0 && !node.frame
+          ? null
+          : normalizeGroup({ ...node, children })
       })
       return changed ? next.filter((node): node is SceneNode => node !== null) : nodes
     }
@@ -599,6 +608,10 @@ export function flattenScene(root: readonly SceneNode[]): LeafNode[] {
       leaves.push(node)
       continue
     }
+    if (node.frame) {
+      leaves.push(node as GroupNode & { frame: NonNullable<GroupNode['frame']> })
+      continue
+    }
     const inner = flattenGroup(node)
     inner.forEach((leaf, index) => {
       leaves.push({
@@ -624,7 +637,10 @@ function flattenGroup(group: GroupNode): LeafNode[] {
     )
   return ordered.flatMap(({ child }) => {
     const baked = bakeIntoParent(group, child)
-    return isGroup(baked) ? flattenGroup(baked) : [baked as LeafNode]
+    if (!isGroup(baked)) return [baked as LeafNode]
+    if (baked.frame)
+      return [baked as GroupNode & { frame: NonNullable<GroupNode['frame']> }]
+    return flattenGroup(baked)
   })
 }
 
@@ -719,7 +735,9 @@ function removeWithoutPruning(
         const children = visit(node.children)
         if (children !== node.children) {
           changed = true
-          if (children.length > 0) next.push(normalizeGroup({ ...node, children }))
+          if (children.length > 0 || node.frame) {
+            next.push(normalizeGroup({ ...node, children }))
+          }
           continue
         }
       }

@@ -136,7 +136,12 @@ import {
   resolveTextStyle,
   resolveResponsiveSlideLayout,
   createAutoResponsiveLayout,
+  deviceFrameSpec,
+  hitTestNode,
   styleAt,
+  type DeviceFrameId,
+  type ResponsiveViewport,
+  type GroupNode,
 } from '@kofa/engine'
 import { useMeasure } from '@uidotdev/usehooks'
 import {
@@ -179,6 +184,7 @@ import {
 } from '@/components/editor/canvas-behavior'
 import { CANVAS_CURSORS } from '@/components/editor/canvas-cursors'
 import { DomScene } from '@/components/editor/text-renderers'
+import { DeviceFrameArtwork } from '@/components/editor/device-frame-artwork'
 import { LinePreview, ShapeArtwork } from '@/components/editor/shape-artwork'
 import { detectPlatform, useHotkeys } from '@tanstack/react-hotkeys'
 import { fitViewport } from '@/lib/canvas/zoom'
@@ -234,7 +240,11 @@ import type { ShadowPreset } from './panels/panel-parts'
 import { panelStyles } from './panels/panel-styles'
 import { Field } from './panels/panel-parts'
 import { SlideRail } from './slide-rail'
-import { ResponsiveLayoutControls } from './responsive-layout-controls'
+import {
+  ResponsiveLayoutControls,
+  ResponsiveVisibilityControls,
+} from './responsive-layout-controls'
+import { ResponsivePreviewWindow } from './responsive-preview-window'
 import { StylesPanel } from './styles-panel'
 import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
 import {
@@ -243,6 +253,7 @@ import {
   useImageReplacement,
 } from './image-insert-control'
 import { MediaPicker } from './media-picker'
+import { DirectionalPresence } from './directional-presence'
 import { ChartPicker } from './chart-picker'
 import { TablePicker } from './table-picker'
 import { TableStrips, type TableStripAction } from './table-strips'
@@ -352,84 +363,6 @@ function ShapePreview({
   )
 }
 
-type ResponsiveDeviceKind = 'phone' | 'tablet' | 'laptop'
-
-function ResponsiveDeviceFrame({
-  kind,
-  width,
-  height,
-  scale,
-  children,
-}: {
-  kind: ResponsiveDeviceKind
-  width: number
-  height: number
-  scale: number
-  children: React.ReactNode
-}) {
-  const bezel = kind === 'phone' ? 10 : kind === 'tablet' ? 14 : 12
-  const base = kind === 'laptop' ? 14 : 0
-  const shellWidth = width + bezel * 2
-  const shellHeight = height + bezel * 2 + base
-  const visibleWidth = shellWidth * scale
-  const visibleHeight = shellHeight * scale
-  const shellStyle =
-    kind === 'phone'
-      ? 'rounded-[2.7rem] bg-[#24282a] shadow-[inset_0_0_0_1px_rgb(255_255_255/16%),0_18px_36px_rgb(20_24_26/25%)]'
-      : kind === 'tablet'
-        ? 'rounded-[2rem] bg-[#34393b] shadow-[inset_0_0_0_1px_rgb(255_255_255/14%),0_18px_36px_rgb(20_24_26/22%)]'
-        : 'rounded-t-xl bg-[#34393b] shadow-[inset_0_0_0_1px_rgb(255_255_255/14%),0_18px_36px_rgb(20_24_26/22%)]'
-  const screenStyle =
-    kind === 'phone'
-      ? 'rounded-[2.1rem]'
-      : kind === 'tablet'
-        ? 'rounded-[1.35rem]'
-        : 'rounded-t-md'
-
-  return (
-    <div
-      className="relative mx-auto"
-      style={{ width: visibleWidth, height: visibleHeight }}
-    >
-      <div
-        className={`absolute left-0 top-0 origin-top-left ${shellStyle}`}
-        style={{
-          width: shellWidth,
-          height: height + bezel * 2,
-          padding: bezel,
-          transform: `scale(${scale})`,
-        }}
-      >
-        <div
-          className={`relative h-full w-full overflow-hidden bg-black ${screenStyle}`}
-          style={{ width, height }}
-        >
-          {kind === 'phone' ? (
-            <>
-              <span className="pointer-events-none absolute left-1/2 top-2 z-10 h-1.5 w-12 -translate-x-1/2 rounded-full bg-[#151719]" />
-              <span className="pointer-events-none absolute bottom-2 left-1/2 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-black/45" />
-            </>
-          ) : kind === 'tablet' ? (
-            <span className="pointer-events-none absolute left-1/2 top-1.5 z-10 size-1.5 -translate-x-1/2 rounded-full bg-[#25292b]" />
-          ) : null}
-          {children}
-        </div>
-      </div>
-      {kind === 'laptop' ? (
-        <div
-          className="absolute left-1/2 rounded-b-[0.7rem] bg-[#aeb4b7] shadow-[0_6px_12px_rgb(20_24_26/18%)]"
-          style={{
-            top: (height + bezel * 2) * scale,
-            width: (width + 32) * scale,
-            height: base * scale,
-            transform: 'translateX(-50%) perspective(100px) rotateX(2deg)',
-          }}
-        />
-      ) : null}
-    </div>
-  )
-}
-
 function ShapeCatalogGrid({
   options,
   fill,
@@ -474,8 +407,67 @@ function ShapeCatalogGrid({
   )
 }
 
+function DeviceFrameCatalog({ onAdd }: { onAdd: (device: DeviceFrameId) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {FRAME_CHOICES.map(({ id, label }) => (
+        <Button
+          key={id}
+          type="button"
+          variant="ghost"
+          className="h-32 flex-col gap-2 border border-border p-2 text-xs"
+          aria-label={`Add ${label} frame`}
+          onClick={() => onAdd(id)}
+        >
+          <span className="grid h-22 w-full place-items-center overflow-hidden rounded-md bg-surface-muted">
+            <DeviceFrameArtwork
+              device={id}
+              part="preview"
+              className="h-[86%] w-[86%]"
+              preserveAspectRatio="xMidYMid meet"
+            />
+          </span>
+          {label}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 type ShapePreset = ShapeGeometry
-type ShapeCategory = 'Essential' | 'Lines' | 'Sticky notes' | 'Buttons' | 'Process'
+type ShapeCategory =
+  | 'Essential'
+  | 'Frames'
+  | 'Lines'
+  | 'Sticky notes'
+  | 'Buttons'
+  | 'Process'
+
+const SHAPE_CATEGORIES: readonly ShapeCategory[] = [
+  'Essential',
+  'Frames',
+  'Lines',
+  'Sticky notes',
+  'Buttons',
+  'Process',
+]
+
+const FRAME_CHOICES: readonly { id: DeviceFrameId; label: string }[] = [
+  { id: 'iphone-17', label: 'iPhone 17' },
+  { id: 'galaxy-s25', label: 'Galaxy S25' },
+  { id: 'ipad-pro', label: 'iPad Pro' },
+  { id: 'macbook-pro', label: 'MacBook Pro' },
+]
+
+function responsiveFrameForWidth(width: number): DeviceFrameId {
+  if (width <= 480) return 'galaxy-s25'
+  if (width <= 800) return 'ipad-pro'
+  return 'macbook-pro'
+}
+
+function responsiveWidthForViewport(viewport: ResponsiveViewport) {
+  return viewport === 'mobile' ? 360 : viewport === 'tablet' ? 768 : 1024
+}
 
 /** The right-hand rail: clicking the open tab hides its panel. */
 /** A panel tab (size-10, 40 px) plus the 4 px gap to the next. */
@@ -702,7 +694,6 @@ export function WorkspaceEditor({
   const selectNode = useWorkspaceStore((state) => state.selectNode)
   const selectNodes = useWorkspaceStore((state) => state.selectNodes)
   const setActiveGroupPath = useWorkspaceStore((state) => state.setActiveGroupPath)
-  const enterGroup = useWorkspaceStore((state) => state.enterGroup)
   const exitGroup = useWorkspaceStore((state) => state.exitGroup)
   const togglePanel = useWorkspaceStore((state) => state.togglePanel)
   const setActivePanel = useWorkspaceStore((state) => state.setActivePanel)
@@ -735,6 +726,9 @@ export function WorkspaceEditor({
     string | null
   >(null)
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false)
+  const [pendingFrameImageReplacementId, setPendingFrameImageReplacementId] = useState<
+    string | null
+  >(null)
   const [chartPickerOpen, setChartPickerOpen] = useState(false)
   const [tablePickerOpen, setTablePickerOpen] = useState(false)
   /** The Fill image whose picture is being positioned in its frame (ADR 0022). */
@@ -759,12 +753,17 @@ export function WorkspaceEditor({
   const [timelineMaximized, setTimelineMaximized] = useState(false)
   const [shapeFill, setShapeFill] = useState<string>(SHAPE_COLORS[1].value)
   const [shapeCategory, setShapeCategory] = useState<ShapeCategory>('Essential')
+  const [shapeCategoryDirection, setShapeCategoryDirection] = useState<
+    'forward' | 'backward'
+  >('forward')
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [chartDataOpen, setChartDataOpen] = useState(false)
   const [chartDataController] = useState(createResizableController)
   const [responsivePreviewWidth, setResponsivePreviewWidth] = useState<number | null>(
     null,
   )
+  const [responsivePreviewDevice, setResponsivePreviewDevice] =
+    useState<DeviceFrameId | null>(null)
   useEffect(() => setTitleDraft(document.title), [document.title])
   useEffect(() => {
     try {
@@ -788,20 +787,11 @@ export function WorkspaceEditor({
         : null,
     [responsivePreviewWidth, slide],
   )
-  const responsiveDeviceKind: ResponsiveDeviceKind | null =
-    responsivePreviewWidth === null
+  const responsiveFrame =
+    responsivePreviewDevice ??
+    (responsivePreviewWidth === null
       ? null
-      : responsivePreviewWidth <= 480
-        ? 'phone'
-        : responsivePreviewWidth <= 800
-          ? 'tablet'
-          : 'laptop'
-  const responsiveDeviceLabel =
-    responsiveDeviceKind === 'phone'
-      ? 'Phone'
-      : responsiveDeviceKind === 'tablet'
-        ? 'Tablet'
-        : 'Laptop'
+      : responsiveFrameForWidth(responsivePreviewWidth))
   const presentSlide = document.slides.findIndex((item) => item.id === slide.id) + 1
   const previewFrame = useCanvasPreview(slide)
   const hasAnimationTimeline = useMemo(
@@ -825,11 +815,27 @@ export function WorkspaceEditor({
     : undefined
   const activeGroup =
     activeGroupEntry?.node.type === 'group' ? activeGroupEntry.node : undefined
-  const nodes = activeGroup?.children ?? slide.root
   const selectedEntry = selectedNodeId
     ? findNode(slide.root, selectedNodeId)
     : undefined
   const selectedNode = selectedEntry?.node
+  const selectedFrameGroup =
+    selectedNode?.type === 'group' && selectedNode.frame
+      ? selectedNode
+      : selectedEntry?.parents.at(-1)?.frame
+        ? selectedEntry.parents.at(-1)
+        : undefined
+  const selectedFrameImage = selectedFrameGroup?.children.find(
+    (child): child is ImageNode => child.type === 'image',
+  )
+  const insertionGroupId = activeGroupId ?? selectedFrameGroup?.id
+  const insertionGroupEntry = insertionGroupId
+    ? findNode(slide.root, insertionGroupId)
+    : undefined
+  const insertionGroup =
+    insertionGroupEntry?.node.type === 'group' ? insertionGroupEntry.node : undefined
+  const nodes = activeGroup?.children ?? slide.root
+  const insertionNodes = insertionGroup?.children ?? nodes
   const chartDockPresence = useDockPresence(
     chartDataOpen && selectedNode?.type === 'chart',
   )
@@ -1250,11 +1256,22 @@ export function WorkspaceEditor({
   const { importFiles, insertAsset } = useImageInsertion({
     documentRef,
     slideId: slide.id,
-    activeGroupId,
+    activeGroupId: insertionGroupId,
     slideSize: document.format,
     commitDocument,
     selectNodes: (ids) => {
-      selectNodes(ids)
+      const target = insertionGroupId
+        ? findNode(slide.root, insertionGroupId)
+        : undefined
+      const insertedIntoClosedFrame =
+        target?.node.type === 'group' &&
+        !!target.node.frame &&
+        !activeGroupPath.includes(target.node.id)
+      if (insertedIntoClosedFrame) {
+        selectNodes([target.node.id])
+      } else {
+        selectNodes(ids)
+      }
       settleIn(ids)
       focusCanvasSoon()
     },
@@ -1588,6 +1605,7 @@ export function WorkspaceEditor({
     nodeId: string
     handle: FrameHandle
     frame: RotatedFrame
+    lockAspect: boolean
   } | null>(null)
   const [rotationBadge, setRotationBadge] = useState<{
     angle: number
@@ -2305,10 +2323,10 @@ export function WorkspaceEditor({
     (groupId: string) => {
       const entry = findNode(slide.root, groupId)
       if (!entry || entry.node.type !== 'group' || isEffectivelyLocked(entry)) return
-      enterGroup(groupId)
+      setActiveGroupPath([...entry.parents.map((parent) => parent.id), groupId])
       setExpandedGroups((expanded) => [...new Set([...expanded, groupId])])
     },
-    [enterGroup, slide.root],
+    [setActiveGroupPath, slide.root],
   )
 
   /**
@@ -2622,14 +2640,27 @@ export function WorkspaceEditor({
     },
   )
 
-  const entries = useMemo(
+  const entries = useMemo(() => {
+    const activeFrameEntries = activeGroupPath.flatMap((groupId) => {
+      const entry = findNode(slide.root, groupId)
+      return entry?.node.type === 'group' && entry.node.frame ? [entry] : []
+    })
+    const currentLevelEntries = nodes
+      .map((node) => findNode(slide.root, node.id))
+      .filter((entry): entry is NonNullable<typeof entry> => !!entry)
+    return [...activeFrameEntries, ...currentLevelEntries]
+  }, [activeGroupPath, nodes, slide.root])
+  const visibleEntries = useMemo(
     () =>
-      nodes
-        .map((node) => findNode(slide.root, node.id))
-        .filter((entry): entry is NonNullable<typeof entry> => !!entry),
-    [nodes, slide.root],
+      entries
+        .filter(isEffectivelyVisible)
+        .filter((entry) =>
+          entry.parents
+            .filter((parent) => parent.frame)
+            .every((parent) => activeGroupPath.includes(parent.id)),
+        ),
+    [activeGroupPath, entries],
   )
-  const visibleEntries = useMemo(() => entries.filter(isEffectivelyVisible), [entries])
   const boxes = useMemo(() => {
     const result = Object.fromEntries(
       visibleEntries.map((entry) => [entry.node.id, worldFrame(entry)]),
@@ -2648,6 +2679,13 @@ export function WorkspaceEditor({
   }, [selectionEntries, slide.root, visibleEntries])
   const lockedIds = useMemo(
     () => visibleEntries.filter(isEffectivelyLocked).map((entry) => entry.node.id),
+    [visibleEntries],
+  )
+  const aspectRatioLockedIds = useMemo(
+    () =>
+      visibleEntries
+        .filter((entry) => entry.node.type === 'group' && !!entry.node.frame)
+        .map((entry) => entry.node.id),
     [visibleEntries],
   )
   const layerItems = useMemo(() => createLayerItems(slide.root), [slide.root])
@@ -2828,7 +2866,7 @@ export function WorkspaceEditor({
               height: textPreset.height,
               rotation: 0,
               opacity: 1,
-              zIndex: nodes.length,
+              zIndex: insertionNodes.length,
             },
             typography: {
               fontFamily:
@@ -2874,7 +2912,7 @@ export function WorkspaceEditor({
                 height: 180,
                 rotation: 0,
                 opacity: 1,
-                zIndex: nodes.length,
+                zIndex: insertionNodes.length,
               },
             }
           : {
@@ -2900,7 +2938,7 @@ export function WorkspaceEditor({
                 height: shapeSize.height,
                 rotation: 0,
                 opacity: 1,
-                zIndex: nodes.length,
+                zIndex: insertionNodes.length,
               },
               style: {
                 ...(options.shape === 'line'
@@ -2920,8 +2958,8 @@ export function WorkspaceEditor({
             }
 
     commitDocument((current) => {
-      if (activeGroupId) {
-        return updateNodeDeep(current, activeGroupId, (group) =>
+      if (insertionGroupId) {
+        return updateNodeDeep(current, insertionGroupId, (group) =>
           group.type === 'group'
             ? normalizeGroup({ ...group, children: [...group.children, node] })
             : group,
@@ -2940,6 +2978,67 @@ export function WorkspaceEditor({
     focusCanvasSoon()
   }
 
+  const addDeviceFrame = (device: DeviceFrameId) => {
+    const spec = deviceFrameSpec(device)
+    const id = crypto.randomUUID()
+    const parent = activeGroup?.frame ? undefined : activeGroup
+    const siblings = parent?.children ?? slide.root
+    const siblingFrames = siblings.filter(
+      (node) => node.type === 'group' && node.frame,
+    ).length
+    const availableWidth = parent?.transform.width ?? document.format.width
+    const availableHeight = parent?.transform.height ?? document.format.height
+    const initialScale = Math.min(
+      1,
+      Math.max(0.1, (availableWidth - 48) / spec.width),
+      Math.max(0.1, (availableHeight - 48) / spec.height),
+    )
+    const frameWidth = spec.width * initialScale
+    const frameHeight = spec.height * initialScale
+    const stackOffset = Math.min(28, siblingFrames * 18)
+    const frame: GroupNode = {
+      id,
+      type: 'group',
+      name: `${spec.name} frame`,
+      visible: true,
+      locked: false,
+      frame: { device },
+      transform: {
+        x: Math.max(0, (availableWidth - frameWidth) / 2 + stackOffset),
+        y: Math.max(0, (availableHeight - frameHeight) / 2 + stackOffset),
+        width: frameWidth,
+        height: frameHeight,
+        rotation: 0,
+        opacity: 1,
+        zIndex:
+          siblings.reduce(
+            (highest, node) => Math.max(highest, node.transform.zIndex),
+            -1,
+          ) + 1,
+      },
+      children: [],
+    }
+    commitDocument((current) => {
+      if (activeGroupId && !activeGroup?.frame) {
+        return updateNodeDeep(current, activeGroupId, (group) =>
+          group.type === 'group'
+            ? normalizeGroup({ ...group, children: [...group.children, frame] })
+            : group,
+        )
+      }
+      return {
+        ...current,
+        slides: current.slides.map((item) =>
+          item.id === slide.id ? { ...item, root: [...item.root, frame] } : item,
+        ),
+      }
+    })
+    selectNode(id)
+    settleIn([id])
+    setShapePickerOpen(false)
+    focusCanvasSoon()
+  }
+
   const placeTextAtClientPoint = (clientX: number, clientY: number) => {
     const world = canvasWorldRef.current
     const bounds = world?.getBoundingClientRect()
@@ -2948,7 +3047,7 @@ export function WorkspaceEditor({
       x: ((clientX - bounds.left) / bounds.width) * page.width,
       y: ((clientY - bounds.top) / bounds.height) * page.height,
     }
-    const groupEntry = activeGroupId ? findNode(slide.root, activeGroupId) : null
+    const groupEntry = insertionGroupId ? findNode(slide.root, insertionGroupId) : null
     const point =
       groupEntry?.node.type === 'group'
         ? applyToPoint(invert(worldMatrix(groupEntry)), worldPoint)
@@ -2994,12 +3093,12 @@ export function WorkspaceEditor({
         height: 330,
         rotation: 0,
         opacity: 1,
-        zIndex: nodes.length,
+        zIndex: insertionNodes.length,
       },
     }
     commitDocument((current) => {
-      if (activeGroupId) {
-        return updateNodeDeep(current, activeGroupId, (group) =>
+      if (insertionGroupId) {
+        return updateNodeDeep(current, insertionGroupId, (group) =>
           group.type === 'group'
             ? normalizeGroup({ ...group, children: [...group.children, node] })
             : group,
@@ -3035,12 +3134,12 @@ export function WorkspaceEditor({
         height,
         rotation: 0,
         opacity: 1,
-        zIndex: nodes.length,
+        zIndex: insertionNodes.length,
       },
     }
     commitDocument((current) => {
-      if (activeGroupId) {
-        return updateNodeDeep(current, activeGroupId, (group) =>
+      if (insertionGroupId) {
+        return updateNodeDeep(current, insertionGroupId, (group) =>
           group.type === 'group'
             ? normalizeGroup({ ...group, children: [...group.children, node] })
             : group,
@@ -3306,6 +3405,7 @@ export function WorkspaceEditor({
         height: entry.node.transform.height,
         rotation: parentRotation(entry) + entry.node.transform.rotation,
       },
+      lockAspect: entry.node.type === 'group' && !!entry.node.frame,
     }
   }
 
@@ -3321,7 +3421,7 @@ export function WorkspaceEditor({
       gesture.frame,
       gesture.handle,
       { x: delta.x / zoom, y: delta.y / zoom },
-      modifiers,
+      { ...modifiers, lockAspect: modifiers.lockAspect || gesture.lockAspect },
     )
     commitEdit((current) => {
       const root = current.slides.find((item) => item.id === slide.id)?.root
@@ -3670,13 +3770,35 @@ export function WorkspaceEditor({
           <TextStylePicker onSelect={(textPreset) => addNode('text', { textPreset })} />
           <MediaPicker
             open={mediaPickerOpen}
-            onOpenChange={setMediaPickerOpen}
-            onSelectAsset={(asset) =>
+            onOpenChange={(open) => {
+              setMediaPickerOpen(open)
+              if (!open) setPendingFrameImageReplacementId(null)
+            }}
+            onSelectAsset={(asset) => {
+              if (pendingFrameImageReplacementId) {
+                commitDocument((current) =>
+                  updateNodeDeep(current, pendingFrameImageReplacementId, (node) =>
+                    node.type === 'image'
+                      ? {
+                          ...node,
+                          name: asset.name,
+                          assetId: asset.assetId,
+                          natural: { width: asset.width, height: asset.height },
+                          alt: asset.alt ?? '',
+                          illustration: asset.illustration,
+                          icon: asset.icon,
+                        }
+                      : node,
+                  ),
+                )
+                setPendingFrameImageReplacementId(null)
+                return
+              }
               insertAsset({
                 ...asset,
                 natural: { width: asset.width, height: asset.height },
               })
-            }
+            }}
             imageNames={imageNames}
           />
           <Popover open={shapePickerOpen} onOpenChange={setShapePickerOpen}>
@@ -3706,281 +3828,303 @@ export function WorkspaceEditor({
               <PopoverTitle className="sr-only">Add to slide</PopoverTitle>
               <div className="grid min-h-82.5 grid-cols-[142px_1fr]">
                 <div className="space-y-1 border-r border-border p-3">
-                  {(
-                    [
-                      'Essential',
-                      'Lines',
-                      'Sticky notes',
-                      'Buttons',
-                      'Process',
-                    ] as const
-                  ).map((category) => (
+                  {SHAPE_CATEGORIES.map((category) => (
                     <Button
                       key={category}
                       type="button"
                       variant={shapeCategory === category ? 'default' : 'ghost'}
                       className="h-auto min-h-9 w-full justify-start whitespace-normal px-3 py-2 text-left text-xs leading-tight"
                       aria-pressed={shapeCategory === category}
-                      onClick={() => setShapeCategory(category)}
+                      onClick={() => {
+                        if (category !== shapeCategory) {
+                          setShapeCategoryDirection(
+                            SHAPE_CATEGORIES.indexOf(category) >
+                              SHAPE_CATEGORIES.indexOf(shapeCategory)
+                              ? 'forward'
+                              : 'backward',
+                          )
+                        }
+                        setShapeCategory(category)
+                      }}
                     >
                       {category}
                     </Button>
                   ))}
                 </div>
 
-                <div className="max-h-110 space-y-4 overflow-y-auto p-4">
-                  {shapeCategory === 'Essential' ? (
-                    <>
-                      <p className="text-xs font-medium text-foreground-muted">
-                        Filled shapes
-                      </p>
-                      <ShapeCatalogGrid
-                        options={SHAPE_OPTIONS.map((option) => ({
-                          ...option,
-                          label:
-                            option.kind === 'rounded-rectangle'
-                              ? 'Rounded'
-                              : option.label.replace('Circle / oval', 'Circle'),
-                        }))}
-                        fill={shapeFill}
-                        outlined={false}
-                        onAdd={(kind, outline, name) => {
-                          addNode('shape', {
-                            shape: kind,
-                            name,
-                            fill: shapeFill,
-                            outline,
-                          })
-                          setShapePickerOpen(false)
-                        }}
-                      />
-                      <p className="pt-1 text-xs font-medium text-foreground-muted">
-                        Outline
-                      </p>
-                      <ShapeCatalogGrid
-                        options={SHAPE_OPTIONS.map((option) => ({
-                          ...option,
-                          label:
-                            option.kind === 'rounded-rectangle'
-                              ? 'Rounded'
-                              : option.label.replace('Circle / oval', 'Circle'),
-                        }))}
-                        fill={shapeFill}
-                        outlined
-                        onAdd={(kind, _outline, name) => {
-                          addNode('shape', {
-                            shape: kind,
-                            name,
-                            fill: shapeFill,
-                            outline: true,
-                          })
-                          setShapePickerOpen(false)
-                        }}
-                      />
-                      <div className="flex items-center justify-between border-t border-border pt-3">
-                        <span className="text-xs text-foreground-muted">Color</span>
-                        <div className="flex gap-1.5">
-                          {SHAPE_COLORS.slice(0, 4).map((color) => (
+                <DirectionalPresence
+                  viewKey={shapeCategory}
+                  direction={shapeCategoryDirection}
+                  axis="vertical"
+                  className="h-110 max-h-full overflow-hidden"
+                >
+                  <div className="h-full space-y-4 overflow-y-auto p-4">
+                    {shapeCategory === 'Essential' ? (
+                      <>
+                        <p className="text-xs font-medium text-foreground-muted">
+                          Filled shapes
+                        </p>
+                        <ShapeCatalogGrid
+                          options={SHAPE_OPTIONS.map((option) => ({
+                            ...option,
+                            label:
+                              option.kind === 'rounded-rectangle'
+                                ? 'Rounded'
+                                : option.label.replace('Circle / oval', 'Circle'),
+                          }))}
+                          fill={shapeFill}
+                          outlined={false}
+                          onAdd={(kind, outline, name) => {
+                            addNode('shape', {
+                              shape: kind,
+                              name,
+                              fill: shapeFill,
+                              outline,
+                            })
+                            setShapePickerOpen(false)
+                          }}
+                        />
+                        <p className="pt-1 text-xs font-medium text-foreground-muted">
+                          Outline
+                        </p>
+                        <ShapeCatalogGrid
+                          options={SHAPE_OPTIONS.map((option) => ({
+                            ...option,
+                            label:
+                              option.kind === 'rounded-rectangle'
+                                ? 'Rounded'
+                                : option.label.replace('Circle / oval', 'Circle'),
+                          }))}
+                          fill={shapeFill}
+                          outlined
+                          onAdd={(kind, _outline, name) => {
+                            addNode('shape', {
+                              shape: kind,
+                              name,
+                              fill: shapeFill,
+                              outline: true,
+                            })
+                            setShapePickerOpen(false)
+                          }}
+                        />
+                        <div className="flex items-center justify-between border-t border-border pt-3">
+                          <span className="text-xs text-foreground-muted">Color</span>
+                          <div className="flex gap-1.5">
+                            {SHAPE_COLORS.slice(0, 4).map((color) => (
+                              <Button
+                                key={color.value}
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={color.name}
+                                aria-pressed={shapeFill === color.value}
+                                onClick={() => setShapeFill(color.value)}
+                                className={`size-6 rounded-full border p-0 ${shapeFill === color.value ? 'ring-2 ring-accent ring-offset-1' : ''}`}
+                                style={{ background: color.value }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    ) : null}
+
+                    {shapeCategory === 'Frames' ? (
+                      <>
+                        <p className="text-xs font-medium text-foreground-muted">
+                          Device frames
+                        </p>
+                        <p className="text-[10px] text-foreground-muted">
+                          Add a device with an editable screen. Select it and choose
+                          Media to fill the screen.
+                        </p>
+                        <DeviceFrameCatalog onAdd={addDeviceFrame} />
+                      </>
+                    ) : null}
+
+                    {shapeCategory === 'Buttons' ? (
+                      <>
+                        <p className="text-xs font-medium text-foreground-muted">
+                          Buttons and labels
+                        </p>
+                        <p className="text-[10px] text-foreground-muted">
+                          Add text separately, then group it with the shape.
+                        </p>
+                        <ShapeCatalogGrid
+                          options={BUTTON_SHAPES}
+                          fill={shapeFill}
+                          outlined={false}
+                          columns={3}
+                          large
+                          onAdd={(kind, outline, name) => {
+                            addNode('shape', {
+                              shape: kind,
+                              name,
+                              fill: shapeFill,
+                              outline,
+                            })
+                            setShapePickerOpen(false)
+                          }}
+                        />
+                        <p className="pt-1 text-xs font-medium text-foreground-muted">
+                          Outline
+                        </p>
+                        <ShapeCatalogGrid
+                          options={BUTTON_SHAPES}
+                          fill={shapeFill}
+                          outlined
+                          columns={3}
+                          large
+                          onAdd={(kind, _outline, name) => {
+                            addNode('shape', {
+                              shape: kind,
+                              name,
+                              fill: shapeFill,
+                              outline: true,
+                            })
+                            setShapePickerOpen(false)
+                          }}
+                        />
+                      </>
+                    ) : null}
+
+                    {shapeCategory === 'Process' ? (
+                      <>
+                        <p className="text-xs font-medium text-foreground-muted">
+                          Process shapes
+                        </p>
+                        <ShapeCatalogGrid
+                          options={PROCESS_SHAPES}
+                          fill={shapeFill}
+                          outlined={false}
+                          columns={5}
+                          onAdd={(kind, outline) => {
+                            addNode('shape', { shape: kind, fill: shapeFill, outline })
+                            setShapePickerOpen(false)
+                          }}
+                        />
+                        <p className="pt-1 text-xs font-medium text-foreground-muted">
+                          Outline
+                        </p>
+                        <ShapeCatalogGrid
+                          options={PROCESS_SHAPES}
+                          fill={shapeFill}
+                          outlined
+                          columns={5}
+                          onAdd={(kind) => {
+                            addNode('shape', {
+                              shape: kind,
+                              fill: shapeFill,
+                              outline: true,
+                            })
+                            setShapePickerOpen(false)
+                          }}
+                        />
+                      </>
+                    ) : null}
+
+                    {shapeCategory === 'Lines' ? (
+                      <>
+                        <p className="text-xs font-medium text-foreground-muted">
+                          Lines and arrows
+                        </p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {(
+                            [
+                              {
+                                label: 'Line',
+                                start: 'none',
+                                end: 'none',
+                                style: 'solid',
+                              },
+                              {
+                                label: 'Arrow',
+                                start: 'none',
+                                end: 'arrow',
+                                style: 'solid',
+                              },
+                              {
+                                label: 'Double arrow',
+                                start: 'arrow',
+                                end: 'arrow',
+                                style: 'solid',
+                              },
+                              {
+                                label: 'Dashed line',
+                                start: 'none',
+                                end: 'none',
+                                style: 'dashed',
+                              },
+                              {
+                                label: 'Dotted arrow',
+                                start: 'none',
+                                end: 'arrow',
+                                style: 'dotted',
+                              },
+                              {
+                                label: 'Circle end',
+                                start: 'circle',
+                                end: 'arrow',
+                                style: 'solid',
+                              },
+                            ] as const
+                          ).map((line) => (
+                            <Button
+                              key={line.label}
+                              type="button"
+                              variant="ghost"
+                              className="h-16 flex-col gap-2 border border-border text-[10px]"
+                              onClick={() => {
+                                addNode('shape', {
+                                  shape: 'line',
+                                  fill: '#3f4350',
+                                  lineStyle: line.style,
+                                  startMarker: line.start,
+                                  endMarker: line.end,
+                                })
+                                setShapePickerOpen(false)
+                              }}
+                            >
+                              <LinePreview
+                                start={line.start}
+                                end={line.end}
+                                lineStyle={line.style}
+                              />
+                              {line.label}
+                            </Button>
+                          ))}
+                        </div>
+                      </>
+                    ) : null}
+
+                    {shapeCategory === 'Sticky notes' ? (
+                      <>
+                        <p className="text-xs font-medium text-foreground-muted">
+                          Pick a color
+                        </p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {SHAPE_COLORS.slice(4).map((color) => (
                             <Button
                               key={color.value}
                               type="button"
                               variant="ghost"
-                              size="icon"
-                              aria-label={color.name}
-                              aria-pressed={shapeFill === color.value}
-                              onClick={() => setShapeFill(color.value)}
-                              className={`size-6 rounded-full border p-0 ${shapeFill === color.value ? 'ring-2 ring-accent ring-offset-1' : ''}`}
+                              className="h-20 flex-col items-start justify-start gap-2 border border-border p-3 text-[10px] text-[#282925] hover:text-[#282925]"
                               style={{ background: color.value }}
-                            />
+                              onClick={() => {
+                                addNode('sticky', { fill: color.value })
+                                setShapePickerOpen(false)
+                              }}
+                            >
+                              <span className="text-[9px] text-black/65">
+                                Add a note…
+                              </span>
+                              {color.name}
+                            </Button>
                           ))}
                         </div>
-                      </div>
-                    </>
-                  ) : null}
-
-                  {shapeCategory === 'Buttons' ? (
-                    <>
-                      <p className="text-xs font-medium text-foreground-muted">
-                        Buttons and labels
-                      </p>
-                      <p className="text-[10px] text-foreground-muted">
-                        Add text separately, then group it with the shape.
-                      </p>
-                      <ShapeCatalogGrid
-                        options={BUTTON_SHAPES}
-                        fill={shapeFill}
-                        outlined={false}
-                        columns={3}
-                        large
-                        onAdd={(kind, outline, name) => {
-                          addNode('shape', {
-                            shape: kind,
-                            name,
-                            fill: shapeFill,
-                            outline,
-                          })
-                          setShapePickerOpen(false)
-                        }}
-                      />
-                      <p className="pt-1 text-xs font-medium text-foreground-muted">
-                        Outline
-                      </p>
-                      <ShapeCatalogGrid
-                        options={BUTTON_SHAPES}
-                        fill={shapeFill}
-                        outlined
-                        columns={3}
-                        large
-                        onAdd={(kind, _outline, name) => {
-                          addNode('shape', {
-                            shape: kind,
-                            name,
-                            fill: shapeFill,
-                            outline: true,
-                          })
-                          setShapePickerOpen(false)
-                        }}
-                      />
-                    </>
-                  ) : null}
-
-                  {shapeCategory === 'Process' ? (
-                    <>
-                      <p className="text-xs font-medium text-foreground-muted">
-                        Process shapes
-                      </p>
-                      <ShapeCatalogGrid
-                        options={PROCESS_SHAPES}
-                        fill={shapeFill}
-                        outlined={false}
-                        columns={5}
-                        onAdd={(kind, outline) => {
-                          addNode('shape', { shape: kind, fill: shapeFill, outline })
-                          setShapePickerOpen(false)
-                        }}
-                      />
-                      <p className="pt-1 text-xs font-medium text-foreground-muted">
-                        Outline
-                      </p>
-                      <ShapeCatalogGrid
-                        options={PROCESS_SHAPES}
-                        fill={shapeFill}
-                        outlined
-                        columns={5}
-                        onAdd={(kind) => {
-                          addNode('shape', {
-                            shape: kind,
-                            fill: shapeFill,
-                            outline: true,
-                          })
-                          setShapePickerOpen(false)
-                        }}
-                      />
-                    </>
-                  ) : null}
-
-                  {shapeCategory === 'Lines' ? (
-                    <>
-                      <p className="text-xs font-medium text-foreground-muted">
-                        Lines and arrows
-                      </p>
-                      <div className="grid grid-cols-3 gap-2">
-                        {(
-                          [
-                            {
-                              label: 'Line',
-                              start: 'none',
-                              end: 'none',
-                              style: 'solid',
-                            },
-                            {
-                              label: 'Arrow',
-                              start: 'none',
-                              end: 'arrow',
-                              style: 'solid',
-                            },
-                            {
-                              label: 'Double arrow',
-                              start: 'arrow',
-                              end: 'arrow',
-                              style: 'solid',
-                            },
-                            {
-                              label: 'Dashed line',
-                              start: 'none',
-                              end: 'none',
-                              style: 'dashed',
-                            },
-                            {
-                              label: 'Dotted arrow',
-                              start: 'none',
-                              end: 'arrow',
-                              style: 'dotted',
-                            },
-                            {
-                              label: 'Circle end',
-                              start: 'circle',
-                              end: 'arrow',
-                              style: 'solid',
-                            },
-                          ] as const
-                        ).map((line) => (
-                          <Button
-                            key={line.label}
-                            type="button"
-                            variant="ghost"
-                            className="h-16 flex-col gap-2 border border-border text-[10px]"
-                            onClick={() => {
-                              addNode('shape', {
-                                shape: 'line',
-                                fill: '#3f4350',
-                                lineStyle: line.style,
-                                startMarker: line.start,
-                                endMarker: line.end,
-                              })
-                              setShapePickerOpen(false)
-                            }}
-                          >
-                            <LinePreview
-                              start={line.start}
-                              end={line.end}
-                              lineStyle={line.style}
-                            />
-                            {line.label}
-                          </Button>
-                        ))}
-                      </div>
-                    </>
-                  ) : null}
-
-                  {shapeCategory === 'Sticky notes' ? (
-                    <>
-                      <p className="text-xs font-medium text-foreground-muted">
-                        Pick a color
-                      </p>
-                      <div className="grid grid-cols-3 gap-2">
-                        {SHAPE_COLORS.slice(4).map((color) => (
-                          <Button
-                            key={color.value}
-                            type="button"
-                            variant="ghost"
-                            className="h-20 flex-col items-start justify-start gap-2 border border-border p-3 text-[10px] text-[#282925] hover:text-[#282925]"
-                            style={{ background: color.value }}
-                            onClick={() => {
-                              addNode('sticky', { fill: color.value })
-                              setShapePickerOpen(false)
-                            }}
-                          >
-                            <span className="text-[9px] text-black/65">
-                              Add a note…
-                            </span>
-                            {color.name}
-                          </Button>
-                        ))}
-                      </div>
-                    </>
-                  ) : null}
-                </div>
+                      </>
+                    ) : null}
+                  </div>
+                </DirectionalPresence>
               </div>
             </PopoverContent>
           </Popover>
@@ -4157,6 +4301,7 @@ export function WorkspaceEditor({
                         boxes={boxes}
                         selectedIds={selectedNodeIds}
                         lockedIds={lockedIds}
+                        aspectRatioLockedIds={aspectRatioLockedIds}
                         onSelectedIdsChange={selectNodes}
                         onAltDrag={handleAltDrag}
                         viewport={viewport}
@@ -4281,6 +4426,18 @@ export function WorkspaceEditor({
                                         )
                                         const locked = isEffectivelyLocked(entry)
                                         const bounds = boxes[node.id]!
+                                        const editingFrameContainer =
+                                          node.type === 'group' &&
+                                          !!node.frame &&
+                                          activeGroupPath.includes(node.id)
+                                        const hitLayer = editingFrameContainer
+                                          ? Math.min(
+                                              node.transform.zIndex,
+                                              ...node.children.map(
+                                                (child) => child.transform.zIndex - 1,
+                                              ),
+                                            )
+                                          : node.transform.zIndex
                                         const rotation = [
                                           ...entry.parents.map(
                                             (parent) => parent.transform.rotation,
@@ -4293,7 +4450,7 @@ export function WorkspaceEditor({
                                             key={node.id}
                                             id={node.id}
                                             style={{
-                                              zIndex: node.transform.zIndex,
+                                              zIndex: hitLayer,
                                               background: 'transparent',
                                               rotate: rotation
                                                 ? `${rotation}deg`
@@ -4324,6 +4481,45 @@ export function WorkspaceEditor({
                                               event.stopPropagation()
                                               if (node.type === 'group') {
                                                 enterSelectedGroup(node.id)
+                                                if (node.frame) {
+                                                  const world = canvasWorldRef.current
+                                                  const rect =
+                                                    world?.getBoundingClientRect()
+                                                  const contentId =
+                                                    rect?.width && rect.height
+                                                      ? hitTestNode(
+                                                          slide.root,
+                                                          {
+                                                            x:
+                                                              ((event.clientX -
+                                                                rect.left) /
+                                                                rect.width) *
+                                                              document.format.width,
+                                                            y:
+                                                              ((event.clientY -
+                                                                rect.top) /
+                                                                rect.height) *
+                                                              document.format.height,
+                                                          },
+                                                          [
+                                                            ...entry.parents.map(
+                                                              (parent) => parent.id,
+                                                            ),
+                                                            node.id,
+                                                          ],
+                                                        )
+                                                      : null
+                                                  const content = contentId
+                                                    ? findNode(slide.root, contentId)
+                                                    : undefined
+                                                  if (content?.node.type === 'image') {
+                                                    beginImageCrop(content.node.id)
+                                                  } else if (content) {
+                                                    selectNode(content.node.id)
+                                                  } else {
+                                                    selectNode(node.id)
+                                                  }
+                                                }
                                               } else if (editableTextNode) {
                                                 beginTextEditing(node.id)
                                               } else if (node.type === 'image') {
@@ -4748,90 +4944,24 @@ export function WorkspaceEditor({
                               />
                             </Menu>
                           </div>
-                          {responsivePreview ? (
-                            <section
-                              aria-label={`${responsiveDeviceLabel} responsive slide preview`}
-                              className="absolute left-1/2 top-3 z-50 w-fit max-w-[calc(100%-24px)] -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface shadow-[0_16px_48px_rgba(22,30,28,0.22)]"
+                          {responsivePreview &&
+                          responsivePreviewWidth !== null &&
+                          responsiveFrame ? (
+                            <ResponsivePreviewWindow
+                              device={responsiveFrame}
+                              viewportWidth={responsivePreviewWidth}
+                              contentHeight={responsivePreview.height}
+                              background={cssFill(slide.background)}
+                              boundsWidth={stageSize.width ?? 640}
+                              boundsHeight={stageSize.height ?? 500}
+                              onViewportWidthChange={setResponsivePreviewWidth}
+                              onClose={() => {
+                                setResponsivePreviewWidth(null)
+                                setResponsivePreviewDevice(null)
+                              }}
                             >
-                              <div className="flex h-10 items-center gap-3 border-b border-border px-3">
-                                <span className="text-xs font-medium">
-                                  {responsiveDeviceLabel} preview ·{' '}
-                                  {responsivePreviewWidth}px
-                                </span>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="ml-auto h-7 px-2 text-xs"
-                                  onClick={() => setResponsivePreviewWidth(null)}
-                                >
-                                  Close
-                                </Button>
-                              </div>
-                              <div
-                                className="overflow-auto bg-surface-muted p-3"
-                                style={{
-                                  maxHeight: Math.max(
-                                    160,
-                                    (stageSize.height ?? 500) - 72,
-                                  ),
-                                  maxWidth: Math.max(
-                                    180,
-                                    (stageSize.width ?? 640) - 24,
-                                  ),
-                                }}
-                              >
-                                {(() => {
-                                  const kind = responsiveDeviceKind ?? 'laptop'
-                                  const bezel =
-                                    kind === 'phone' ? 10 : kind === 'tablet' ? 14 : 12
-                                  const minimumHeight =
-                                    kind === 'phone'
-                                      ? 640
-                                      : kind === 'tablet'
-                                        ? 720
-                                        : 560
-                                  const screenHeight = Math.max(
-                                    responsivePreview.height,
-                                    minimumHeight,
-                                  )
-                                  const scale = Math.min(
-                                    1,
-                                    Math.max(
-                                      0.1,
-                                      ((stageSize.width ?? 640) - 48) /
-                                        (responsivePreview.width + bezel * 2),
-                                    ),
-                                  )
-                                  return (
-                                    <ResponsiveDeviceFrame
-                                      kind={kind}
-                                      width={responsivePreview.width}
-                                      height={screenHeight}
-                                      scale={scale}
-                                    >
-                                      <div
-                                        style={{
-                                          width: responsivePreview.width,
-                                          height: screenHeight,
-                                          background: cssFill(slide.background),
-                                          overflow: 'hidden',
-                                        }}
-                                      >
-                                        <div
-                                          style={{
-                                            width: responsivePreview.width,
-                                            height: responsivePreview.height,
-                                          }}
-                                        >
-                                          <DomScene nodes={responsivePreview.root} />
-                                        </div>
-                                      </div>
-                                    </ResponsiveDeviceFrame>
-                                  )
-                                })()}
-                              </div>
-                            </section>
+                              <DomScene nodes={responsivePreview.root} />
+                            </ResponsivePreviewWindow>
                           ) : null}
                         </div>
                         {rotationBadge ? (
@@ -4983,6 +5113,57 @@ export function WorkspaceEditor({
                           />
                         ) : selectedNode ? (
                           <>
+                            <ResponsiveVisibilityControls
+                              node={selectedNode}
+                              responsiveEnabled={!!slide.responsiveLayout}
+                              onChange={(nextNode) => {
+                                const oldHiddenAt =
+                                  selectedNode.layoutItem?.hiddenAt ?? []
+                                const nextHiddenAt = nextNode.layoutItem?.hiddenAt ?? []
+                                const changedViewport = (
+                                  ['mobile', 'tablet', 'desktop'] as const
+                                ).find(
+                                  (viewport) =>
+                                    oldHiddenAt.includes(viewport) !==
+                                    nextHiddenAt.includes(viewport),
+                                )
+                                if (changedViewport) {
+                                  const width =
+                                    responsiveWidthForViewport(changedViewport)
+                                  setResponsivePreviewWidth(width)
+                                  setResponsivePreviewDevice(
+                                    responsiveFrameForWidth(width),
+                                  )
+                                }
+                                commitDocument((current) => {
+                                  const updated = updateNodeDeep(
+                                    current,
+                                    nextNode.id,
+                                    () => nextNode,
+                                  )
+                                  if (slide.responsiveLayout) return updated
+                                  const currentSlide = updated.slides.find(
+                                    (item) => item.id === slide.id,
+                                  )
+                                  const responsiveLayout = currentSlide
+                                    ? createAutoResponsiveLayout(
+                                        currentSlide,
+                                        document.format.width,
+                                      )
+                                    : null
+                                  return responsiveLayout
+                                    ? {
+                                        ...updated,
+                                        slides: updated.slides.map((item) =>
+                                          item.id === slide.id
+                                            ? { ...item, responsiveLayout }
+                                            : item,
+                                        ),
+                                      }
+                                    : updated
+                                })
+                              }}
+                            />
                             <Collapsible
                               open={positionAdvanced}
                               onOpenChange={setPositionAdvanced}
@@ -5083,13 +5264,41 @@ export function WorkspaceEditor({
                             </Collapsible>
 
                             {selectedNode.type === 'group' ? (
-                              <PanelSection title="Group">
-                                <ArrangeControls
-                                  onArrange={arrangeSelectedNode}
-                                  onGroup={groupSelection}
-                                  canGroup={false}
-                                  onUngroup={ungroupSelection}
-                                />
+                              <PanelSection
+                                title={selectedNode.frame ? 'Device frame' : 'Group'}
+                              >
+                                {selectedNode.frame ? (
+                                  <div className="space-y-3">
+                                    <p className={panelStyles.helper}>
+                                      {deviceFrameSpec(selectedNode.frame.device).name}{' '}
+                                      screen contents stay editable and are clipped to
+                                      the display.
+                                    </p>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className="w-full"
+                                      onClick={() => {
+                                        setPendingFrameImageReplacementId(
+                                          selectedFrameImage?.id ?? null,
+                                        )
+                                        setMediaPickerOpen(true)
+                                      }}
+                                    >
+                                      {selectedFrameImage
+                                        ? 'Replace screen image'
+                                        : 'Add screen image'}
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <ArrangeControls
+                                    onArrange={arrangeSelectedNode}
+                                    onGroup={groupSelection}
+                                    canGroup={false}
+                                    onUngroup={ungroupSelection}
+                                  />
+                                )}
                               </PanelSection>
                             ) : null}
 
@@ -5589,10 +5798,13 @@ export function WorkspaceEditor({
                                 previewWidth={responsivePreviewWidth}
                                 autoLayoutAvailable={slide.root.length > 0}
                                 onAutoLayout={() => {
-                                  const responsiveLayout =
-                                    createAutoResponsiveLayout(slide)
+                                  const responsiveLayout = createAutoResponsiveLayout(
+                                    slide,
+                                    document.format.width,
+                                  )
                                   if (!responsiveLayout) return
                                   setResponsivePreviewWidth(360)
+                                  setResponsivePreviewDevice('galaxy-s25')
                                   commitDocument((current) => ({
                                     ...current,
                                     slides: current.slides.map((item) =>
@@ -5603,7 +5815,10 @@ export function WorkspaceEditor({
                                   }))
                                 }}
                                 onChange={(responsiveLayout) => {
-                                  if (!responsiveLayout) setResponsivePreviewWidth(null)
+                                  if (!responsiveLayout) {
+                                    setResponsivePreviewWidth(null)
+                                    setResponsivePreviewDevice(null)
+                                  }
                                   commitDocument((current) => ({
                                     ...current,
                                     slides: current.slides.map((item) =>
@@ -5618,7 +5833,14 @@ export function WorkspaceEditor({
                                     ),
                                   }))
                                 }}
-                                onPreviewChange={setResponsivePreviewWidth}
+                                onPreviewChange={(width) => {
+                                  setResponsivePreviewWidth(width)
+                                  setResponsivePreviewDevice(
+                                    width === null
+                                      ? null
+                                      : responsiveFrameForWidth(width),
+                                  )
+                                }}
                               />
                             </div>
                           </section>

@@ -1,6 +1,7 @@
 import type {
   ResponsiveLayout,
   ResponsiveLayoutBreakpoint,
+  ResponsiveViewport,
   SceneNode,
   Slide,
 } from './index.ts'
@@ -47,12 +48,42 @@ function visualOrder(nodes: readonly SceneNode[]) {
         ) / row.items.length
     } else rows.push({ centerY, items: [node] })
   }
-  return rows.flatMap((row) =>
+  const ordered = rows.flatMap((row) =>
     row.items.sort((a, b) => a.transform.x - b.transform.x).map((node) => node.id),
   )
+  // A tall grouped illustration often overlaps several lines of nearby copy.
+  // Keep it as one item, after that copy, instead of inserting it between the
+  // heading and its supporting text on a narrow screen.
+  for (const group of nodes.filter((node) => node.type === 'group')) {
+    const groupCenterX = group.transform.x + group.transform.width / 2
+    const lastRelatedText = nodes
+      .filter(
+        (node) =>
+          node.type === 'text' &&
+          node.transform.x + node.transform.width / 2 < groupCenterX &&
+          node.transform.y < group.transform.y + group.transform.height &&
+          group.transform.y < node.transform.y + node.transform.height,
+      )
+      .sort((a, b) => ordered.indexOf(a.id) - ordered.indexOf(b.id))
+      .at(-1)
+    if (!lastRelatedText) continue
+    const currentIndex = ordered.indexOf(group.id)
+    const textIndex = ordered.indexOf(lastRelatedText.id)
+    if (currentIndex < 0 || textIndex < currentIndex) continue
+    ordered.splice(currentIndex, 1)
+    ordered.splice(ordered.indexOf(lastRelatedText.id) + 1, 0, group.id)
+  }
+  return ordered
 }
 
-function autoLayoutForNodes(nodes: readonly SceneNode[]): ResponsiveLayout {
+function autoLayoutForNodes(
+  nodes: readonly SceneNode[],
+  sourceWidth?: number,
+): ResponsiveLayout {
+  const referenceWidth =
+    (sourceWidth !== undefined && Number.isFinite(sourceWidth) && sourceWidth > 0
+      ? sourceWidth
+      : Math.max(1, ...nodes.map((node) => node.transform.x + node.transform.width)))
   return {
     type: 'stack',
     direction: 'vertical',
@@ -60,12 +91,84 @@ function autoLayoutForNodes(nodes: readonly SceneNode[]): ResponsiveLayout {
     padding: 20,
     order: visualOrder(nodes),
     autoHeight: true,
+    autoTextScale: true,
+    referenceWidth,
     breakpoints: [{ minWidth: 960, mode: 'authored' }],
   }
 }
 
-export function createAutoResponsiveLayout(slide: Slide): ResponsiveLayout | null {
-  return slide.root.length > 0 ? autoLayoutForNodes(slide.root) : null
+export function createAutoResponsiveLayout(
+  slide: Slide,
+  sourceWidth?: number,
+): ResponsiveLayout | null {
+  return slide.root.length > 0 ? autoLayoutForNodes(slide.root, sourceWidth) : null
+}
+
+export function hasResponsiveBehavior(slide: Slide): boolean {
+  const hasVisibilityRule = (nodes: readonly SceneNode[]): boolean =>
+    nodes.some(
+      (node) =>
+        !!node.layoutItem?.hiddenAt?.length ||
+        (node.type === 'group' && hasVisibilityRule(node.children)),
+    )
+  return !!slide.responsiveLayout || hasVisibilityRule(slide.root)
+}
+
+function viewportForWidth(width: number): ResponsiveViewport {
+  if (width <= 480) return 'mobile'
+  if (width <= 800) return 'tablet'
+  return 'desktop'
+}
+
+function filterNodesForViewport(
+  nodes: readonly SceneNode[],
+  width: number,
+): SceneNode[] {
+  const viewport = viewportForWidth(width)
+  const visible: SceneNode[] = []
+  for (const node of nodes) {
+    if (node.layoutItem?.hiddenAt?.includes(viewport)) continue
+    if (node.type !== 'group') {
+      visible.push(node)
+      continue
+    }
+    const children = filterNodesForViewport(node.children, width)
+    if (children.length > 0 || node.frame) visible.push({ ...node, children })
+  }
+  return visible
+}
+
+function scaledFontSize(size: number, scale: number) {
+  const minimum = size >= 18 ? 14 : size >= 12 ? 12 : size
+  return Math.max(minimum, size * scale)
+}
+
+function scaleTextNode(node: SceneNode, scale: number): SceneNode {
+  if (scale >= 1 || (node.type !== 'text' && node.type !== 'sticky')) return node
+  return {
+    ...node,
+    typography: {
+      ...node.typography,
+      fontSize: scaledFontSize(node.typography.fontSize, scale),
+      letterSpacing: node.typography.letterSpacing * scale,
+    },
+    ...(node.runs
+      ? {
+          runs: node.runs.map((run) => ({
+            ...run,
+            style: {
+              ...run.style,
+              ...(run.style.fontSize !== undefined
+                ? { fontSize: scaledFontSize(run.style.fontSize, scale) }
+                : {}),
+              ...(run.style.letterSpacing !== undefined
+                ? { letterSpacing: run.style.letterSpacing * scale }
+                : {}),
+            },
+          })),
+        }
+      : {}),
+  }
 }
 
 function stackWidths(
@@ -109,21 +212,31 @@ function layoutNodes(
   width: number,
 ): { nodes: SceneNode[]; height: number } {
   const rules = activeRules(layout, width)
+  const visibleNodes = filterNodesForViewport(nodes, width)
   if (rules.mode === 'authored')
-    return { nodes: [...nodes], height: authoredHeight(nodes) }
+    return { nodes: visibleNodes, height: authoredHeight(visibleNodes) }
   const gap = rules.gap ?? layout.gap
   const padding = rules.padding ?? layout.padding ?? 0
   const innerWidth = Math.max(0, width - padding * 2)
   const isGrid = (rules.mode ?? layout.type) === 'grid'
   const explicitOrder = new Map(layout.order?.map((id, index) => [id, index]))
   const orderedNodes = layout.order?.length
-    ? [...nodes].sort((a, b) => {
+    ? [...visibleNodes].sort((a, b) => {
         return (
           (explicitOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
           (explicitOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER)
         )
       })
-    : [...nodes]
+    : visibleNodes
+  const textScale = layout.autoTextScale
+    ? Math.max(
+        0.68,
+        Math.min(
+          1,
+          Math.sqrt(innerWidth / Math.max(1, layout.referenceWidth ?? width)),
+        ),
+      )
+    : 1
   const direction = rules.direction ?? layout.direction ?? 'vertical'
   const columns = isGrid ? Math.max(1, rules.columns ?? layout.columns ?? 2) : 1
   const rows = isGrid ? Math.ceil(orderedNodes.length / columns) : orderedNodes.length
@@ -144,7 +257,7 @@ function layoutNodes(
         ? node.transform.width / node.transform.height
         : undefined)
     let result: SceneNode = {
-      ...node,
+      ...scaleTextNode(node, textScale),
       transform: { ...node.transform, width: itemWidth },
     }
     const childLayout =
@@ -235,10 +348,11 @@ export function resolveResponsiveSlideLayout(
   if (!Number.isFinite(width) || width <= 0)
     throw new RangeError('Viewport width must be positive')
   if (!slide.responsiveLayout) {
+    const root = filterNodesForViewport(slide.root, width)
     return {
       width,
-      height: authoredHeight(slide.root),
-      root: [...slide.root],
+      height: authoredHeight(root),
+      root,
     }
   }
   const result = layoutNodes(slide.root, slide.responsiveLayout, width)
