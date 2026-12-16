@@ -161,7 +161,7 @@ export const SlideRail = memo(function SlideRail({
           onValueChange={reorder}
           aria-label="Slides"
           aria-describedby={helpId}
-          className="min-h-0 flex-1 list-none space-y-2 overflow-y-auto p-3"
+          className="flex min-h-0 flex-1 flex-col gap-2 list-none overflow-y-auto p-3"
         >
           {({ order }: { order: string[] }) =>
             order.map((id, index) => {
@@ -302,7 +302,7 @@ const SlideRailItem = memo(function SlideRailItem({
       value={slide.id}
       aria-label={`Slide ${index + 1}: ${slide.title}`}
       aria-describedby={helpId}
-      className={`group relative touch-none select-none rounded-md p-1.5 transition-colors cursor-grab active:cursor-grabbing data-dragging:z-10 data-dragging:cursor-grabbing data-dragging:translate-x-[var(--drag-x,0)] data-dragging:translate-y-[var(--drag-y,0)] data-dragging:shadow-lg data-moving:ring-1 data-moving:ring-accent ${selected ? 'bg-surface-muted' : 'hover:bg-surface-muted/70'}`}
+      className={`group relative mx-1 touch-none select-none rounded-md p-1.5 transition-colors cursor-grab active:cursor-grabbing data-dragging:z-10 data-dragging:cursor-grabbing data-dragging:translate-x-[var(--drag-x,0)] data-dragging:translate-y-[var(--drag-y,0)] data-dragging:shadow-lg data-moving:ring-1 data-moving:ring-accent ${selected ? 'bg-surface-muted' : 'hover:bg-surface-muted/45'}`}
       onKeyDownCapture={(event) => {
         if (event.key !== 'Delete' && event.key !== 'Backspace') return
         if (
