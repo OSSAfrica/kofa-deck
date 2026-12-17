@@ -147,6 +147,15 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - Result: CSV, TSV and bounded XLSX imports work from canvas drop, the chart picker, and the chart data dock. The shared preview lists workbook sheets, validates chartability, and asks whether to replace data or add a chart when a file targets an existing chart. A local 200-event activity log provides stable help codes while excluding spreadsheet and slide content.
 - Verification: Workspace formatting, web TypeScript, production build, and all 294 tests pass. Browser interaction was not run.
 
+### WebMCP bring-your-own-agent editor tools — Codex
+
+- Status: In progress
+- Branch: `feat/webmcp-agent`
+- Files: `apps/web/src/components/workspace/workspace-editor.tsx` (agent access controls in the right sidebar, tool callbacks adjacent to `addNode`), `apps/web/src/state/workspace-store.tsx`, new `apps/web/src/components/workspace/use-editor-agent-tools.ts`, `apps/web/package.json`, `pnpm-lock.yaml`, `docs/architecture/webmcp-bring-your-own-agent.md`, this note
+- Scope: Opt-in, current-tab WebMCP access for the open presentation. Start with bounded read tools and reversible add/edit/resize/transition operations; route every document change through editor history and autosave. No remote MCP service or server-side AI.
+- Shared dependency change: Added Google's React `use-webmcp-tool` integration and its types. This dependency and lockfile update belongs to this workstream.
+- Verification so far: Web TypeScript check passes; tests and browser-agent interaction have not been run.
+
 ### Responsive layout engine foundation — Codex
 
 - Status: In progress
