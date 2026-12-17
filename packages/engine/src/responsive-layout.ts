@@ -5,6 +5,7 @@ import type {
   SceneNode,
   Slide,
 } from './index.ts'
+import { deviceFrameSpec } from './device-frames.ts'
 import { layoutRichText } from './rich-text.ts'
 
 export type ResponsiveSlideLayout = {
@@ -143,6 +144,26 @@ function scaledFontSize(size: number, scale: number) {
   return Math.max(minimum, size * scale)
 }
 
+function aspectRatioForNode(node: SceneNode) {
+  if (node.type === 'group' && node.frame) {
+    const frame = deviceFrameSpec(node.frame.device)
+    return frame.width / frame.height
+  }
+  if (node.layoutItem?.aspectRatio !== undefined) return node.layoutItem.aspectRatio
+  if (node.type === 'image' && node.transform.height > 0)
+    return node.transform.width / node.transform.height
+  return undefined
+}
+
+function minimumWidthForNode(node: SceneNode) {
+  const minHeight = node.layoutItem?.minHeight ?? 0
+  const aspectRatio = aspectRatioForNode(node)
+  return Math.max(
+    node.layoutItem?.minWidth ?? 0,
+    aspectRatio === undefined ? 0 : minHeight * aspectRatio,
+  )
+}
+
 function scaleTextNode(node: SceneNode, scale: number): SceneNode {
   if (scale >= 1 || (node.type !== 'text' && node.type !== 'sticky')) return node
   return {
@@ -178,7 +199,7 @@ function stackWidths(
 ): number[] {
   const contentWidth = Math.max(0, available - gap * Math.max(0, nodes.length - 1))
   const widths = nodes.map((node) => node.transform.width)
-  const minimums = nodes.map((node) => node.layoutItem?.minWidth ?? 0)
+  const minimums = nodes.map(minimumWidthForNode)
   const total = widths.reduce((sum, width) => sum + width, 0)
   if (total > contentWidth) {
     let excess = total - contentWidth
@@ -250,12 +271,8 @@ function layoutNodes(
       : orderedNodes.map(() => innerWidth)
 
   const sizedNodes = orderedNodes.map((node, index) => {
-    const itemWidth = Math.max(node.layoutItem?.minWidth ?? 0, widths[index]!)
-    const aspectRatio =
-      node.layoutItem?.aspectRatio ??
-      (node.type === 'image' && node.transform.height > 0
-        ? node.transform.width / node.transform.height
-        : undefined)
+    const itemWidth = Math.max(minimumWidthForNode(node), widths[index]!)
+    const aspectRatio = aspectRatioForNode(node)
     let result: SceneNode = {
       ...scaleTextNode(node, textScale),
       transform: { ...node.transform, width: itemWidth },
