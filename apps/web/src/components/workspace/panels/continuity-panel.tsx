@@ -153,7 +153,7 @@ export function ContinuityPanel({
                       'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium',
                       item.match.reason === 'linked'
                         ? 'bg-surface-muted text-foreground'
-                        : 'bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent-strong',
+                        : 'bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent-text',
                     )}
                   >
                     {REASONS[item.match.reason]}

@@ -240,7 +240,7 @@ export function StickyNotePanel({
               aria-checked={(node.style ?? 'plain') === style}
               onClick={() => onChange({ ...node, style })}
               className={cn(
-                'flex min-w-0 flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[10px] text-foreground-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex min-w-0 flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[11px] text-foreground-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 (node.style ?? 'plain') === style
                   ? 'border-accent bg-accent/[0.06] text-foreground'
                   : 'border-border hover:border-foreground-faint',

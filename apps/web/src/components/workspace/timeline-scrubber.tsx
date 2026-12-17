@@ -153,7 +153,7 @@ export function TimelineScrubber({
           {formatSeconds(shown)}
           <span className="text-foreground-faint"> / {formatSeconds(end)}</span>
         </span>
-        <span className="ml-auto text-[11px] text-foreground-faint">
+        <span className="ml-auto text-[11px] text-foreground-secondary">
           {time === null
             ? 'Drag along the timeline to preview'
             : 'Click the canvas or press Esc to edit'}

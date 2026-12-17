@@ -299,7 +299,7 @@ export default function IllustrationPackBrowser({
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="py-3 text-center text-xs text-accent-strong">
+            <p role="alert" className="py-3 text-center text-xs text-accent-text">
               {error}
             </p>
           ) : null}

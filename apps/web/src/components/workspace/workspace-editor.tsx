@@ -401,7 +401,7 @@ function ShapeCatalogGrid({
           className={
             large
               ? 'h-24 flex-col gap-2 px-2 text-xs font-medium'
-              : 'h-16 flex-col gap-1 px-1 text-[9px]'
+              : 'h-16 flex-col gap-1 px-1 text-[11px]'
           }
           aria-label={`Add ${outlined ? 'outlined ' : ''}${label}`}
           onClick={() => onAdd(kind, outlined, label)}
@@ -4522,7 +4522,7 @@ export function WorkspaceEditor({
                         <InlineSlideTitle
                           title={slide.title}
                           ariaLabel="Slide title"
-                          className="max-w-64 text-left text-xs font-medium hover:text-accent-strong"
+                          className="max-w-64 text-left text-xs font-medium hover:text-accent-text"
                           inputClassName="h-7 w-64 max-w-full rounded border border-ring bg-background px-1 text-xs font-medium text-foreground outline-none"
                           onRename={(title) => renameSlideTitle(slide.id, title)}
                         />
@@ -6757,13 +6757,13 @@ function LayerMenuItem({
         'flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-[13px] outline-none',
         'data-highlighted:bg-surface-muted data-disabled:pointer-events-none data-disabled:opacity-45',
         destructive &&
-          'text-accent-strong data-highlighted:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
+          'text-accent-text data-highlighted:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
       )}
     >
       <MenuItemIcon
         className={cn(
           'grid size-4 shrink-0 place-items-center',
-          destructive ? 'text-accent-strong' : 'text-foreground-muted',
+          destructive ? 'text-accent-text' : 'text-foreground-muted',
         )}
       >
         <Icon size={15} weight="Outline" />

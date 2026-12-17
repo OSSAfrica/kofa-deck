@@ -272,7 +272,7 @@ export function CommandPalette({
               ref={inputRef}
               aria-label="Search commands"
               placeholder="Search & commands"
-              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-foreground-faint"
+              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-foreground-muted"
             />
           </div>
           <CommandEmpty className="px-3 py-0 text-center text-sm text-foreground-muted data-[empty]:py-8">
@@ -285,25 +285,25 @@ export function CommandPalette({
           >
             <CommandPage>
               <CommandGroup className="space-y-0.5">
-                <CommandGroupLabel className="px-2 pb-1 pt-1 text-xs font-medium text-foreground-faint">
+                <CommandGroupLabel className="px-2 pb-1 pt-1 text-xs font-medium text-foreground-muted">
                   Insert
                 </CommandGroupLabel>
                 <CommandRows commands={EDIT_COMMANDS} />
               </CommandGroup>
               <CommandGroup className="mt-2 space-y-0.5">
-                <CommandGroupLabel className="px-2 pb-1 pt-1 text-xs font-medium text-foreground-faint">
+                <CommandGroupLabel className="px-2 pb-1 pt-1 text-xs font-medium text-foreground-muted">
                   Slide
                 </CommandGroupLabel>
                 <CommandRows commands={SLIDE_COMMANDS} />
               </CommandGroup>
               <CommandGroup className="mt-2 space-y-0.5">
-                <CommandGroupLabel className="px-2 pb-1 pt-1 text-xs font-medium text-foreground-faint">
+                <CommandGroupLabel className="px-2 pb-1 pt-1 text-xs font-medium text-foreground-muted">
                   Selection
                 </CommandGroupLabel>
                 <CommandRows commands={SELECTION_COMMANDS} />
               </CommandGroup>
               <CommandGroup className="mt-2 space-y-0.5">
-                <CommandGroupLabel className="px-2 pb-1 pt-1 text-xs font-medium text-foreground-faint">
+                <CommandGroupLabel className="px-2 pb-1 pt-1 text-xs font-medium text-foreground-muted">
                   History
                 </CommandGroupLabel>
                 <CommandRows commands={HISTORY_COMMANDS} />

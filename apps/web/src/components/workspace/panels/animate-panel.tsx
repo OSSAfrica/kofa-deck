@@ -316,7 +316,7 @@ function ElementAnimation({
             </Select>
           </Field>
           {phase === 'exit' ? (
-            <p className="text-[10px] leading-relaxed text-foreground-faint">
+            <p className="text-[10px] leading-relaxed text-foreground-secondary">
               Exits play after the slide's last click, before the next slide.
             </p>
           ) : null}
@@ -824,7 +824,7 @@ function AdvancedTiming({
           updateTracks((track) => ({ ...track, delayMs: Math.round(seconds * 1000) }))
         }
       />
-      <label className="col-span-2 space-y-1 text-[10px] text-foreground-muted">
+      <label className="col-span-2 space-y-1 text-xs text-foreground-muted">
         <span>Curve</span>
         <Select
           value={first.easing}
@@ -866,7 +866,7 @@ function AdvancedTiming({
           }
         />
       ) : null}
-      <p className="col-span-2 text-[10px] text-foreground-faint">
+      <p className="col-span-2 text-[10px] text-foreground-secondary">
         Normal speed is {formatDuration(animationSpeedMs.normal)}.
       </p>
     </div>
@@ -894,7 +894,7 @@ function NumberField({
     else setDraft(String(value))
   }
   return (
-    <label className="space-y-1 text-[10px] text-foreground-muted">
+    <label className="space-y-1 text-xs text-foreground-muted">
       <span>{label}</span>
       <Input
         type="number"
