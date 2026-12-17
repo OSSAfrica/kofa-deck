@@ -35,6 +35,7 @@ browser APIs.
 
   Opacity, position, rotation, grouping, layers and animation come from the
   ordinary node transform and timeline, as for charts (ADR 0018).
+
 - **Rows grow to fit their text.** While the text fits, rows share the
   table's height: a row that needs more than an even share keeps what it
   needs, and the others share the rest. When the rows need more than the

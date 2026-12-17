@@ -13,6 +13,14 @@ const SITE_DESCRIPTION =
   'An open-source presentation studio for motion-first decks. Create, edit, and present offline, with your work kept on your device.'
 const OG_IMAGE = `${SITE_URL}/og-image.png`
 
+/**
+ * Chrome's WebMCP origin trial token. It is public and tied to one origin, so
+ * each deployment supplies its own at build time. Without it, WebMCP in Chrome
+ * needs a browser flag.
+ */
+const webMcpTrialToken: string | undefined = import.meta.env
+  .VITE_WEBMCP_ORIGIN_TRIAL_TOKEN
+
 const themeBootstrap = `try {
   const theme = localStorage.getItem('kofa.theme')
   if (theme === 'light' || theme === 'dark') {
@@ -49,6 +57,9 @@ export const Route = createRootRoute({
         name: 'twitter:image:alt',
         content: 'Kofa Deck, an open-source motion-first presentation studio.',
       },
+      ...(webMcpTrialToken
+        ? [{ httpEquiv: 'origin-trial', content: webMcpTrialToken }]
+        : []),
     ],
     links: [
       { rel: 'stylesheet', href: appCss },

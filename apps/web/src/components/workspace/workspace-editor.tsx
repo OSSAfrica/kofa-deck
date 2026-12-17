@@ -219,6 +219,7 @@ import { imageFilesFrom } from '@/lib/assets/ingest'
 import { isSpreadsheetFile } from '@/lib/charts/spreadsheet-import'
 import { recordActivity, openActivityLog } from '@/lib/activity/activity-log'
 import { CATEGORY_COLORS } from '@/lib/charts/chart-definition'
+import { AgentPanel } from './panels/agent-panel'
 import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
 import { ImageCropEditor } from './image-crop-editor'
@@ -6151,61 +6152,13 @@ export function WorkspaceEditor({
                         />
                       </div>
                     ) : sidebarPanel === 'agent' ? (
-                      <div className={panelStyles.body}>
-                        <PanelSection title="Browser agent access">
-                          <p className={panelStyles.helper}>
-                            Let a compatible browser agent work in this open
-                            presentation. Access turns off when you leave this editor.
-                          </p>
-                          <div
-                            className="rounded-lg border border-border bg-background px-3 py-2.5 text-xs leading-relaxed text-foreground-muted"
-                            role="status"
-                            aria-live="polite"
-                          >
-                            {!agentTools.supported
-                              ? 'WebMCP is unavailable here. The current preview requires Chromium 146+ with chrome://flags/#enable-webmcp-testing enabled.'
-                              : agentAccessEnabled && agentTools.registered
-                                ? 'Tools are available for this open presentation.'
-                                : agentAccessEnabled
-                                  ? 'Registering editor tools…'
-                                  : 'Access is off. The agent cannot use Kofa editor tools.'}
-                          </div>
-                          {agentTools.errors.length > 0 && (
-                            <p className="text-xs text-destructive" role="alert">
-                              Kofa could not register all editor tools.
-                            </p>
-                          )}
-                          <Button
-                            type="button"
-                            variant={agentAccessEnabled ? 'outline' : 'default'}
-                            className="w-full"
-                            disabled={!agentTools.supported && !agentAccessEnabled}
-                            onClick={() => setAgentAccessEnabled((enabled) => !enabled)}
-                          >
-                            {agentAccessEnabled
-                              ? 'Pause access'
-                              : 'Allow browser agent'}
-                          </Button>
-                          <div className="space-y-2 border-t border-border pt-3">
-                            <h3 className={panelStyles.sectionTitle}>
-                              Available tools
-                            </h3>
-                            <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-foreground-muted">
-                              <li>
-                                Read the presentation outline and active slide text.
-                              </li>
-                              <li>
-                                Add elements, replace text, and move or resize items.
-                              </li>
-                              <li>Select slides and set slide transitions.</li>
-                            </ul>
-                            <p className="text-[11px] leading-relaxed text-foreground-faint">
-                              Slide content the agent reads may be sent to its provider.
-                              Changes are visible in Kofa and can be undone.
-                            </p>
-                          </div>
-                        </PanelSection>
-                      </div>
+                      <AgentPanel
+                        supported={agentTools.supported}
+                        enabled={agentAccessEnabled}
+                        registered={agentTools.registered}
+                        hasErrors={agentTools.errors.length > 0}
+                        onEnabledChange={setAgentAccessEnabled}
+                      />
                     ) : sidebarPanel === 'layers' ? (
                       <div className="min-h-0 flex-1 overflow-y-auto p-3">
                         {slide.root.length > 0 ? (

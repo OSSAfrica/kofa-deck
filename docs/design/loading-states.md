@@ -37,21 +37,21 @@ Use the shared loading primitives in `apps/web/src/components/ui/skeleton.tsx` a
 Use this map when adding or changing a loading state so the feedback matches the
 content and does not fall back to a text-only wait:
 
-| Surface | Loading treatment | Implementation |
-| --- | --- | --- |
-| Home deck library | Deck-card grid skeleton | `components/home/deck-library.tsx` |
-| Opening a deck in the editor | Full workspace skeleton | `components/workspace/workspace-skeleton.tsx` via `WorkspaceLoading` |
-| Opening Present | Dark presentation-stage skeleton | `routes/present.tsx` |
-| Preparing a PDF export | Export header and slide-page skeletons | `components/export/print-deck.tsx` |
-| Loading the media-library images or stickers | 4:3 asset grid skeleton | `components/workspace/media-picker.tsx` |
-| Loading a lazy media browser | Pack or catalog skeleton | `components/workspace/media-browser-skeleton.tsx` |
-| Opening/searching a full icon catalog | Icon-button grid skeleton | `components/workspace/icon-set-browser.tsx` |
-| Adding an icon or illustration | Inline spinner beside a short status | `components/workspace/icon-set-browser.tsx`, `illustration-pack-browser.tsx` |
-| Uploading image files | Spinner plus completed-file progress bar | `components/workspace/media-picker.tsx` |
-| Importing a sticker ZIP | Inline spinner beside the import status | `components/workspace/media-picker.tsx` |
-| Exporting slide images | Completed/total slide status | `components/export/share-popover.tsx` |
-| Saving or syncing | Compact persistent status text/icon | `components/persistence/persistence-status.tsx` |
-| Reloading for an app update | Spinner in the initiating button | `components/app/update-prompt.tsx` |
+| Surface                                      | Loading treatment                        | Implementation                                                               |
+| -------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------- |
+| Home deck library                            | Deck-card grid skeleton                  | `components/home/deck-library.tsx`                                           |
+| Opening a deck in the editor                 | Full workspace skeleton                  | `components/workspace/workspace-skeleton.tsx` via `WorkspaceLoading`         |
+| Opening Present                              | Dark presentation-stage skeleton         | `routes/present.tsx`                                                         |
+| Preparing a PDF export                       | Export header and slide-page skeletons   | `components/export/print-deck.tsx`                                           |
+| Loading the media-library images or stickers | 4:3 asset grid skeleton                  | `components/workspace/media-picker.tsx`                                      |
+| Loading a lazy media browser                 | Pack or catalog skeleton                 | `components/workspace/media-browser-skeleton.tsx`                            |
+| Opening/searching a full icon catalog        | Icon-button grid skeleton                | `components/workspace/icon-set-browser.tsx`                                  |
+| Adding an icon or illustration               | Inline spinner beside a short status     | `components/workspace/icon-set-browser.tsx`, `illustration-pack-browser.tsx` |
+| Uploading image files                        | Spinner plus completed-file progress bar | `components/workspace/media-picker.tsx`                                      |
+| Importing a sticker ZIP                      | Inline spinner beside the import status  | `components/workspace/media-picker.tsx`                                      |
+| Exporting slide images                       | Completed/total slide status             | `components/export/share-popover.tsx`                                        |
+| Saving or syncing                            | Compact persistent status text/icon      | `components/persistence/persistence-status.tsx`                              |
+| Reloading for an app update                  | Spinner in the initiating button         | `components/app/update-prompt.tsx`                                           |
 
 Keep this list current when a new page or long-running action gets a loading
 state. Existing content should remain visible for an inline action; page and

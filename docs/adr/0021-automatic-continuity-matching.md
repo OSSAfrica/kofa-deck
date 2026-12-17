@@ -34,6 +34,7 @@ same object, text or name.
   Pairs need the same kind of layer. A layer pairs at most once, the strongest
   pairs are taken first, and ties go to the nearest layer. What can't morph
   still crossfades, as ADR 0005 describes.
+
 - `manual` pairs only explicit links, as before.
 - **Existing decks keep their behaviour.** Schema 12's migration sets
   `match: 'manual'` on every Smart move transition already chosen (slides and
