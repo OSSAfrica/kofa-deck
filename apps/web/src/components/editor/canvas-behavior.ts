@@ -134,13 +134,7 @@ export const canvasPrimitive = definePrimitive({
     marquee: null,
     panning: false,
   }),
-  controlled: [
-    'boxes',
-    'selectedIds',
-    'lockedIds',
-    'aspectRatioLockedIds',
-    'viewport',
-  ],
+  controlled: ['boxes', 'selectedIds', 'lockedIds', 'aspectRatioLockedIds', 'viewport'],
   live: ['draft', 'viewport', 'marquee', 'panning'],
   sync: (options: CanvasOptions) => ({
     boxes: options.boxes,

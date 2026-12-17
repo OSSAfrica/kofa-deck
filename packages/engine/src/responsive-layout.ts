@@ -81,9 +81,9 @@ function autoLayoutForNodes(
   sourceWidth?: number,
 ): ResponsiveLayout {
   const referenceWidth =
-    (sourceWidth !== undefined && Number.isFinite(sourceWidth) && sourceWidth > 0
+    sourceWidth !== undefined && Number.isFinite(sourceWidth) && sourceWidth > 0
       ? sourceWidth
-      : Math.max(1, ...nodes.map((node) => node.transform.x + node.transform.width)))
+      : Math.max(1, ...nodes.map((node) => node.transform.x + node.transform.width))
   return {
     type: 'stack',
     direction: 'vertical',
