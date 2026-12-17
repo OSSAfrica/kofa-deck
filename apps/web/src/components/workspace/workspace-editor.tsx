@@ -22,6 +22,7 @@ import {
   Redo,
   Search,
   Shapes3,
+  Sparkles,
   Sliders,
   TextTool,
   Trash,
@@ -192,6 +193,7 @@ import { cn } from '@/lib/utils'
 import { CanvasZoomControl } from './canvas-zoom'
 import { SharePopover } from '@/components/export/share-popover'
 import { ThemePicker } from '@/components/app/theme-picker'
+import { useEditorAgentTools } from './use-editor-agent-tools'
 import { InlineSlideTitle } from './inline-slide-title'
 import { CanvasContextMenu, type CanvasMenuAction } from './canvas-context-menu'
 import { Shortcut, ShortcutTip } from '@/components/ui/shortcut'
@@ -488,6 +490,7 @@ const PANEL_TABS: { panel: WorkspacePanel; label: string; Icon: typeof Play }[] 
   { panel: 'layers', label: 'Layers', Icon: Layers },
   { panel: 'animate', label: 'Animate', Icon: Play },
   { panel: 'transition', label: 'Transition', Icon: Presentation2 },
+  { panel: 'agent', label: 'Agent', Icon: Sparkles },
 ]
 
 const RESIZE_HANDLES = [
@@ -770,6 +773,7 @@ export function WorkspaceEditor({
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [chartDataOpen, setChartDataOpen] = useState(false)
   const [chartDataController] = useState(createResizableController)
+  const [agentAccessEnabled, setAgentAccessEnabled] = useState(false)
   const [responsivePreviewWidth, setResponsivePreviewWidth] = useState<number | null>(
     null,
   )
@@ -2828,10 +2832,19 @@ export function WorkspaceEditor({
       endMarker?: 'none' | 'arrow' | 'circle' | 'bar'
       x?: number
       y?: number
+      width?: number
+      height?: number
+      text?: string
+      slideId?: string
       editAfterInsert?: boolean
     } = {},
   ) => {
     const id = crypto.randomUUID()
+    const currentDocument = documentRef.current
+    const targetSlideId = options.slideId ?? slide.id
+    const targetSlide = currentDocument.slides.find((item) => item.id === targetSlideId)
+    if (!targetSlide) return ''
+    const targetNodes = options.slideId ? targetSlide.root : insertionNodes
     const textPreset = TEXT_PRESET_STYLE[options.textPreset ?? 'body']
     const shapeSize =
       options.shape === 'line'
@@ -2854,9 +2867,9 @@ export function WorkspaceEditor({
         ? {
             id,
             type,
-            name: textPreset.name,
-            text: textPreset.text,
-            fill: document.style.colors.text,
+            name: options.name ?? textPreset.name,
+            text: options.text ?? textPreset.text,
+            fill: options.fill ?? currentDocument.style.colors.text,
             ...(textPreset.list
               ? {
                   paragraphs: [
@@ -2873,19 +2886,19 @@ export function WorkspaceEditor({
             transform: {
               x: options.x ?? 120,
               y: options.y ?? 150,
-              width: textPreset.width,
-              height: textPreset.height,
+              width: options.width ?? textPreset.width,
+              height: options.height ?? textPreset.height,
               rotation: 0,
               opacity: 1,
-              zIndex: insertionNodes.length,
+              zIndex: targetNodes.length,
             },
             typography: {
               fontFamily:
                 options.textPreset === 'title' ||
                 options.textPreset === 'headline' ||
                 options.textPreset === 'subheadline'
-                  ? document.style.typography.heading
-                  : document.style.typography.body,
+                  ? currentDocument.style.typography.heading
+                  : currentDocument.style.typography.body,
               fontSize: textPreset.fontSize,
               fontWeight: textPreset.fontWeight,
               lineHeight: textPreset.lineHeight,
@@ -2898,12 +2911,12 @@ export function WorkspaceEditor({
           ? {
               id,
               type: 'sticky',
-              name: 'Sticky note',
-              text: 'Add a note…',
-              fill: options.fill ?? document.style.colors.surface,
-              textColor: document.style.colors.text,
+              name: options.name ?? 'Sticky note',
+              text: options.text ?? 'Add a note…',
+              fill: options.fill ?? currentDocument.style.colors.surface,
+              textColor: currentDocument.style.colors.text,
               typography: {
-                fontFamily: document.style.typography.body,
+                fontFamily: currentDocument.style.typography.body,
                 fontSize: 20,
                 fontWeight: 400,
                 lineHeight: 1.3,
@@ -2917,13 +2930,13 @@ export function WorkspaceEditor({
               visible: true,
               locked: false,
               transform: {
-                x: 180,
-                y: 160,
-                width: 220,
-                height: 180,
+                x: options.x ?? 180,
+                y: options.y ?? 160,
+                width: options.width ?? 220,
+                height: options.height ?? 180,
                 rotation: 0,
                 opacity: 1,
-                zIndex: insertionNodes.length,
+                zIndex: targetNodes.length,
               },
             }
           : {
@@ -2938,24 +2951,24 @@ export function WorkspaceEditor({
                     'Rectangle'),
               fill: options.outline
                 ? 'transparent'
-                : (options.fill ?? document.style.colors.accent),
+                : (options.fill ?? currentDocument.style.colors.accent),
               geometry: options.shape ?? 'rectangle',
               visible: true,
               locked: false,
               transform: {
-                x: 150,
-                y: 160,
-                width: shapeSize.width,
-                height: shapeSize.height,
+                x: options.x ?? 150,
+                y: options.y ?? 160,
+                width: options.width ?? shapeSize.width,
+                height: options.height ?? shapeSize.height,
                 rotation: 0,
                 opacity: 1,
-                zIndex: insertionNodes.length,
+                zIndex: targetNodes.length,
               },
               style: {
                 ...(options.shape === 'line'
                   ? {
                       stroke: {
-                        color: options.fill ?? document.style.colors.accent,
+                        color: options.fill ?? currentDocument.style.colors.accent,
                         width: 3,
                         style: options.lineStyle ?? 'solid',
                       },
@@ -2968,8 +2981,8 @@ export function WorkspaceEditor({
               },
             }
 
-    commitDocument((current) => {
-      if (insertionGroupId) {
+    const committed = commitDocument((current) => {
+      if (!options.slideId && insertionGroupId) {
         return updateNodeDeep(current, insertionGroupId, (group) =>
           group.type === 'group'
             ? normalizeGroup({ ...group, children: [...group.children, node] })
@@ -2979,15 +2992,153 @@ export function WorkspaceEditor({
       return {
         ...current,
         slides: current.slides.map((item) =>
-          item.id === slide.id ? { ...item, root: [...item.root, node] } : item,
+          item.id === targetSlideId ? { ...item, root: [...item.root, node] } : item,
         ),
       }
     })
+    if (!committed) return ''
     selectNode(id)
     settleIn([id])
     if (type === 'text' && options.editAfterInsert) setEditingTextId(id)
     focusCanvasSoon()
+    return id
   }
+
+  const agentTools = useEditorAgentTools({
+    enabled: agentAccessEnabled,
+    getDocument: () => documentRef.current,
+    getActiveSlideId: () => selectedSlideId,
+    selectSlide,
+    addElement: (input) => {
+      const current = documentRef.current
+      const target = current.slides.find((item) => item.id === input.slideId)
+      if (!target) throw new Error('That slide is no longer in the open presentation.')
+      if (input.text !== undefined && input.text.length > 4_000)
+        throw new Error('Text is too long. Keep it under 4,000 characters.')
+      if (input.name !== undefined && input.name.length > 100)
+        throw new Error('Element names must be 100 characters or fewer.')
+      const x = input.x ?? 120
+      const y = input.y ?? 120
+      const width = input.width ?? (input.type === 'text' ? 360 : 240)
+      const height = input.height ?? (input.type === 'text' ? 120 : 140)
+      if (
+        ![x, y, width, height].every(Number.isFinite) ||
+        x < 0 ||
+        y < 0 ||
+        width <= 0 ||
+        height <= 0 ||
+        width > 7_680 ||
+        height > 7_680 ||
+        x + width > current.format.width ||
+        y + height > current.format.height
+      )
+        throw new Error('Element bounds must fit inside the slide.')
+      if (input.slideId !== selectedSlideId) selectSlide(input.slideId)
+      const id = addNode(input.type, {
+        slideId: input.slideId,
+        shape: input.geometry,
+        name: input.name,
+        text: input.text,
+        fill: input.fill,
+        x,
+        y,
+        width,
+        height,
+      })
+      if (!id) throw new Error('Kofa could not add that element.')
+      return `Added ${input.type} ${id} to slide ${input.slideId}.`
+    },
+    setElementBounds: ({ slideId, elementId, x, y, width, height }) => {
+      const current = documentRef.current
+      const targetSlide = current.slides.find((item) => item.id === slideId)
+      if (!targetSlide)
+        throw new Error('That slide is no longer in the open presentation.')
+      const entry = [...walkNodes(targetSlide.root)].find(
+        ({ node }) => node.id === elementId,
+      )
+      if (!entry) throw new Error('That element is no longer on the specified slide.')
+      if (isEffectivelyLocked(entry))
+        throw new Error('Unlock this element before editing it.')
+      const parent = entry.parents.at(-1)
+      const parentWidth = parent?.transform.width ?? current.format.width
+      const parentHeight = parent?.transform.height ?? current.format.height
+      if (
+        ![x, y, width, height].every(Number.isFinite) ||
+        x < 0 ||
+        y < 0 ||
+        width <= 0 ||
+        height <= 0 ||
+        width > 7_680 ||
+        height > 7_680 ||
+        x + width > parentWidth ||
+        y + height > parentHeight
+      )
+        throw new Error('Element bounds must fit inside its parent slide or group.')
+      if (
+        entry.node.transform.x === x &&
+        entry.node.transform.y === y &&
+        entry.node.transform.width === width &&
+        entry.node.transform.height === height
+      )
+        return `Bounds for element ${elementId} are already up to date.`
+      const updated = commitDocument((document) => {
+        const resized =
+          entry.node.type === 'group'
+            ? resizeGroup(document, elementId, { width, height })
+            : resizeNode(document, elementId, { width, height })
+        return updateNodeDeep(resized, elementId, (node) => ({
+          ...node,
+          transform: { ...node.transform, x, y },
+        }))
+      })
+      if (!updated) throw new Error('Element bounds did not change.')
+      return `Updated bounds for element ${elementId}.`
+    },
+    setText: ({ slideId, elementId, text }) => {
+      const current = documentRef.current
+      const targetSlide = current.slides.find((item) => item.id === slideId)
+      if (!targetSlide)
+        throw new Error('That slide is no longer in the open presentation.')
+      const entry = [...walkNodes(targetSlide.root)].find(
+        ({ node }) => node.id === elementId,
+      )
+      if (!entry || (entry.node.type !== 'text' && entry.node.type !== 'sticky'))
+        throw new Error('Choose a text box or sticky note on that slide.')
+      if (isEffectivelyLocked(entry))
+        throw new Error('Unlock this element before editing it.')
+      if (entry.node.text === text) return `Text in ${elementId} is already up to date.`
+      const updated = commitDocument((document) =>
+        updateTextNode(document, elementId, (node) =>
+          withTextState(node, text, undefined, undefined),
+        ),
+      )
+      if (!updated) throw new Error('Kofa could not update that text element.')
+      return `Updated text in element ${elementId}.`
+    },
+    setSlideTransition: ({ slideId, type, direction, durationMs }) => {
+      const currentSlide = documentRef.current.slides.find(
+        (item) => item.id === slideId,
+      )
+      if (!currentSlide)
+        throw new Error('That slide is no longer in the open presentation.')
+      if (
+        currentSlide.transition?.type === type &&
+        currentSlide.transition?.direction === direction &&
+        currentSlide.transition?.durationMs === durationMs
+      )
+        return `Slide ${slideId} already uses the ${type} transition.`
+      const transition = {
+        type,
+        ...(direction === undefined ? {} : { direction }),
+        ...(durationMs === undefined ? {} : { durationMs }),
+      }
+      const updated = commitDocument((document) =>
+        setSlideTransition(document, slideId, transition),
+      )
+      if (!updated) throw new Error('Slide transition did not change.')
+      return `Set slide ${slideId} transition to ${type}.`
+    },
+  })
 
   const addDeviceFrame = (device: DeviceFrameId) => {
     const spec = deviceFrameSpec(device)
@@ -5210,7 +5361,7 @@ export function WorkspaceEditor({
                     <h2 className="text-xs font-semibold">
                       {PANEL_TABS.find((tab) => tab.panel === sidebarPanel)?.label}
                     </h2>
-                    {selectionTitle ? (
+                    {selectionTitle && sidebarPanel !== 'agent' ? (
                       <span className="ml-auto max-w-36 truncate text-xs text-foreground-muted">
                         {selectionTitle}
                       </span>
@@ -5998,6 +6149,62 @@ export function WorkspaceEditor({
                             )
                           }
                         />
+                      </div>
+                    ) : sidebarPanel === 'agent' ? (
+                      <div className={panelStyles.body}>
+                        <PanelSection title="Browser agent access">
+                          <p className={panelStyles.helper}>
+                            Let a compatible browser agent work in this open
+                            presentation. Access turns off when you leave this editor.
+                          </p>
+                          <div
+                            className="rounded-lg border border-border bg-background px-3 py-2.5 text-xs leading-relaxed text-foreground-muted"
+                            role="status"
+                            aria-live="polite"
+                          >
+                            {!agentTools.supported
+                              ? 'WebMCP is unavailable here. The current preview requires Chromium 146+ with chrome://flags/#enable-webmcp-testing enabled.'
+                              : agentAccessEnabled && agentTools.registered
+                                ? 'Tools are available for this open presentation.'
+                                : agentAccessEnabled
+                                  ? 'Registering editor tools…'
+                                  : 'Access is off. The agent cannot use Kofa editor tools.'}
+                          </div>
+                          {agentTools.errors.length > 0 && (
+                            <p className="text-xs text-destructive" role="alert">
+                              Kofa could not register all editor tools.
+                            </p>
+                          )}
+                          <Button
+                            type="button"
+                            variant={agentAccessEnabled ? 'outline' : 'default'}
+                            className="w-full"
+                            disabled={!agentTools.supported && !agentAccessEnabled}
+                            onClick={() => setAgentAccessEnabled((enabled) => !enabled)}
+                          >
+                            {agentAccessEnabled
+                              ? 'Pause access'
+                              : 'Allow browser agent'}
+                          </Button>
+                          <div className="space-y-2 border-t border-border pt-3">
+                            <h3 className={panelStyles.sectionTitle}>
+                              Available tools
+                            </h3>
+                            <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-foreground-muted">
+                              <li>
+                                Read the presentation outline and active slide text.
+                              </li>
+                              <li>
+                                Add elements, replace text, and move or resize items.
+                              </li>
+                              <li>Select slides and set slide transitions.</li>
+                            </ul>
+                            <p className="text-[11px] leading-relaxed text-foreground-faint">
+                              Slide content the agent reads may be sent to its provider.
+                              Changes are visible in Kofa and can be undone.
+                            </p>
+                          </div>
+                        </PanelSection>
                       </div>
                     ) : sidebarPanel === 'layers' ? (
                       <div className="min-h-0 flex-1 overflow-y-auto p-3">

@@ -3,7 +3,13 @@ import { createStore, useStore, type StoreApi } from 'zustand'
 
 type Viewport = { x: number; y: number; zoom: number }
 
-export type WorkspacePanel = 'design' | 'styles' | 'layers' | 'animate' | 'transition'
+export type WorkspacePanel =
+  | 'design'
+  | 'styles'
+  | 'layers'
+  | 'animate'
+  | 'transition'
+  | 'agent'
 
 type WorkspaceState = {
   selectedSlideId: string
