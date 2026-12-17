@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ColorPicker } from '@/components/ui/color-picker'
-import { CATEGORY_COLORS, parseChartCsv } from '@/lib/charts/chart-definition'
+import { CATEGORY_COLORS } from '@/lib/charts/chart-definition'
 import { useBottomDock } from '@/hooks/use-bottom-dock'
 
 const FORMATS: { value: ChartValueFormat; label: string }[] = [
@@ -28,38 +28,25 @@ export function ChartDataPanel({
   onChange,
   onClose,
   onToggleMaximize,
+  onImportFile,
   closing,
 }: {
   node: ChartNode
   onChange: (node: ChartNode) => void
   onClose: () => void
   onToggleMaximize: (maximized: boolean) => void
+  onImportFile: (file: File) => void
   closing: boolean
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const dockRef = useRef<HTMLElement>(null)
   const [maximized, setMaximized] = useState(false)
-  const [message, setMessage] = useState('')
   const update = (patch: Partial<ChartNode>) => onChange({ ...node, ...patch })
   useBottomDock(dockRef)
 
-  const replaceCsv = async (file?: File) => {
+  const requestSpreadsheetData = (file?: File) => {
     if (!file) return
-    try {
-      const imported = parseChartCsv(await file.text(), file.name)
-      update({
-        categories: imported.categories,
-        series: imported.series,
-        categoryColors: imported.categories.map(
-          (_, index) => CATEGORY_COLORS[index % CATEGORY_COLORS.length]!,
-        ),
-      })
-      setMessage('')
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : 'Could not read this CSV file.',
-      )
-    }
+    onImportFile(file)
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -78,9 +65,9 @@ export function ChartDataPanel({
           <input
             ref={fileRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             className="sr-only"
-            onChange={(event) => void replaceCsv(event.currentTarget.files?.[0])}
+            onChange={(event) => requestSpreadsheetData(event.currentTarget.files?.[0])}
           />
           <Button
             type="button"
@@ -397,11 +384,6 @@ export function ChartDataPanel({
             ) : null}
           </tbody>
         </table>
-        {message ? (
-          <p role="alert" className="px-4 py-2 text-xs text-destructive">
-            {message}
-          </p>
-        ) : null}
       </div>
     </section>
   )

@@ -32,6 +32,13 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ## Recently completed
 
+### Tab-separated spreadsheet import for charts — Codex
+
+- Status: Complete
+- Files: `apps/web/src/lib/charts/chart-definition.ts`, `apps/web/src/components/workspace/chart-picker.tsx`, `apps/web/src/components/workspace/panels/chart-data-panel.tsx`, `docs/adr/0018-editable-charts.md`, this note
+- Result: Chart creation and data replacement accept CSV and tab-separated spreadsheet files. The parser detects the delimiter from the header row, preserves quoted cells, and retains the existing row, column, and numeric validation. The import panel explains the expected columns and clears file selections so the same file can be retried. No document schema change was needed.
+- Verification: Web TypeScript, Oxfmt, and `git diff --check` pass. Tests were not run.
+
 ### Media browser push transitions — Codex
 
 - Status: Complete
@@ -131,6 +138,14 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - Verification: Chrome on port 3000 confirmed default cursor on an unselected text node, `user-select: none`, and no selection changes during a drag. The canvas primitive suite covers drag state and movement; repository checks are being rerun after this CSS change.
 
 ## Active work
+
+### Spreadsheet drop import and activity diagnostics — Codex
+
+- Status: Complete
+- Worktree: `../kofa-deck-chart-import`, branch `feat/chart-data-import`
+- Files: `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/components/workspace/chart-picker.tsx`, `apps/web/src/components/workspace/panels/chart-data-panel.tsx`, new `apps/web/src/components/workspace/spreadsheet-import-dialog.tsx`, new `apps/web/src/components/workspace/activity-log-dialog.tsx`, `apps/web/src/lib/charts/chart-definition.ts`, new `apps/web/src/lib/charts/spreadsheet-import.ts`, new `apps/web/test/lib/charts/spreadsheet-import.test.ts`, new `apps/web/src/lib/activity/activity-log.ts`, `docs/design/activity-diagnostics.md`, `docs/adr/0018-editable-charts.md`, this note
+- Result: CSV, TSV and bounded XLSX imports work from canvas drop, the chart picker, and the chart data dock. The shared preview lists workbook sheets, validates chartability, and asks whether to replace data or add a chart when a file targets an existing chart. A local 200-event activity log provides stable help codes while excluding spreadsheet and slide content.
+- Verification: Workspace formatting, web TypeScript, production build, and all 294 tests pass. Browser interaction was not run.
 
 ### Responsive layout engine foundation — Codex
 

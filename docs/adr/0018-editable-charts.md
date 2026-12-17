@@ -42,5 +42,8 @@ React, persistence and browser APIs.
 The insert picker presents chart-type cards and sample previews. Selecting a
 card inserts a chart with sample data. The Design panel edits title, labels and
 chart kind. Selecting a chart opens a bottom data dock for categories, series,
-values, colors, number format and CSV replacement. Remote integrations are
+values, colors and number format. CSV, TSV and XLSX files can be imported from
+the picker, data dock, or by dropping a file on the slide. Imports show a data
+preview, allow selection among workbook sheets, and ask whether to add a chart
+or replace data when dropped on an existing chart. Remote integrations are
 added as separate slices.
