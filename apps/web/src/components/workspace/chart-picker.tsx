@@ -16,7 +16,6 @@ import {
   CATEGORY_COLORS,
   DEFAULT_CHART_CATEGORIES,
   DEFAULT_CHART_SERIES,
-  parseChartCsv,
 } from '@/lib/charts/chart-definition'
 
 type ChartSelection = Pick<
@@ -317,15 +316,16 @@ export function ChartPicker({
   onSelect,
   open: controlledOpen,
   onOpenChange: onControlledOpenChange,
+  onImportFile,
 }: {
   onSelect: (chart: ChartSelection) => void
+  onImportFile: (file: File) => void
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
   const open = controlledOpen ?? uncontrolledOpen
   const setOpen = onControlledOpenChange ?? setUncontrolledOpen
-  const [message, setMessage] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   const select = (option: (typeof OPTIONS)[number]) => {
@@ -352,23 +352,11 @@ export function ChartPicker({
     setOpen(false)
   }
 
-  const importCsv = async (file?: File) => {
+  const importSpreadsheetData = (file?: File) => {
     if (!file) return
-    try {
-      const imported = parseChartCsv(await file.text(), file.name)
-      onSelect({
-        chartType: 'column',
-        categoryLabel: 'Category',
-        valueLabel: 'Value',
-        ...imported,
-      })
-      setMessage('')
-      setOpen(false)
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : 'Could not read this CSV file.',
-      )
-    }
+    onImportFile(file)
+    setOpen(false)
+    if (fileRef.current) fileRef.current.value = ''
   }
 
   return (
@@ -389,7 +377,7 @@ export function ChartPicker({
       <DialogContent className="kd-dialog fixed left-1/2 top-1/2 z-[81] grid h-[min(780px,calc(100dvh-36px))] w-[min(1120px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 grid-cols-[232px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-2xl outline-none">
         <DialogTitle className="sr-only">Add a chart</DialogTitle>
         <DialogDescription className="sr-only">
-          Choose a chart style or import chart data from a CSV file.
+          Choose a chart style or import chart data from a CSV or TSV file.
         </DialogDescription>
         <aside className="flex min-h-0 flex-col border-r border-border p-3">
           <p className="px-2 py-2 text-xs font-medium text-foreground-muted">Charts</p>
@@ -407,7 +395,7 @@ export function ChartPicker({
             className="justify-start gap-2.5"
             onClick={() => fileRef.current?.click()}
           >
-            <ClipboardImport size={18} weight="Outline" /> Import a CSV
+            <ClipboardImport size={18} weight="Outline" /> Import spreadsheet data
           </Button>
           {['Google Sheets', 'Google Analytics', 'ChartMogul'].map((source) => (
             <div
@@ -421,17 +409,16 @@ export function ChartPicker({
           <input
             ref={fileRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             className="sr-only"
-            onChange={(event) => void importCsv(event.currentTarget.files?.[0])}
+            onChange={(event) =>
+              void importSpreadsheetData(event.currentTarget.files?.[0])
+            }
           />
-          {message ? (
-            <p role="alert" className="mt-3 px-2 text-xs text-destructive">
-              {message}
-            </p>
-          ) : null}
           <p className="mt-auto rounded-lg bg-surface-muted p-3 text-xs leading-relaxed text-foreground-muted">
-            Charts stay editable. Add a CSV now; spreadsheet connections can come later.
+            Charts stay editable. Put categories in the first column and numeric series
+            in the next columns, then import a CSV or tab-separated file. Live
+            spreadsheet connections can come later.
           </p>
         </aside>
         <div className="min-h-0 overflow-y-auto p-6">

@@ -307,13 +307,52 @@ export function renderNodeChartSvg(
   return exportDefinition(defineAreaChart(node))
 }
 
-/** Parse a simple spreadsheet CSV, including quoted cells and escaped quotes. */
-export function parseChartCsv(
+/** Parse CSV or tab-separated spreadsheet data, including quoted cells. */
+export function parseChartSpreadsheetData(
   source: string,
   title: string,
 ): Pick<ChartNode, 'title' | 'categories' | 'series'> {
-  if (source.length > 1_000_000) throw new Error('CSV files must be smaller than 1 MB.')
+  return parseChartSpreadsheetRows(parseDelimitedRows(source), title)
+}
+
+/** Validate spreadsheet rows for a chart without depending on their file format. */
+export function parseChartSpreadsheetRows(
+  sourceRows: string[][],
+  title: string,
+): Pick<ChartNode, 'title' | 'categories' | 'series'> {
+  const rows = sourceRows
+    .map((row) => row.map((cell) => cell.trim()))
+    .filter((row) => row.some(Boolean))
+  if (rows.length < 2 || rows[0]!.length < 2) {
+    throw new Error('Use a header row, category names and at least one numeric column.')
+  }
+  return chartDataFromRows(rows, title)
+}
+
+/** Read quoted CSV or TSV cells into rows for preview and validation. */
+export function parseDelimitedRows(source: string): string[][] {
+  if (source.length > 1_000_000) {
+    throw new Error('Spreadsheet files must be smaller than 1 MB.')
+  }
   source = source.replace(/^\uFEFF/, '')
+  let commas = 0
+  let tabs = 0
+  let quotedHeader = false
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index]
+    if (char === '"' && quotedHeader && source[index + 1] === '"') {
+      index++
+    } else if (char === '"') {
+      quotedHeader = !quotedHeader
+    } else if (!quotedHeader && (char === '\n' || char === '\r')) {
+      break
+    } else if (!quotedHeader && char === ',') {
+      commas++
+    } else if (!quotedHeader && char === '\t') {
+      tabs++
+    }
+  }
+  const delimiter = tabs > commas ? '\t' : ','
   const rows: string[][] = []
   let row: string[] = []
   let cell = ''
@@ -325,7 +364,7 @@ export function parseChartCsv(
       index++
     } else if (char === '"') {
       quoted = !quoted
-    } else if (char === ',' && !quoted) {
+    } else if (char === delimiter && !quoted) {
       row.push(cell.trim())
       cell = ''
     } else if ((char === '\n' || char === '\r') && !quoted) {
@@ -340,21 +379,26 @@ export function parseChartCsv(
   }
   row.push(cell.trim())
   if (row.some(Boolean)) rows.push(row)
-  if (quoted || rows.length < 2 || rows[0].length < 2) {
-    throw new Error(
-      'Use a CSV with a header row, category names and at least one numeric column.',
-    )
+  if (quoted) {
+    throw new Error('Close the quoted cell and try importing the spreadsheet again.')
   }
+  return rows
+}
 
+function chartDataFromRows(
+  rows: string[][],
+  title: string,
+): Pick<ChartNode, 'title' | 'categories' | 'series'> {
   const headers = rows[0]
   const data = rows.slice(1).filter((item) => item[0])
   if (data.length === 0) throw new Error('Add at least one data row below the header.')
   if (data.some((item) => item.length !== headers.length)) {
-    throw new Error('Each CSV row must have the same number of columns as the header.')
+    throw new Error('Each row must have the same number of columns as the header.')
   }
+  if (headers.length > 9) throw new Error('Charts support up to 8 data series.')
   const categories = data.map((item) => item[0])
   if (categories.length > 100 || new Set(categories).size !== categories.length) {
-    throw new Error('CSV charts need up to 100 rows with unique category names.')
+    throw new Error('Charts need up to 100 rows with unique category names.')
   }
   const series = headers.slice(1).map((name, column) => {
     if (data.some((item) => !item[column + 1]?.trim())) {
@@ -375,6 +419,9 @@ export function parseChartCsv(
       values,
     }
   })
-  if (series.length > 8) throw new Error('Charts support up to 8 data series.')
-  return { title: title.replace(/\.csv$/i, '') || 'Imported chart', categories, series }
+  return {
+    title: title.replace(/\.(?:csv|tsv)$/i, '') || 'Imported chart',
+    categories,
+    series,
+  }
 }

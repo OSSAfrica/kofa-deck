@@ -214,6 +214,9 @@ import { useAdvancedSection } from '@/state/advanced-sections'
 import { useDockPresence } from '@/hooks/use-dock-presence'
 import { slideTimeline } from '@/lib/motion/timeline'
 import { imageFilesFrom } from '@/lib/assets/ingest'
+import { isSpreadsheetFile } from '@/lib/charts/spreadsheet-import'
+import { recordActivity, openActivityLog } from '@/lib/activity/activity-log'
+import { CATEGORY_COLORS } from '@/lib/charts/chart-definition'
 import { AnimatePanel } from './panels/animate-panel'
 import { ImagePanel } from './panels/image-panel'
 import { ImageCropEditor } from './image-crop-editor'
@@ -268,6 +271,12 @@ import {
 } from '@/lib/styles/apply-style'
 import { ChartPanel } from './panels/chart-panel'
 import { ChartDataPanel } from './panels/chart-data-panel'
+import { ActivityLogDialog } from './activity-log-dialog'
+import {
+  SpreadsheetImportDialog,
+  type SpreadsheetImportRequest,
+  type SpreadsheetImportResult,
+} from './spreadsheet-import-dialog'
 import {
   TextStylePicker,
   TEXT_PRESET_STYLE,
@@ -730,6 +739,8 @@ export function WorkspaceEditor({
     string | null
   >(null)
   const [chartPickerOpen, setChartPickerOpen] = useState(false)
+  const [spreadsheetImportRequest, setSpreadsheetImportRequest] =
+    useState<SpreadsheetImportRequest | null>(null)
   const [tablePickerOpen, setTablePickerOpen] = useState(false)
   /** The Fill image whose picture is being positioned in its frame (ADR 0022). */
   const [croppingImageId, setCroppingImageId] = useState<string | null>(null)
@@ -3056,17 +3067,32 @@ export function WorkspaceEditor({
     addNode('text', { x: point.x, y: point.y, editAfterInsert: true })
   }
 
-  const addChart = (chart: {
-    chartType: ChartType
-    layout?: ChartNode['layout']
-    showPoints?: boolean
-    categoryColors?: string[]
-    title: string
-    categoryLabel: string
-    valueLabel: string
-    categories: string[]
-    series: ChartNode['series']
-  }) => {
+  const addChart = (
+    chart: {
+      chartType: ChartType
+      layout?: ChartNode['layout']
+      showPoints?: boolean
+      categoryColors?: string[]
+      title: string
+      categoryLabel: string
+      valueLabel: string
+      categories: string[]
+      series: ChartNode['series']
+    },
+    point?: { x: number; y: number },
+  ) => {
+    const width = 560
+    const height = 330
+    const slideCenter = point ?? {
+      x: document.format.width / 2,
+      y: document.format.height / 2,
+    }
+    const activeGroupEntry =
+      point && insertionGroupId ? findNode(slide.root, insertionGroupId) : null
+    const center =
+      activeGroupEntry?.node.type === 'group'
+        ? applyToPoint(invert(worldMatrix(activeGroupEntry)), slideCenter)
+        : slideCenter
     const node: ChartNode = {
       id: crypto.randomUUID(),
       type: 'chart',
@@ -3087,10 +3113,13 @@ export function WorkspaceEditor({
         color: document.style.colors.chart[index % document.style.colors.chart.length],
       })),
       transform: {
-        x: 150,
-        y: 110,
-        width: 560,
-        height: 330,
+        x: Math.max(0, Math.min(document.format.width - width, center.x - width / 2)),
+        y: Math.max(
+          0,
+          Math.min(document.format.height - height, center.y - height / 2),
+        ),
+        width,
+        height,
         rotation: 0,
         opacity: 1,
         zIndex: insertionNodes.length,
@@ -3114,6 +3143,67 @@ export function WorkspaceEditor({
     selectNode(node.id)
     settleIn([node.id])
     focusCanvasSoon()
+  }
+
+  const applySpreadsheetImport = (result: SpreadsheetImportResult) => {
+    if (result.mode === 'add') {
+      addChart(
+        {
+          chartType: result.chartType,
+          title: result.data.title,
+          categoryLabel: 'Category',
+          valueLabel: 'Value',
+          categories: result.data.categories,
+          series: result.data.series,
+        },
+        result.point,
+      )
+      setSpreadsheetImportRequest(null)
+      recordActivity({
+        level: 'info',
+        code: 'CHART_IMPORT.CHART_ADDED',
+        summary: 'A chart was added from spreadsheet data.',
+      })
+      return
+    }
+
+    const target = findNode(
+      documentRef.current.slides.find((item) => item.id === slide.id)?.root ?? [],
+      result.targetChartId,
+    )
+    if (target?.node.type !== 'chart') {
+      recordActivity({
+        level: 'error',
+        code: 'CHART_IMPORT.TARGET_NOT_FOUND',
+        summary: 'The chart selected for replacement is no longer available.',
+        details: 'The spreadsheet was not applied to another object.',
+      })
+      openActivityLog()
+      return
+    }
+    const committed = commitDocument((current) =>
+      updateNodeDeep(current, result.targetChartId, (node) =>
+        node.type === 'chart'
+          ? {
+              ...node,
+              categories: result.data.categories,
+              categoryColors: result.data.categories.map(
+                (_, index) => CATEGORY_COLORS[index % CATEGORY_COLORS.length]!,
+              ),
+              series: result.data.series,
+            }
+          : node,
+      ),
+    )
+    if (!committed) return
+    selectNode(result.targetChartId)
+    setChartDataOpen(true)
+    setSpreadsheetImportRequest(null)
+    recordActivity({
+      level: 'info',
+      code: 'CHART_IMPORT.DATA_REPLACED',
+      summary: 'Chart data was replaced from a spreadsheet.',
+    })
   }
 
   /** Inserts an empty table of the chosen size, centred on the slide (ADR 0020). */
@@ -4132,6 +4222,21 @@ export function WorkspaceEditor({
             open={chartPickerOpen}
             onOpenChange={setChartPickerOpen}
             onSelect={addChart}
+            onImportFile={(file) =>
+              setSpreadsheetImportRequest({
+                file,
+                point: {
+                  x: document.format.width / 2,
+                  y: document.format.height / 2,
+                },
+                targetChart: null,
+              })
+            }
+          />
+          <SpreadsheetImportDialog
+            request={spreadsheetImportRequest}
+            onClose={() => setSpreadsheetImportRequest(null)}
+            onApply={applySpreadsheetImport}
           />
           <TablePicker
             open={tablePickerOpen}
@@ -4141,6 +4246,7 @@ export function WorkspaceEditor({
         </nav>
 
         <div className="flex min-w-0 items-center justify-end gap-1">
+          <ActivityLogDialog />
           <ShortcutTip label="Search & commands" hotkey="Mod+K">
             <Button
               variant="ghost"
@@ -4358,8 +4464,6 @@ export function WorkspaceEditor({
                                         if (!event.dataTransfer.types.includes('Files'))
                                           return
                                         event.preventDefault()
-                                        const files = imageFilesFrom(event.dataTransfer)
-                                        if (files.length === 0) return
                                         const rect =
                                           event.currentTarget.getBoundingClientRect()
                                         if (!rect.width || !rect.height) return
@@ -4371,6 +4475,31 @@ export function WorkspaceEditor({
                                             ((event.clientY - rect.top) / rect.height) *
                                             document.format.height,
                                         }
+                                        const spreadsheet = Array.from(
+                                          event.dataTransfer.files,
+                                        ).find(isSpreadsheetFile)
+                                        if (spreadsheet) {
+                                          const nodeId =
+                                            event.target instanceof Element
+                                              ? event.target.closest<HTMLElement>(
+                                                  '[data-node-id]',
+                                                )?.dataset.nodeId
+                                              : undefined
+                                          const entry = nodeId
+                                            ? findNode(slide.root, nodeId)
+                                            : null
+                                          setSpreadsheetImportRequest({
+                                            file: spreadsheet,
+                                            point,
+                                            targetChart:
+                                              entry?.node.type === 'chart'
+                                                ? entry.node
+                                                : null,
+                                          })
+                                          return
+                                        }
+                                        const files = imageFilesFrom(event.dataTransfer)
+                                        if (files.length === 0) return
                                         void importFiles(files, point)
                                       }}
                                       onClick={(event) => {
@@ -5030,6 +5159,16 @@ export function WorkspaceEditor({
                   <ChartDataPanel
                     node={chartDockNode}
                     closing={chartDockPresence.closing}
+                    onImportFile={(file) =>
+                      setSpreadsheetImportRequest({
+                        file,
+                        point: {
+                          x: document.format.width / 2,
+                          y: document.format.height / 2,
+                        },
+                        targetChart: chartDockNode,
+                      })
+                    }
                     onChange={(nextNode) =>
                       commitEdit((current) =>
                         updateNodeDeep(current, chartDockNode.id, (node) =>
