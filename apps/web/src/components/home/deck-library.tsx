@@ -277,7 +277,7 @@ export function DeckLibrary() {
               onChange={(event) => setSearch(event.currentTarget.value)}
               placeholder="Search presentations"
               aria-label="Search presentations"
-              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-faint"
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-muted"
             />
           </label>
         </div>
@@ -286,7 +286,7 @@ export function DeckLibrary() {
 
       <div className="mx-auto grid min-h-[calc(100svh-4rem)] max-w-[1600px] md:grid-cols-[15rem_minmax(0,1fr)]">
         <aside className="max-h-64 overflow-y-auto border-b border-border bg-surface px-4 py-5 md:sticky md:top-16 md:h-[calc(100svh-4rem)] md:max-h-none md:overflow-y-auto md:border-b-0 md:border-r md:px-4 md:py-7">
-          <p className="mb-2 px-2 font-mono text-[10px] tracking-[.14em] text-foreground-faint">
+          <p className="mb-2 px-2 font-mono text-[10px] tracking-[.14em] text-foreground-muted">
             LIBRARY
           </p>
           <button
@@ -305,7 +305,7 @@ export function DeckLibrary() {
             <Clock size={17} aria-hidden /> Recents
           </button>
           <div className="mt-8 flex items-center justify-between px-2">
-            <p className="font-mono text-[10px] tracking-[.14em] text-foreground-faint">
+            <p className="font-mono text-[10px] tracking-[.14em] text-foreground-muted">
               MY WORKSPACES
             </p>
             <button
@@ -412,7 +412,7 @@ export function DeckLibrary() {
                         <span className="min-w-0 flex-1 truncate">
                           {workspace.name}
                         </span>
-                        <span className="text-xs tabular-nums text-foreground-faint">
+                        <span className="text-xs tabular-nums text-foreground-secondary">
                           {library.state === 'ready' ? deckCount : ''}
                         </span>
                       </MenuContextTrigger>
@@ -440,7 +440,7 @@ export function DeckLibrary() {
                       disabled={workspace.id === PERSONAL_WORKSPACE_ID}
                       className={MENU_ITEM}
                     >
-                      <MenuItemIcon className="mr-2 text-accent-strong">
+                      <MenuItemIcon className="mr-2 text-accent-text">
                         <Trash size={14} aria-hidden />
                       </MenuItemIcon>
                       Delete workspace…
@@ -482,7 +482,7 @@ export function DeckLibrary() {
               </div>
             </form>
           ) : null}
-          <p className="mt-5 border-t border-border px-2 pt-4 text-xs leading-relaxed text-foreground-faint">
+          <p className="mt-5 border-t border-border px-2 pt-4 text-xs leading-relaxed text-foreground-secondary">
             Workspaces are stored on this device. They are not shared or synced.
           </p>
         </aside>
@@ -496,7 +496,7 @@ export function DeckLibrary() {
                 onChange={(event) => setSearch(event.currentTarget.value)}
                 placeholder="Search presentations"
                 aria-label="Search presentations"
-                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-faint"
+                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-muted"
               />
             </label>
           </div>
@@ -508,7 +508,7 @@ export function DeckLibrary() {
               <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
                 {activeWorkspace?.name ?? 'Recents'}
               </h1>
-              <p className="mt-2 text-sm text-foreground-muted">
+              <p className="mt-2 text-sm text-foreground-secondary">
                 Your presentations, saved on this device and ready offline.
               </p>
             </div>
@@ -518,7 +518,7 @@ export function DeckLibrary() {
           </div>
 
           {problem ? (
-            <p role="alert" className="mb-4 text-sm text-accent-strong">
+            <p role="alert" className="mb-4 text-sm text-accent-text">
               {problem}
             </p>
           ) : null}
@@ -526,7 +526,7 @@ export function DeckLibrary() {
           {library.state === 'loading' ? (
             <DeckGridSkeleton />
           ) : library.state === 'error' ? (
-            <p role="alert" className="text-sm text-accent-strong">
+            <p role="alert" className="text-sm text-accent-text">
               {library.message}
             </p>
           ) : visibleDecks.length === 0 ? (
@@ -718,7 +718,7 @@ function EmptyStateIllustration({ className }: { className: string }) {
 }
 
 const MENU_ITEM =
-  'flex cursor-default items-center rounded px-2 py-1.5 text-xs outline-none data-highlighted:bg-surface-muted data-destructive:text-accent-strong'
+  'flex cursor-default items-center rounded px-2 py-1.5 text-xs outline-none data-highlighted:bg-surface-muted data-destructive:text-accent-text'
 
 function DeckCard({
   deck,
@@ -791,7 +791,7 @@ function DeckCard({
                   {deck.title}
                 </button>
               )}
-              <p className="mt-0.5 truncate text-xs text-foreground-muted">
+              <p className="mt-0.5 truncate text-xs text-foreground-secondary">
                 {workspaceName} · {formatEdited(deck.savedAt)} · {slides}{' '}
                 {slides === 1 ? 'slide' : 'slides'}
               </p>
@@ -885,7 +885,7 @@ function DeckCard({
                 onChange={(event) => setWorkspaceSearch(event.currentTarget.value)}
                 placeholder="Search workspaces"
                 aria-label="Search workspaces"
-                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-faint"
+                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-muted"
               />
             </label>
           </div>

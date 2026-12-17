@@ -7,11 +7,13 @@
   --color-surface-muted: var(--surface-muted);
   --color-foreground: var(--foreground);
   --color-foreground-muted: var(--foreground-muted);
+  --color-foreground-secondary: var(--foreground-secondary);
   --color-foreground-faint: var(--foreground-faint);
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
-  --color-destructive: var(--accent-strong);
+  --color-accent-text: var(--accent-text);
+  --color-destructive: var(--destructive);
   --color-ring: var(--ring);
   --color-motion-enter: var(--motion-enter);
   --color-motion-exit: var(--motion-exit);
@@ -24,11 +26,14 @@
   --surface: #fbfaf7;
   --surface-muted: #f0efea;
   --foreground: #282925;
-  --foreground-muted: #777970;
-  --foreground-faint: #999990;
+  --foreground-muted: #6b6d65;
+  --foreground-secondary: #777970;
+  --foreground-faint: #85867e;
   --border: #e4e2dc;
   --accent: #a45139;
   --accent-strong: #8b452f;
+  --accent-text: #8b452f;
+  --destructive: #8b452f;
   --ring: #a45139;
   /* Element animations (ADR 0011): enter is green, exit is berry. White icons on both pass 4.5:1. */
   --motion-enter: #287a50;
@@ -39,7 +44,7 @@
   --cursor-kofa-text: url('/cursors/text.svg') 10 10, text;
   --cursor-kofa-move: url('/cursors/move.svg') 9 9, move;
   --cursor-kofa-rotate: url('/cursors/rotate.svg') 12 12, grab;
-  font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', 'Poppins', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -51,10 +56,13 @@
   --surface-muted: #292d28;
   --foreground: #f1eee6;
   --foreground-muted: #b1b1a8;
-  --foreground-faint: #898d85;
+  --foreground-secondary: #9b9d95;
+  --foreground-faint: #81837a;
   --border: #3a4039;
   --accent: #ac6144;
   --accent-strong: #853f2c;
+  --accent-text: #d78a69;
+  --destructive: #d78a69;
   --ring: #d78a69;
   --motion-enter: #55bd7d;
   --motion-exit: #df6795;
@@ -69,10 +77,13 @@
     --surface-muted: #292d28;
     --foreground: #f1eee6;
     --foreground-muted: #b1b1a8;
-    --foreground-faint: #898d85;
+    --foreground-secondary: #9b9d95;
+    --foreground-faint: #81837a;
     --border: #3a4039;
     --accent: #ac6144;
     --accent-strong: #853f2c;
+    --accent-text: #d78a69;
+    --destructive: #d78a69;
     --ring: #d78a69;
     --motion-enter: #55bd7d;
     --motion-exit: #df6795;

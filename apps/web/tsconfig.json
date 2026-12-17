@@ -20,6 +20,7 @@
     "test/**/*.ts",
     "test/**/*.tsx",
     "vite.config.ts",
+    "cloudflare.config.ts",
     "drizzle.config.ts"
   ]
 }

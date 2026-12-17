@@ -11,6 +11,10 @@ import fraunces from '@fontsource-variable/fraunces/index.css?url'
 import frauncesItalic from '@fontsource-variable/fraunces/wght-italic.css?url'
 import instrument from '@fontsource-variable/instrument-sans/index.css?url'
 import instrumentItalic from '@fontsource-variable/instrument-sans/wght-italic.css?url'
+import poppins400 from '@fontsource/poppins/400.css?url'
+import poppins500 from '@fontsource/poppins/500.css?url'
+import poppins600 from '@fontsource/poppins/600.css?url'
+import poppins700 from '@fontsource/poppins/700.css?url'
 import jakarta from '@fontsource-variable/plus-jakarta-sans/index.css?url'
 import jakartaItalic from '@fontsource-variable/plus-jakarta-sans/wght-italic.css?url'
 import sourceSerif from '@fontsource-variable/source-serif-4/index.css?url'
@@ -27,6 +31,10 @@ export const coreFontStylesheets: readonly string[] = [
   sourceSerifItalic,
   instrument,
   instrumentItalic,
+  poppins400,
+  poppins500,
+  poppins600,
+  poppins700,
   bricolage,
   jakarta,
   jakartaItalic,

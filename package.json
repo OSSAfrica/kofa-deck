@@ -6,6 +6,10 @@
   "scripts": {
     "dev": "pnpm --filter @kofa/web dev",
     "build": "pnpm --filter @kofa/web build",
+    "cf:dev": "pnpm --filter @kofa/web cf:dev",
+    "cf:build": "pnpm --filter @kofa/web cf:build",
+    "cf:deploy": "pnpm --filter @kofa/web cf:deploy",
+    "cf:preview": "pnpm --filter @kofa/web cf:preview",
     "format": "oxfmt apps packages package.json pnpm-workspace.yaml",
     "format:check": "oxfmt --check apps packages package.json pnpm-workspace.yaml",
     "icons:index": "node scripts/generate-icon-search-index.mjs",

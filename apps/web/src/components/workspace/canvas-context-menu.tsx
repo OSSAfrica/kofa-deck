@@ -160,13 +160,13 @@ function Item({
         'flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-[13px] outline-none',
         'data-highlighted:bg-surface-muted data-disabled:pointer-events-none data-disabled:opacity-45',
         destructive &&
-          'text-accent-strong data-highlighted:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
+          'text-accent-text data-highlighted:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]',
       )}
     >
       <MenuItemIcon
         className={cn(
           'grid size-4 shrink-0 place-items-center',
-          destructive ? 'text-accent-strong' : 'text-foreground-muted',
+          destructive ? 'text-accent-text' : 'text-foreground-muted',
         )}
       >
         <Icon size={15} weight="Outline" />

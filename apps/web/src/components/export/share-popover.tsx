@@ -100,7 +100,7 @@ export function SharePopover({
         >
           <div>
             <PopoverTitle className="text-sm font-semibold">Export</PopoverTitle>
-            <p className="mt-0.5 text-xs text-foreground-muted">
+            <p className="mt-0.5 text-xs text-foreground-secondary">
               Download “{document.title}” to share it anywhere.
             </p>
           </div>
@@ -131,14 +131,14 @@ export function SharePopover({
                   aria-hidden
                 />
                 <span className="text-xs font-medium">{label}</span>
-                <span className="text-[11px] leading-snug text-foreground-muted">
+                <span className="text-[11px] leading-snug text-foreground-secondary">
                   {hint}
                 </span>
               </button>
             ))}
           </div>
           {problem ? (
-            <p role="alert" className="text-xs text-accent-strong">
+            <p role="alert" className="text-xs text-accent-text">
               {problem}
             </p>
           ) : null}

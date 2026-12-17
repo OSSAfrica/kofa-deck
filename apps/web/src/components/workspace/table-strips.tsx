@@ -134,7 +134,7 @@ export function TableStrips({
             <MenuItem
               value="delete"
               disabled={columns <= 1}
-              className={cn(itemClass, 'text-accent-strong')}
+              className={cn(itemClass, 'text-accent-text')}
             >
               Delete column
             </MenuItem>
@@ -187,7 +187,7 @@ export function TableStrips({
             <MenuItem
               value="delete"
               disabled={rows <= 1}
-              className={cn(itemClass, 'text-accent-strong')}
+              className={cn(itemClass, 'text-accent-text')}
             >
               Delete row
             </MenuItem>

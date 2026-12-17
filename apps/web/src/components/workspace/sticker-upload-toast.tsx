@@ -49,7 +49,7 @@ export function StickerUploadToast({ onOpenStickers }: { onOpenStickers: () => v
       data-state={toast.phase}
       className="kd-sticker-toast group fixed bottom-5 left-1/2 z-[120] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-surface px-2.5 py-2 text-foreground shadow-xl"
     >
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent/10 text-accent-strong">
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent/10 text-accent-text">
         <Sticker size={17} aria-hidden="true" />
       </span>
       <span className="min-w-0 truncate text-xs font-medium">{label}</span>

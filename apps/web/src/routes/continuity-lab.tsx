@@ -314,7 +314,7 @@ function PlanPanel({ plan, frame }: { plan: ContinuityPlan; frame: ContinuityFra
         {plan.matched.map((pair) => (
           <Row key={pair.continuityId} name={pair.from.name} detail={pair.continuityId}>
             {pair.crossfade.length ? (
-              <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] text-accent-strong">
+              <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] text-accent-text">
                 crossfade: {pair.crossfade.join(', ')}
               </span>
             ) : (
@@ -340,7 +340,7 @@ function PlanPanel({ plan, frame }: { plan: ContinuityPlan; frame: ContinuityFra
       {plan.warnings.length ? (
         <PanelSection title="Warnings" count={plan.warnings.length}>
           {plan.warnings.map((warning) => (
-            <p key={warning} className="text-[11px] leading-relaxed text-accent-strong">
+            <p key={warning} className="text-[11px] leading-relaxed text-accent-text">
               {warning}
             </p>
           ))}

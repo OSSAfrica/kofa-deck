@@ -85,14 +85,14 @@ export function SettingsPage({ deckId }: { deckId?: string }) {
               <h2 id="appearance-title" className="text-xl font-semibold">
                 Appearance
               </h2>
-              <p className="mt-1 text-sm text-foreground-muted">
+              <p className="mt-1 text-sm text-foreground-secondary">
                 Choose how Kofa Deck looks on this device.
               </p>
             </div>
             <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-sm font-medium">Color theme</h3>
-                <p className="mt-1 text-sm text-foreground-muted">
+                <p className="mt-1 text-sm text-foreground-secondary">
                   Use your system setting or choose a theme.
                 </p>
               </div>
@@ -126,7 +126,7 @@ export function SettingsPage({ deckId }: { deckId?: string }) {
               <h2 id="editor-title" className="text-xl font-semibold">
                 Editor
               </h2>
-              <p className="mt-1 text-sm text-foreground-muted">
+              <p className="mt-1 text-sm text-foreground-secondary">
                 Adjust the controls shown while editing presentations.
               </p>
             </div>
@@ -137,7 +137,7 @@ export function SettingsPage({ deckId }: { deckId?: string }) {
                 </label>
                 <p
                   id="advanced-description"
-                  className="mt-1 text-sm text-foreground-muted"
+                  className="mt-1 text-sm text-foreground-secondary"
                 >
                   Keep advanced options open across editor panels.
                 </p>
@@ -156,13 +156,13 @@ export function SettingsPage({ deckId }: { deckId?: string }) {
               <h2 id="storage-title" className="text-xl font-semibold">
                 Storage
               </h2>
-              <p className="mt-1 text-sm text-foreground-muted">
+              <p className="mt-1 text-sm text-foreground-secondary">
                 Where your work is kept.
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface p-5">
               <h3 className="text-sm font-medium">Stored on this device</h3>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-foreground-muted">
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-foreground-secondary">
                 Presentations and editor preferences are saved in this browser. They are
                 available offline on this device; use the presentation’s Share menu to
                 export a copy.

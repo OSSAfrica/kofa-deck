@@ -59,6 +59,43 @@ Offline support registers only in production builds, so try it with `build` and 
 | `/continuity-lab`            | Play, scrub and inspect one Smart move transition            |
 | `/renderer-lab`              | The same scene in DOM and SVG, side by side                  |
 
+## Cloudflare Workers
+
+The Cloudflare CLI (`cf`) and Cloudflare Vite plugin are the supported path for local
+Workers testing and deployment. The typed Worker configuration lives in
+[`apps/web/cloudflare.config.ts`](apps/web/cloudflare.config.ts). Start the app with
+Cloudflare's local runtime, build without deploying, or deploy after authenticating with
+Cloudflare:
+
+```sh
+pnpm cf:dev
+pnpm cf:build
+pnpm cf:deploy
+pnpm cf:preview
+```
+
+`pnpm cf:deploy` publishes to the account selected by `cf auth login` or
+`CLOUDFLARE_ACCOUNT_ID`; it does not run during build or type checks. Use `pnpm cf:build`
+to validate the Cloudflare build without uploading it.
+
+[`apps/web/self-hosting/wrangler.jsonc`](apps/web/self-hosting/wrangler.jsonc) is provided as an alternative for
+people self-hosting Kofa Deck in their own Cloudflare account. From `apps/web`, run
+`pnpm build` to create the Cloudflare Vite build output, then use
+`pnpm dlx wrangler deploy --dry-run --config self-hosting/wrangler.jsonc` to validate it,
+or omit `--dry-run` to deploy that output with Wrangler.
+The default Cloudflare scripts above use `cloudflare.config.ts` through `cf`.
+
+### Secrets and environment variables
+
+No deployment secrets are required by the app yet. Keep any future Worker secrets in
+Cloudflare's secret manager or a local `.dev.vars` file. The checked-in
+[`.dev.vars.example`](.dev.vars.example) contains no values; copy it to `.dev.vars` for
+local secret configuration. `.dev.vars`, `.env` files, and `.cloudflare` build state are
+ignored by Git. Never put secrets in source code, Wrangler config, or variables prefixed
+with `VITE_`, because Vite exposes those values to browser code. For CI deployments, add
+`CLOUDFLARE_API_TOKEN` to the CI provider's encrypted secrets and scope it to the required
+Cloudflare account and Workers permissions.
+
 ## How it's built
 
 A pnpm workspace (no Turborepo):
