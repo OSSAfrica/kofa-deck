@@ -241,6 +241,7 @@ export {
   hasResponsiveBehavior,
   resolveResponsiveSlideLayout,
   responsiveModeForWidth,
+  responsiveOrderForSlide,
   responsiveViewportForWidth,
   type ResponsiveLayoutOptions,
   type ResponsiveSlideLayout,

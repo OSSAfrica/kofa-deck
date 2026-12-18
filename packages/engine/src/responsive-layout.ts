@@ -240,6 +240,16 @@ export function createAutoResponsiveLayout(
   return slide.root.length > 0 ? autoLayoutForNodes(slide.root, sourceWidth) : null
 }
 
+/**
+ * Ids of the slide's top-level elements in the order they appear on smaller
+ * screens: the saved order, with newer elements at their reading position.
+ */
+export function responsiveOrderForSlide(slide: Slide): string[] {
+  // Same rule as the resolver. Without a layout, the order Auto layout would choose.
+  if (!slide.responsiveLayout) return visualOrder(slide.root)
+  return orderNodes(slide.root, slide.responsiveLayout.order).map((node) => node.id)
+}
+
 export function hasResponsiveBehavior(slide: Slide): boolean {
   const hasVisibilityRule = (nodes: readonly SceneNode[]): boolean =>
     nodes.some(

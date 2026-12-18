@@ -136,6 +136,7 @@ import {
   setSlideTransition,
   resolveTextStyle,
   resolveResponsiveSlideLayout,
+  responsiveOrderForSlide,
   responsiveViewportForWidth,
   createAutoResponsiveLayout,
   deviceFrameSpec,
@@ -5259,11 +5260,32 @@ export function WorkspaceEditor({
                               }}
                             >
                               <div
-                                className="absolute left-0 top-0 origin-top-left"
+                                className="absolute left-0 top-0 origin-top-left cursor-pointer"
+                                title="Click an element to choose how it fits this screen"
                                 style={{
                                   width: responsivePreview.width,
                                   height: responsivePreview.height,
                                   transform: `scale(${responsivePreviewScale})`,
+                                }}
+                                onClick={(event) => {
+                                  // The device window is scaled to fit the stage
+                                  // as well, so use the rendered size.
+                                  const bounds =
+                                    event.currentTarget.getBoundingClientRect()
+                                  const ratio = bounds.width / responsivePreview.width
+                                  const x = (event.clientX - bounds.left) / ratio
+                                  const y = (event.clientY - bounds.top) / ratio
+                                  const hit = [...responsivePreview.root]
+                                    .reverse()
+                                    .find(
+                                      ({ transform: t }) =>
+                                        x >= t.x &&
+                                        x <= t.x + t.width &&
+                                        y >= t.y &&
+                                        y <= t.y + t.height,
+                                    )
+                                  if (hit) selectNode(hit.id)
+                                  else selectNode(null)
                                 }}
                               >
                                 <DomScene nodes={responsivePreview.root} />
@@ -6120,6 +6142,9 @@ export function WorkspaceEditor({
                             <div className="border-t border-border pt-4">
                               <ResponsiveLayoutControls
                                 layout={slide.responsiveLayout}
+                                nodes={slide.root}
+                                order={responsiveOrderForSlide(slide)}
+                                onSelectNode={(nodeId) => selectNode(nodeId)}
                                 previewWidth={responsivePreviewWidth}
                                 autoLayoutAvailable={slide.root.length > 0}
                                 onAutoLayout={() => {
