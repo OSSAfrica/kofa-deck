@@ -15,7 +15,7 @@ import {
   type MeasureStyledText,
 } from './rich-text.ts'
 import { scaleNode } from './scene-graph.ts'
-import { layoutTable } from './table.ts'
+import { layoutTable, normalizeColumnWidths, tableCellTextStyle } from './table.ts'
 
 /** Widest viewport that counts as mobile, for visibility rules and previews. */
 export const RESPONSIVE_MOBILE_MAX_WIDTH = 480
@@ -437,6 +437,66 @@ function textHeight(node: SceneNode, width: number, measurement: Measurement) {
   ).contentHeight
 }
 
+/**
+ * Widens columns whose longest word would not fit, taking the space from
+ * columns with room to spare, so a narrow table wraps between words rather
+ * than inside them. When nothing has room, columns share the width in
+ * proportion to what they need.
+ */
+function fitTableColumns(
+  table: TableNode,
+  width: number,
+  measurement: Measurement,
+): number[] {
+  return tableColumnFit(table, width, measurement).columnWidths
+}
+
+function tableColumnFit(
+  table: TableNode,
+  width: number,
+  measurement: Measurement,
+): { columnWidths: number[]; fits: boolean } {
+  const padding = Math.max(6, Math.round(table.textStyle.fontSize * 0.45))
+  const fractions = normalizeColumnWidths(table.columnWidths)
+  const needs = fractions.map(
+    (_, column) =>
+      Math.max(
+        0,
+        ...table.cells.map((row, rowIndex) => {
+          const style = resolveTextStyle(tableCellTextStyle(table, rowIndex), '#000')
+          const words = (row[column] ?? '').split(/\s+/).filter(Boolean)
+          return Math.max(
+            0,
+            ...words.map((word) => measurement.measureText(word, style)),
+          )
+        }),
+      ) +
+      padding * 2 +
+      1,
+  )
+  const widths = fractions.map((fraction) => fraction * width)
+  if (widths.every((columnWidth, index) => columnWidth >= needs[index]!))
+    return { columnWidths: table.columnWidths, fits: true }
+  const totalNeed = needs.reduce((sum, need) => sum + need, 0)
+  if (totalNeed > width)
+    return { columnWidths: needs.map((need) => need / totalNeed), fits: false }
+  const deficit = widths.reduce(
+    (sum, columnWidth, index) => sum + Math.max(0, needs[index]! - columnWidth),
+    0,
+  )
+  const slack = widths.map((columnWidth, index) =>
+    Math.max(0, columnWidth - needs[index]!),
+  )
+  const totalSlack = slack.reduce((sum, value) => sum + value, 0)
+  const columnWidths = widths.map((columnWidth, index) => {
+    const need = needs[index]!
+    const next =
+      columnWidth < need ? need : columnWidth - (deficit * slack[index]!) / totalSlack
+    return next / width
+  })
+  return { columnWidths, fits: true }
+}
+
 function tableHeight(node: TableNode, width: number, measurement: Measurement) {
   return layoutTable(node, { width, height: 0 }, (style) => {
     const resolved = resolveTextStyle(style, '#000')
@@ -470,6 +530,8 @@ function sizeNode(
   if (fills) {
     const width = Math.max(minWidth, slotWidth)
     result = { ...result, transform: { ...result.transform, width } }
+    if (result.type === 'table')
+      result = { ...result, columnWidths: fitTableColumns(result, width, measurement) }
     if (result.type === 'group' && childLayout) {
       const nested = layoutNodes(result.children, childLayout, width, measurement)
       result = {
@@ -742,6 +804,9 @@ export function responsiveIssuesForWidth(
 ): ResponsiveIssue[] {
   if (responsiveModeForWidth(slide, width) === 'authored') return []
   const layout = resolveResponsiveSlideLayout(slide, width, options)
+  const measurement: Measurement = {
+    measureText: options.measureText ?? estimateText,
+  }
   if (layout.root.length === 0) return slide.root.length > 0 ? [{ kind: 'empty' }] : []
   const issues: ResponsiveIssue[] = []
   const screens = layout.height / PHONE_SCREEN_HEIGHT
@@ -752,7 +817,8 @@ export function responsiveIssuesForWidth(
     if (!original) continue
     if (node.type === 'table') {
       const columnWidth = node.transform.width * Math.min(...node.columnWidths)
-      if (columnWidth < MIN_TABLE_COLUMN)
+      const { fits } = tableColumnFit(node, node.transform.width, measurement)
+      if (!fits || columnWidth < MIN_TABLE_COLUMN)
         issues.push({ kind: 'narrow-table', nodeId: node.id, columnWidth })
       continue
     }
