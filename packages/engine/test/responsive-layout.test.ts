@@ -514,3 +514,47 @@ test('a group whose columns stack is not reported as shrunk', () => {
   const slide = autoSlide([text('title', 72, 60, 480, 80), steps])
   assert.deepEqual(responsiveIssuesForWidth(slide, 360), [])
 })
+
+test('narrow tables widen columns so words are not split', () => {
+  const data = createTableData(3, 3)
+  data.cells = [
+    ['Focus', 'First move', 'Signal'],
+    ['Wayfinding', 'Add clear route signs', 'Fewer wrong turns'],
+    ['Crossings', 'Test a safer crossing', 'More people cross'],
+  ]
+  data.columnWidths = [0.16, 0.5, 0.34]
+  const plan: TableNode = {
+    ...data,
+    id: 'plan',
+    type: 'table',
+    name: 'plan',
+    visible: true,
+    locked: false,
+    transform: {
+      ...textTemplate.transform,
+      x: 72,
+      y: 200,
+      width: 808,
+      height: 120,
+      rotation: 0,
+    },
+  }
+  const charWidth = (word: string) => word.length * 7
+  const layout = resolveResponsiveSlideLayout(autoSlide([plan]), 360, {
+    measureText: (value) => charWidth(value),
+  })
+  const resolved = find(layout.root, 'plan') as TableNode
+  const first = resolved.columnWidths[0]! * resolved.transform.width
+  assert.ok(first >= charWidth('Wayfinding'), `first column is ${first}px`)
+  assert.ok(
+    Math.abs(resolved.columnWidths.reduce((sum, value) => sum + value, 0) - 1) < 1e-9,
+  )
+  const wide = resolveResponsiveSlideLayout(autoSlide([plan]), 768, {
+    measureText: (value) => charWidth(value),
+  })
+  assert.deepEqual(
+    (find(wide.root, 'plan') as TableNode).columnWidths,
+    data.columnWidths,
+    'tables with room keep their columns',
+  )
+})
