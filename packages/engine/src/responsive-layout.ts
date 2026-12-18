@@ -245,10 +245,9 @@ export function createAutoResponsiveLayout(
  * screens: the saved order, with newer elements at their reading position.
  */
 export function responsiveOrderForSlide(slide: Slide): string[] {
-  return orderNodes(
-    slide.root,
-    slide.responsiveLayout?.order ?? visualOrder(slide.root),
-  ).map((node) => node.id)
+  // Same rule as the resolver. Without a layout, the order Auto layout would choose.
+  if (!slide.responsiveLayout) return visualOrder(slide.root)
+  return orderNodes(slide.root, slide.responsiveLayout.order).map((node) => node.id)
 }
 
 export function hasResponsiveBehavior(slide: Slide): boolean {

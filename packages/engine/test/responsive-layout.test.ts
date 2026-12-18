@@ -440,3 +440,16 @@ test('the small-screen order lists every element, saved order first', () => {
   }
   assert.deepEqual(responsiveOrderForSlide(reordered), ['body', 'title', 'late'])
 })
+
+test('the small-screen order matches the resolver when no order is saved', () => {
+  const slide = autoSlide([
+    text('body', 72, 200, 480, 80),
+    text('title', 72, 60, 480, 80),
+  ])
+  const { order: _order, ...layout } = slide.responsiveLayout!
+  const unordered = { ...slide, responsiveLayout: layout }
+  const resolved = resolveResponsiveSlideLayout(unordered, 360).root.map(
+    (node) => node.id,
+  )
+  assert.deepEqual(responsiveOrderForSlide(unordered), resolved)
+})

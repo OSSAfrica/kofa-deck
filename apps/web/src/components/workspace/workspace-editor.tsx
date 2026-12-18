@@ -5268,14 +5268,13 @@ export function WorkspaceEditor({
                                   transform: `scale(${responsivePreviewScale})`,
                                 }}
                                 onClick={(event) => {
+                                  // The device window is scaled to fit the stage
+                                  // as well, so use the rendered size.
                                   const bounds =
                                     event.currentTarget.getBoundingClientRect()
-                                  const x =
-                                    (event.clientX - bounds.left) /
-                                    responsivePreviewScale
-                                  const y =
-                                    (event.clientY - bounds.top) /
-                                    responsivePreviewScale
+                                  const ratio = bounds.width / responsivePreview.width
+                                  const x = (event.clientX - bounds.left) / ratio
+                                  const y = (event.clientY - bounds.top) / ratio
                                   const hit = [...responsivePreview.root]
                                     .reverse()
                                     .find(
