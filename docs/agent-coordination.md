@@ -157,12 +157,20 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ### Responsive device-frame aspect ratio — Codex
 
-- Status: In progress
+- Status: Included in PR #13 (Claude Code) as commit `3bf06ce`
 - Branch: `fix/responsive-preview-frame-ratio`
-- Handoff (Claude Code, 2026-12-17): the uncommitted engine change and test were saved as local commit `0f0f61b` on this branch, unpushed, so the main checkout could move to `main`. Review and amend that commit before opening a PR.
+- Handoff (Claude Code, 2026-12-17/18): saved from the uncommitted checkout as local commit `0f0f61b`, then carried into `fix/responsive-layout-baseline` (PR #13) with a final message. The local branch `fix/responsive-preview-frame-ratio` can be deleted once #13 merges.
 - Files: `packages/engine/src/responsive-layout.ts`, new `packages/engine/test/responsive-layout.test.ts`
 - Scope: Preserve each device frame's physical width-to-height ratio when responsive layouts resize the frame group, including explicit minimum-height constraints.
 - Verification: Two focused engine tests, web TypeScript, and production build pass.
+
+### Responsive layout fixes — Claude Code
+
+- Status: PR #13 open from `fix/responsive-layout-baseline`
+- Files: `packages/engine/src/responsive-layout.ts`, `packages/engine/src/index.ts`, `packages/engine/test/responsive-layout.test.ts`, new `apps/web/src/lib/responsive/use-responsive-measurement.ts`, `apps/web/src/components/present/presenter.tsx`, `apps/web/src/components/workspace/workspace-editor.tsx` (responsive preview and frame choice only), `docs/adr/0028-responsive-layout-semantics.md`, this note
+- Scope: Step 1 of the responsive review. Desktop output scales the authored slide. Flow layouts keep the size of shapes and illustrations, stack card rows, respect rotation, size tables, and use real text measurement. Reading order uses XY cuts. Tablet now runs to 959px.
+- Next: per-element small-screen settings (Fill / Keep size / Hide), then per-screen canvas editing.
+- Verification: 308 tests, web TypeScript and formatting pass. Browser checks of all six sample slides in the editor preview and in Present.
 
 ### Agent setup guidance, WebMCP origin trial and connector plan — Claude Code
 
