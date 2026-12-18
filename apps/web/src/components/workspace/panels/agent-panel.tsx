@@ -30,7 +30,8 @@ export function AgentPanel(props: AgentPanelProps) {
           <>
             <p>Let an AI agent edit this presentation with you.</p>
             <p>
-              Access turns off when you leave the editor. This feature is experimental.
+              Access stays on in this tab, even after a refresh, until you pause it or
+              close the tab. This feature is experimental.
             </p>
           </>
         }

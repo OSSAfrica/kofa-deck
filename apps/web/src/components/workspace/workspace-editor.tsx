@@ -301,6 +301,8 @@ import {
   PopoverTrigger,
 } from '@ui-sdk/react/popover'
 
+const AGENT_ACCESS_KEY = 'kofa:agent-access'
+
 const SHAPE_OPTIONS = [
   { kind: 'rectangle', label: 'Rectangle' },
   { kind: 'rounded-rectangle', label: 'Rounded rectangle' },
@@ -786,7 +788,26 @@ export function WorkspaceEditor({
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [chartDataOpen, setChartDataOpen] = useState(false)
   const [chartDataController] = useState(createResizableController)
-  const [agentAccessEnabled, setAgentAccessEnabled] = useState(false)
+  const [agentAccessEnabled, setAgentAccessEnabledState] = useState(false)
+  // Remembered for this tab only, so a refresh keeps access on but a new tab
+  // or a closed one starts with it off.
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem(AGENT_ACCESS_KEY) === 'on')
+        setAgentAccessEnabledState(true)
+    } catch {
+      // Storage can be unavailable; access then stays off.
+    }
+  }, [])
+  const setAgentAccessEnabled = (enabled: boolean) => {
+    setAgentAccessEnabledState(enabled)
+    try {
+      if (enabled) window.sessionStorage.setItem(AGENT_ACCESS_KEY, 'on')
+      else window.sessionStorage.removeItem(AGENT_ACCESS_KEY)
+    } catch {
+      // Storage can be unavailable; the choice then lasts until the page closes.
+    }
+  }
   const [responsivePreviewWidth, setResponsivePreviewWidth] = useState<number | null>(
     null,
   )

@@ -6,7 +6,7 @@
 
 ## Implementation progress
 
-The first version merged in PR #9. It can read a bounded outline and the active slide, select a slide, add text, shapes and sticky notes, replace text, move or resize unlocked elements, and set slide transitions. Access is opt-in for the current editor session, and edits use the normal document history and autosave.
+The first version merged in PR #9. It can read a bounded outline and the active slide, select a slide, add text, shapes and sticky notes, replace text, move or resize unlocked elements, and set slide transitions. Access is opt-in, and edits use the normal document history and autosave. Since 2026-12-18 the choice is kept in `sessionStorage`, so it survives a refresh of the same tab but not a new or closed tab.
 
 Three responsive tools followed (2026-12-18):
 
@@ -172,7 +172,7 @@ Do not expose image import, network-backed media search, arbitrary links, or opa
 3. The browser/agent surfaces Kofa's tools. Kofa shows an active indicator and a pause control.
 4. The agent reads a compact outline, then makes targeted edits. Kofa displays changes in the canvas and document history as they happen.
 5. User can undo, revise through the agent, or continue editing manually. Autosave status remains the existing Kofa status.
-6. Disabling access unregisters tools and cancels pending calls. Navigation or closing the tab ends the session.
+6. Disabling access unregisters tools and cancels pending calls. Closing the tab ends the session; a refresh of the same tab keeps access on.
 
 Keep user-facing wording accurate: Kofa makes tools available to a compatible browser agent; it does not select, run, or guarantee a particular external agent.
 
