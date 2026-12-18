@@ -1,7 +1,13 @@
 import { useWebMCP } from 'use-webmcp-tool'
 import {
+  responsiveIssuesForWidth,
+  responsiveModeForWidth,
+  responsiveOrderForSlide,
   walkNodes,
   type PresentationDocument,
+  type ResponsiveLayoutOptions,
+  type ResponsiveSizing,
+  type ResponsiveViewport,
   type ShapeGeometry,
   type SlideTransitionType,
   type TransitionDirection,
@@ -68,6 +74,17 @@ export type AgentTransitionInput = {
   durationMs?: number
 }
 
+export type AgentSmallScreenInput = {
+  slideId: string
+  elementId: string
+  sizing?: ResponsiveSizing | 'auto'
+  hiddenOn?: ResponsiveViewport[]
+}
+
+const SIZINGS = ['auto', 'fill', 'keep'] as const
+const VIEWPORTS: readonly ResponsiveViewport[] = ['mobile', 'tablet', 'desktop']
+const CHECK_WIDTHS = { mobile: 360, tablet: 768 } as const
+
 export type EditorAgentToolActions = {
   enabled: boolean
   getDocument: () => PresentationDocument
@@ -77,6 +94,10 @@ export type EditorAgentToolActions = {
   setElementBounds: (input: AgentBoundsInput) => string
   setText: (input: AgentTextInput) => string
   setSlideTransition: (input: AgentTransitionInput) => string
+  /** Real text measurement when fonts have loaded; estimates otherwise. */
+  getResponsiveOptions: () => ResponsiveLayoutOptions
+  autoLayoutSlides: (slideIds: string[], replaceExisting: boolean) => string
+  setSmallScreen: (input: AgentSmallScreenInput) => string
 }
 
 function requireText(value: unknown, label: string, max: number): string {
@@ -397,6 +418,137 @@ export function useEditorAgentTools(actions: EditorAgentToolActions) {
     },
   })
 
+  const checkSmallScreens = useWebMCP<
+    { slideId?: string; screen?: keyof typeof CHECK_WIDTHS },
+    unknown
+  >({
+    name: 'check_slide_on_small_screens',
+    description:
+      'Report how a slide reflows on a phone or tablet: whether it has a responsive layout, the order elements appear in, and problems a reader would notice, such as shrunken elements, cramped tables, tiny text or a very long scroll. Desktop always shows the authored slide.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slideId: {
+          type: 'string',
+          minLength: 1,
+          description: 'Slide to check. Defaults to the active slide.',
+        },
+        screen: {
+          type: 'string',
+          enum: Object.keys(CHECK_WIDTHS),
+          description: 'Screen to check. Defaults to mobile (360px wide).',
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    enabled: actions.enabled,
+    execute: ({ slideId, screen = 'mobile' }) => {
+      const document = actions.getDocument()
+      const slide = requireSlide(document, slideId ?? actions.getActiveSlideId())
+      const width = CHECK_WIDTHS[screen]
+      if (width === undefined) throw new Error('Choose mobile or tablet.')
+      const byId = new Map(slide.root.map((node) => [node.id, node]))
+      return {
+        slideId: slide.id,
+        screen,
+        width,
+        hasResponsiveLayout: !!slide.responsiveLayout,
+        reflows: responsiveModeForWidth(slide, width) === 'flow',
+        order: responsiveOrderForSlide(slide).map((id) => ({
+          elementId: id,
+          name: byId.get(id)?.name ?? id,
+          hidden: byId.get(id)?.layoutItem?.hiddenAt?.includes(screen) ?? false,
+        })),
+        issues: responsiveIssuesForWidth(slide, width, actions.getResponsiveOptions()),
+      }
+    },
+  })
+
+  const autoLayout = useWebMCP<
+    { slideIds?: string[]; replaceExisting?: boolean },
+    unknown
+  >({
+    name: 'auto_layout_slides',
+    description:
+      'Make slides adapt to phones and tablets by stacking their elements in reading order. Desktop keeps the authored composition. Without slideIds, applies to every slide in the deck. Slides that already have a responsive layout are skipped unless replaceExisting is true. One undoable change.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slideIds: {
+          type: 'array',
+          items: { type: 'string', minLength: 1 },
+          maxItems: 200,
+          description: 'Slides to lay out. Defaults to all slides.',
+        },
+        replaceExisting: {
+          type: 'boolean',
+          description:
+            'Recreate layouts that already exist, discarding a custom order. Defaults to false.',
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { consequentialHint: true },
+    enabled: actions.enabled,
+    execute: ({ slideIds, replaceExisting = false }) => {
+      const document = actions.getDocument()
+      const ids = slideIds ?? document.slides.map((slide) => slide.id)
+      for (const id of ids) requireSlide(document, id)
+      return actions.autoLayoutSlides(ids, replaceExisting === true)
+    },
+  })
+
+  const setSmallScreen = useWebMCP<AgentSmallScreenInput, unknown>({
+    name: 'set_element_small_screen',
+    description:
+      'Choose how a top-level element fits phones and tablets. sizing: auto (text, tables and charts fill the width; shapes shrink beside them), fill (full width) or keep (keeps size and proportions). hiddenOn lists the screens where the element is hidden; pass an empty list to show it everywhere. Turns on auto layout for the slide if needed.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slideId: {
+          type: 'string',
+          minLength: 1,
+          description: 'Slide with the element.',
+        },
+        elementId: {
+          type: 'string',
+          minLength: 1,
+          description: 'A top-level element on that slide.',
+        },
+        sizing: {
+          type: 'string',
+          enum: SIZINGS,
+          description: 'How the element is sized.',
+        },
+        hiddenOn: {
+          type: 'array',
+          items: { type: 'string', enum: VIEWPORTS },
+          uniqueItems: true,
+          description: 'Screens where the element is hidden.',
+        },
+      },
+      required: ['slideId', 'elementId'],
+      additionalProperties: false,
+    },
+    annotations: { consequentialHint: true },
+    enabled: actions.enabled,
+    execute: (input) => {
+      if (input.sizing !== undefined && !SIZINGS.includes(input.sizing))
+        throw new Error('Choose auto, fill or keep for sizing.')
+      if (
+        input.hiddenOn !== undefined &&
+        (!Array.isArray(input.hiddenOn) ||
+          !input.hiddenOn.every((viewport) => VIEWPORTS.includes(viewport)) ||
+          new Set(input.hiddenOn).size !== input.hiddenOn.length)
+      )
+        throw new Error('hiddenOn may list mobile, tablet and desktop, each once.')
+      if (input.sizing === undefined && input.hiddenOn === undefined)
+        throw new Error('Pass sizing, hiddenOn, or both.')
+      return actions.setSmallScreen(input)
+    },
+  })
+
   const tools = [
     getSummary,
     getActiveSlide,
@@ -405,6 +557,9 @@ export function useEditorAgentTools(actions: EditorAgentToolActions) {
     setBounds,
     setText,
     setTransition,
+    checkSmallScreens,
+    autoLayout,
+    setSmallScreen,
   ]
   return {
     supported: tools.every((tool) => tool.supported),

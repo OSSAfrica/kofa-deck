@@ -804,6 +804,10 @@ export function WorkspaceEditor({
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
   const responsiveMeasurement = useResponsiveMeasurement()
+  const responsiveMeasurementRef = useRef(responsiveMeasurement)
+  useEffect(() => {
+    responsiveMeasurementRef.current = responsiveMeasurement
+  }, [responsiveMeasurement])
   const responsiveIssues = useMemo(
     () =>
       slide.responsiveLayout
@@ -3165,6 +3169,89 @@ export function WorkspaceEditor({
       )
       if (!updated) throw new Error('Slide transition did not change.')
       return `Set slide ${slideId} transition to ${type}.`
+    },
+    getResponsiveOptions: () => ({
+      format: documentRef.current.format,
+      ...responsiveMeasurementRef.current,
+    }),
+    autoLayoutSlides: (slideIds, replaceExisting) => {
+      const wanted = new Set(slideIds)
+      const targets = documentRef.current.slides.filter(
+        (item) =>
+          wanted.has(item.id) &&
+          item.root.length > 0 &&
+          (replaceExisting || !item.responsiveLayout),
+      )
+      if (targets.length === 0)
+        return 'Those slides already have responsive layouts, or are empty.'
+      const targetIds = new Set(targets.map((item) => item.id))
+      const updated = commitDocument((current) => ({
+        ...current,
+        slides: current.slides.map((item) => {
+          if (!targetIds.has(item.id)) return item
+          const responsiveLayout = createAutoResponsiveLayout(
+            item,
+            current.format.width,
+          )
+          return responsiveLayout ? { ...item, responsiveLayout } : item
+        }),
+      }))
+      if (!updated) throw new Error('Kofa could not lay out those slides.')
+      return `Applied auto layout to ${targets.length} slide${targets.length === 1 ? '' : 's'}.`
+    },
+    setSmallScreen: ({ slideId, elementId, sizing, hiddenOn }) => {
+      const current = documentRef.current
+      const targetSlide = current.slides.find((item) => item.id === slideId)
+      if (!targetSlide)
+        throw new Error('That slide is no longer in the open presentation.')
+      const node = targetSlide.root.find((item) => item.id === elementId)
+      if (!node)
+        throw new Error(
+          'Choose a top-level element on that slide; elements inside groups move with their group.',
+        )
+      if (node.locked) throw new Error('Unlock this element before editing it.')
+      const merged = {
+        ...node.layoutItem,
+        ...(sizing === undefined
+          ? {}
+          : { sizing: sizing === 'auto' ? undefined : sizing }),
+        ...(hiddenOn === undefined ? {} : { hiddenAt: hiddenOn }),
+      }
+      const layoutItem = Object.fromEntries(
+        Object.entries(merged).filter(
+          ([, value]) =>
+            value !== undefined && !(Array.isArray(value) && value.length === 0),
+        ),
+      )
+      if (
+        targetSlide.responsiveLayout &&
+        JSON.stringify(node.layoutItem ?? {}) === JSON.stringify(layoutItem)
+      )
+        return `Element ${elementId} already uses those settings.`
+      const updated = commitDocument((document) => ({
+        ...document,
+        slides: document.slides.map((item) => {
+          if (item.id !== slideId) return item
+          return {
+            ...item,
+            responsiveLayout:
+              item.responsiveLayout ??
+              createAutoResponsiveLayout(item, document.format.width) ??
+              undefined,
+            root: item.root.map((child) =>
+              child.id === elementId
+                ? {
+                    ...child,
+                    layoutItem:
+                      Object.keys(layoutItem).length > 0 ? layoutItem : undefined,
+                  }
+                : child,
+            ),
+          }
+        }),
+      }))
+      if (!updated) throw new Error('Kofa could not update that element.')
+      return `Updated how element ${elementId} fits smaller screens.`
     },
   })
 
