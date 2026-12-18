@@ -25,7 +25,7 @@ import {
 import { slideTransitionLabels } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
 import { useAdvancedSection } from '@/state/advanced-sections'
-import { PanelSection } from './panel-parts'
+import { HelpTip, PanelSection } from './panel-parts'
 import { panelStyles } from './panel-styles'
 
 const REASONS: Record<ContinuityMatchReason, string> = {
@@ -201,9 +201,14 @@ export function ContinuityPanel({
               </>
             ) : targets.length > 0 ? (
               <>
-                <p className={panelStyles.helper}>
-                  A link always pairs two layers, even when they don&apos;t match
-                  automatically.
+                <p className="flex items-center gap-1 text-xs text-foreground-muted">
+                  Link to a layer on another slide
+                  <HelpTip label="Linking layers">
+                    <p>
+                      A link always pairs two layers, even when they don&apos;t match
+                      automatically.
+                    </p>
+                  </HelpTip>
                 </p>
                 <Select
                   value={targetId || undefined}

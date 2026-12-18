@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Field } from './panels/panel-parts'
+import { Field, HelpTip } from './panels/panel-parts'
 
 const PRESETS = Object.entries(SLIDE_SIZE_PRESETS)
 
@@ -110,8 +110,11 @@ export function SlideSizeControl({
               33,177,600 px².
             </p>
           ) : null}
-          <p className="text-xs text-foreground-muted">
-            Existing slide content scales proportionally and stays centred.
+          <p className="flex items-center gap-1 text-[11px] text-foreground-faint">
+            Content scales to fit
+            <HelpTip label="Changing the slide size">
+              <p>Existing slide content scales proportionally and stays centred.</p>
+            </HelpTip>
           </p>
         </div>
       ) : null}

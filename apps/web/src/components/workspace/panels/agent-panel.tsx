@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { PanelSection } from './panel-parts'
+import { MoreDetails, PanelSection } from './panel-parts'
 import { panelStyles } from './panel-styles'
 
 type AgentPanelProps = {
@@ -24,11 +24,17 @@ export function AgentPanel(props: AgentPanelProps) {
   const { supported, enabled, hasErrors, onEnabledChange } = props
   return (
     <div className={panelStyles.body}>
-      <PanelSection title="Work with an AI agent">
-        <p className={panelStyles.helper}>
-          Let an AI agent edit this presentation with you. Access turns off when you
-          leave the editor. This feature is experimental.
-        </p>
+      <PanelSection
+        title="Work with an AI agent"
+        help={
+          <>
+            <p>Let an AI agent edit this presentation with you.</p>
+            <p>
+              Access turns off when you leave the editor. This feature is experimental.
+            </p>
+          </>
+        }
+      >
         <div
           className="rounded-lg border border-border bg-background px-3 py-2.5 text-xs leading-relaxed text-foreground-muted"
           role="status"
@@ -59,11 +65,16 @@ export function AgentPanel(props: AgentPanelProps) {
           <li>Return to this panel and choose Allow AI agent.</li>
           <li>Ask ChatGPT for a change, such as “Add a title to this slide.”</li>
         </ol>
-        <p className={panelStyles.helper}>
-          Presentations stay in the browser where you made them, so ones from this
-          browser won’t appear in ChatGPT’s. If ChatGPT can’t find Kofa’s tools, check
-          that site tools are on in its browser settings.
-        </p>
+        <MoreDetails label="Can’t find your presentation or tools?">
+          <p>
+            Presentations stay in the browser where you made them, so ones from this
+            browser won’t appear in ChatGPT’s.
+          </p>
+          <p>
+            If ChatGPT can’t find Kofa’s tools, check that site tools are on in its
+            browser settings.
+          </p>
+        </MoreDetails>
       </PanelSection>
 
       <PanelSection title="What an agent can do">

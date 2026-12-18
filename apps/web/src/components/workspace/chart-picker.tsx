@@ -1,5 +1,6 @@
 'use client'
 
+import { HelpTip } from './panels/panel-parts'
 import type { ChartNode, ChartType } from '@kofa/engine'
 import { Button } from '@/components/ui/button'
 import {
@@ -415,10 +416,15 @@ export function ChartPicker({
               void importSpreadsheetData(event.currentTarget.files?.[0])
             }
           />
-          <p className="mt-auto rounded-lg bg-surface-muted p-3 text-xs leading-relaxed text-foreground-muted">
-            Charts stay editable. Put categories in the first column and numeric series
-            in the next columns, then import a CSV or tab-separated file. Live
-            spreadsheet connections can come later.
+          <p className="mt-auto flex items-center gap-1 text-xs text-foreground-muted">
+            Importing your own data
+            <HelpTip label="Importing data">
+              <p>
+                Put categories in the first column and numeric series in the next
+                columns, then import a CSV or tab-separated file.
+              </p>
+              <p>Imported charts stay editable.</p>
+            </HelpTip>
           </p>
         </aside>
         <div className="min-h-0 overflow-y-auto p-6">

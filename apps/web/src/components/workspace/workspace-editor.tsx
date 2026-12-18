@@ -232,7 +232,7 @@ import { ImageCropEditor } from './image-crop-editor'
 import { RotateZones, RotatedResizeHandle } from './rotation-handles'
 import { TimelineScrubber } from './timeline-scrubber'
 import { PanelPresence } from './panel-presence'
-import { PanelSection } from './panels/panel-parts'
+import { HelpTip, PanelSection } from './panels/panel-parts'
 import { TransitionControl } from './panels/transition-control'
 import {
   ARRANGE_ACTIONS,
@@ -4351,12 +4351,14 @@ export function WorkspaceEditor({
 
                     {shapeCategory === 'Frames' ? (
                       <>
-                        <p className="text-xs font-medium text-foreground-muted">
+                        <p className="flex items-center gap-1 text-xs font-medium text-foreground-muted">
                           Device frames
-                        </p>
-                        <p className="text-[10px] text-foreground-muted">
-                          Add a device with an editable screen. Select it and choose
-                          Media to fill the screen.
+                          <HelpTip label="Device frames">
+                            <p>
+                              Add a device with an editable screen. Select it and choose
+                              Media to fill the screen.
+                            </p>
+                          </HelpTip>
                         </p>
                         <DeviceFrameCatalog onAdd={addDeviceFrame} />
                       </>
@@ -4364,11 +4366,11 @@ export function WorkspaceEditor({
 
                     {shapeCategory === 'Buttons' ? (
                       <>
-                        <p className="text-xs font-medium text-foreground-muted">
+                        <p className="flex items-center gap-1 text-xs font-medium text-foreground-muted">
                           Buttons and labels
-                        </p>
-                        <p className="text-[10px] text-foreground-muted">
-                          Add text separately, then group it with the shape.
+                          <HelpTip label="Buttons and labels">
+                            <p>Add text separately, then group it with the shape.</p>
+                          </HelpTip>
                         </p>
                         <ShapeCatalogGrid
                           options={BUTTON_SHAPES}
@@ -5791,14 +5793,18 @@ export function WorkspaceEditor({
                             {selectedNode.type === 'group' ? (
                               <PanelSection
                                 title={selectedNode.frame ? 'Device frame' : 'Group'}
-                              >
-                                {selectedNode.frame ? (
-                                  <div className="space-y-3">
-                                    <p className={panelStyles.helper}>
+                                help={
+                                  selectedNode.frame ? (
+                                    <p>
                                       {deviceFrameSpec(selectedNode.frame.device).name}{' '}
                                       screen contents stay editable and are clipped to
                                       the display.
                                     </p>
+                                  ) : undefined
+                                }
+                              >
+                                {selectedNode.frame ? (
+                                  <div className="space-y-3">
                                     <Button
                                       type="button"
                                       variant="outline"

@@ -1,5 +1,6 @@
 'use client'
 
+import { HelpTip } from './panels/panel-parts'
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 import { useAssetUrl } from '@/lib/assets/asset-context'
 import { getAssetStore } from '@/lib/assets/asset-storage'
@@ -649,12 +650,15 @@ export function MediaPicker({
                     {section === 'Stickers' ? (
                       <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-muted/50 p-3">
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold">
+                          <p className="flex items-center gap-1 text-xs font-semibold">
                             Create your own sticker pack
-                          </p>
-                          <p className="mt-1 text-[11px] leading-4 text-foreground-muted">
-                            Put static or animated images and a manifest in a ZIP. The
-                            template shows the folder layout and fields to fill in.
+                            <HelpTip label="Sticker packs">
+                              <p>
+                                Put static or animated images and a manifest in a ZIP.
+                                The template shows the folder layout and fields to fill
+                                in.
+                              </p>
+                            </HelpTip>
                           </p>
                         </div>
                         <Button

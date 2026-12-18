@@ -8,6 +8,18 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
+import { ChevronDown, HelpCircle } from 'reicon-react'
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@ui-sdk/react/collapsible'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@ui-sdk/react/popover'
 import { Input } from '@/components/ui/input'
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
@@ -20,10 +32,13 @@ import { cn } from '@/lib/utils'
 
 export function PanelSection({
   title,
+  help,
   children,
   className,
 }: {
   title: string
+  /** Guidance shown from a question-mark button beside the title. */
+  help?: ReactNode
   children: ReactNode
   className?: string
 }) {
@@ -38,9 +53,12 @@ export function PanelSection({
         className,
       )}
     >
-      <h3 id={id} className="text-[13px] font-semibold text-foreground">
-        {title}
-      </h3>
+      <div className="flex items-center gap-1">
+        <h3 id={id} className="text-[13px] font-semibold text-foreground">
+          {title}
+        </h3>
+        {help ? <HelpTip label={title}>{help}</HelpTip> : null}
+      </div>
       {children}
     </section>
   )
@@ -80,18 +98,105 @@ function hasPanelContent(children: ReactNode): boolean {
 }
 
 /** A label above its control: for wide controls (selects, text areas, rows of buttons). */
+/**
+ * A question-mark button that explains a control. Guidance lives here instead
+ * of under every control, so panels stay short. Opens on hover, click, tap or
+ * keyboard.
+ */
+export function HelpTip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Popover openOnHover delay={300} closeDelay={120}>
+      <PopoverTrigger
+        aria-label={`About ${label}`}
+        className="inline-grid size-5 shrink-0 place-items-center rounded-full text-foreground-faint transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-open:text-foreground"
+      >
+        <HelpCircle size={14} weight="Outline" aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="center"
+        sideOffset={6}
+        className="kd-pop z-50 w-64 max-w-[calc(100vw-24px)] rounded-lg border border-border bg-surface p-3 text-xs leading-relaxed text-foreground-muted shadow-lg"
+      >
+        <PopoverTitle className="mb-1 text-xs font-semibold text-foreground">
+          {label}
+        </PopoverTitle>
+        <div className="space-y-1.5">{children}</div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/**
+ * Longer guidance folded under a small disclosure, for text people read once
+ * and then rarely need.
+ */
+export function MoreDetails({
+  label = 'More details',
+  children,
+  defaultOpen = false,
+}: {
+  label?: string
+  children: ReactNode
+  defaultOpen?: boolean
+}) {
+  return (
+    <Collapsible defaultOpen={defaultOpen}>
+      <CollapsibleTrigger className="group flex items-center gap-1 rounded text-[11px] font-medium text-foreground-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <ChevronDown
+          size={12}
+          weight="Outline"
+          aria-hidden
+          className="transition-transform duration-200 ease-(--ease-out) group-data-open:rotate-180 motion-reduce:transition-none"
+        />
+        {label}
+      </CollapsibleTrigger>
+      <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-200 ease-(--ease-out) data-starting-style:h-0 data-starting-style:opacity-0 data-ending-style:h-0 data-ending-style:opacity-0 motion-reduce:transition-none">
+        <div className="space-y-1.5 pt-2 text-xs leading-relaxed text-foreground-muted">
+          {children}
+        </div>
+      </CollapsiblePanel>
+    </Collapsible>
+  )
+}
+
+function LabelWithHelp({
+  label,
+  help,
+  className,
+}: {
+  label: string
+  help?: ReactNode
+  className: string
+}) {
+  if (!help) return <span className={className}>{label}</span>
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <span className={className}>{label}</span>
+      <HelpTip label={label}>{help}</HelpTip>
+    </span>
+  )
+}
+
 export function Field({
   label,
+  help,
   children,
   className,
 }: {
   label: string
+  /** Guidance shown from a question-mark button beside the label. */
+  help?: ReactNode
   children: ReactNode
   className?: string
 }) {
   return (
     <div className={cn('grid min-w-0 gap-1.5', className)}>
-      <span className="text-xs font-medium text-foreground-muted">{label}</span>
+      <LabelWithHelp
+        label={label}
+        help={help}
+        className="text-xs font-medium text-foreground-muted"
+      />
       {children}
     </div>
   )
@@ -100,18 +205,22 @@ export function Field({
 /** A label beside its control: for compact controls (switches, swatches, short numbers). */
 export function InlineField({
   label,
+  help,
   children,
   className,
 }: {
   label: string
+  help?: ReactNode
   children: ReactNode
   className?: string
 }) {
   return (
     <div className={cn('flex min-w-0 items-center justify-between gap-3', className)}>
-      <span className="shrink-0 whitespace-nowrap text-xs text-foreground">
-        {label}
-      </span>
+      <LabelWithHelp
+        label={label}
+        help={help}
+        className="shrink-0 whitespace-nowrap text-xs text-foreground"
+      />
       <div className="flex min-w-0 items-center justify-end">{children}</div>
     </div>
   )

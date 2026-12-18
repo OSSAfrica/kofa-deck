@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
   Field,
+  HelpTip,
   InlineField,
   PanelSection,
   SegmentedHighlight,
@@ -83,13 +84,25 @@ export function ResponsiveVisibilityControls({
     })
 
   return (
-    <PanelSection title="Smaller screens">
-      <p className={panelStyles.helper}>
-        {responsiveEnabled
-          ? 'Choose how this element fits phones and tablets, and where it appears.'
-          : 'Changing these turns on Auto layout so the slide can adapt to smaller screens.'}
-      </p>
-      <Field label="Size">
+    <PanelSection
+      title="Smaller screens"
+      help={
+        <>
+          <p>Choose how this element fits phones and tablets, and where it appears.</p>
+          {responsiveEnabled ? null : (
+            <p>Changing these turns on Auto layout so the slide can adapt.</p>
+          )}
+        </>
+      }
+    >
+      <Field
+        label="Size"
+        help={SIZING_OPTIONS.map(({ label, hint }) => (
+          <p key={label}>
+            <span className="font-medium text-foreground">{label}:</span> {hint}
+          </p>
+        ))}
+      >
         <div
           role="radiogroup"
           aria-label="Size on smaller screens"
@@ -114,9 +127,6 @@ export function ResponsiveVisibilityControls({
           ))}
         </div>
       </Field>
-      <p className={panelStyles.helper}>
-        {SIZING_OPTIONS.find(({ value }) => value === sizing)!.hint}
-      </p>
       {VIEWPORTS.map(({ label, viewport }) => (
         <InlineField key={viewport} label={label}>
           <Switch
@@ -188,7 +198,21 @@ function ResponsiveOrderList({
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const labels = Object.fromEntries(nodes.map((node) => [node.id, rowLabel(node)]))
   return (
-    <Field label="Order on smaller screens" className="grid-cols-[minmax(0,1fr)]">
+    <Field
+      label="Order on smaller screens"
+      className="grid-cols-[minmax(0,1fr)]"
+      help={
+        <>
+          <p>
+            Drag a row to change the order elements appear in on phones and tablets.
+          </p>
+          <p>
+            With the keyboard, focus a row, press Space, move it with the arrow keys and
+            press Space again.
+          </p>
+        </>
+      }
+    >
       <LayerOrderRoot
         value={order}
         labels={labels}
@@ -240,10 +264,8 @@ function ResponsiveOrderList({
           })
         }
       </LayerOrderRoot>
-      <p id="responsive-order-help" className={panelStyles.helper}>
-        Drag to change the order elements appear in on phones and tablets. With the
-        keyboard, focus a row, press Space, move it with the arrow keys and press Space
-        again.
+      <p id="responsive-order-help" className="sr-only">
+        Focus a row, press Space, move it with the arrow keys and press Space again.
       </p>
     </Field>
   )
@@ -351,9 +373,12 @@ function ScreenArrangementControls({
   const name = SCREEN_NAMES[screen.viewport]
   return screen.custom ? (
     <div className="grid gap-2" aria-live="polite">
-      <p className={panelStyles.helper}>
-        You arranged this slide by hand for {name}. Drag elements in the preview to move
-        them, or set exact positions in an element&rsquo;s Smaller screens settings.
+      <p className="flex items-center gap-1 text-xs text-foreground">
+        Arranged by hand for {name}
+        <HelpTip label={`Arranged for ${name}`}>
+          <p>Drag elements in the preview to move them.</p>
+          <p>For exact positions, select an element and use Position on {name}.</p>
+        </HelpTip>
       </p>
       <Button
         type="button"
@@ -376,10 +401,6 @@ function ScreenArrangementControls({
       >
         Arrange {name} by hand
       </Button>
-      <p className={panelStyles.helper}>
-        Starts from the arrangement shown in the preview. Desktop and the other screen
-        size stay as they are.
-      </p>
     </div>
   )
 }
@@ -462,11 +483,18 @@ export function ResponsiveLayoutControls({
 }) {
   if (!layout) {
     return (
-      <PanelSection title="Responsive layout">
-        <p className={panelStyles.helper}>
-          Arrange the slide for smaller screens while keeping its current desktop
-          composition.
-        </p>
+      <PanelSection
+        title="Responsive layout"
+        help={
+          <>
+            <p>
+              Arrange the slide for phones and tablets. Desktop keeps the slide as you
+              designed it.
+            </p>
+            <p>Kofa follows the visual order and scales text for narrower screens.</p>
+          </>
+        }
+      >
         <Button
           type="button"
           variant="outline"
@@ -485,10 +513,6 @@ export function ResponsiveLayoutControls({
           }
           onAutoLayoutAll={onAutoLayoutAll}
         />
-        <p className={panelStyles.helper}>
-          Kofa follows the visual order, scales text for narrower screens, and keeps the
-          original arrangement on desktop.
-        </p>
       </PanelSection>
     )
   }
@@ -529,11 +553,15 @@ export function ResponsiveLayoutControls({
 
   return (
     <>
-      <PanelSection title="Responsive layout">
-        <p className={panelStyles.helper}>
-          Preview and adjust the smaller-screen arrangement. Desktop keeps the original
-          composition.
-        </p>
+      <PanelSection
+        title="Responsive layout"
+        help={
+          <p>
+            Adjust how the slide is arranged on phones and tablets. Desktop keeps the
+            slide as you designed it.
+          </p>
+        }
+      >
         <Field label="Arrangement">
           <div
             role="radiogroup"
@@ -626,7 +654,22 @@ export function ResponsiveLayoutControls({
         />
       </PanelSection>
 
-      <PanelSection title="Preview">
+      <PanelSection
+        title="Preview"
+        help={
+          <>
+            <p>
+              See the slide on a phone, tablet or desktop. The desktop slide
+              doesn&rsquo;t change.
+            </p>
+            <p>Click an element in the preview to choose how it fits that screen.</p>
+            <p>
+              Arrange by hand starts from what the preview shows. Desktop and the other
+              screen size stay as they are.
+            </p>
+          </>
+        }
+      >
         <Field label="Viewport width">
           <div
             role="group"
@@ -656,12 +699,6 @@ export function ResponsiveLayoutControls({
             onCustomize={onCustomizeScreen}
             onReset={onResetScreen}
           />
-        ) : null}
-        {previewWidth !== null && !previewScreen?.custom ? (
-          <p className={panelStyles.helper} aria-live="polite">
-            Previewing at {previewWidth}px. Click an element in the preview to choose
-            how it fits; the desktop slide stays unchanged.
-          </p>
         ) : null}
       </PanelSection>
       <Button

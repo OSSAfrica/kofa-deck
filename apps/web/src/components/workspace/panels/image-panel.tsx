@@ -152,7 +152,15 @@ export function ImagePanel({
       ) : null}
 
       {onAdjustCrop ? (
-        <Field label="Crop">
+        <Field
+          label="Crop"
+          help={
+            <p>
+              You can also double-click the image. Drag to choose what shows; zoom in to
+              show less.
+            </p>
+          }
+        >
           <div className="flex items-center gap-2">
             <Button type="button" size="sm" variant="outline" onClick={onAdjustCrop}>
               Adjust crop
@@ -163,9 +171,6 @@ export function ImagePanel({
               </Button>
             ) : null}
           </div>
-          <p className={panelStyles.helper}>
-            Or double-click the image. Drag to choose what shows; zoom to show less.
-          </p>
         </Field>
       ) : null}
 
@@ -192,11 +197,15 @@ export function ImagePanel({
       </InlineField>
 
       {node.illustration ? (
-        <PanelSection title="Illustration colors">
-          <p className={panelStyles.helper}>
-            Adjust the clothing and skin independently. These colors save with the
-            slide.
-          </p>
+        <PanelSection
+          title="Illustration colors"
+          help={
+            <p>
+              Adjust the clothing and skin independently. These colors save with the
+              slide.
+            </p>
+          }
+        >
           <Field label="Clothing">
             <ColorPicker
               label="Clothing color"
