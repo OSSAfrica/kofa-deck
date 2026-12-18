@@ -8,6 +8,14 @@
 
 The first version merged in PR #9. It can read a bounded outline and the active slide, select a slide, add text, shapes and sticky notes, replace text, move or resize unlocked elements, and set slide transitions. Access is opt-in for the current editor session, and edits use the normal document history and autosave.
 
+Three responsive tools followed (2026-12-18):
+
+- `check_slide_on_small_screens` (read-only) reports a slide's phone or tablet order and the problems `responsiveIssuesForWidth` finds.
+- `auto_layout_slides` applies Auto layout to the given slides, or the whole deck, as one undoable change.
+- `set_element_small_screen` sets a top-level element's sizing (auto, fill or keep) and the screens it is hidden on.
+
+All three were checked with the same scripted method.
+
 Verified on 2026-12-17 in Chrome 159 with WebMCP enabled by a feature flag: tools register only after access is allowed, all seven run through `document.modelContext.executeTool`, a bad slide ID returns an error, and pausing removes the tools. This was a scripted check. No AI agent has been tested end to end yet.
 
 ### Which agents can use this
