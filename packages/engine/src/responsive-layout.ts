@@ -1,16 +1,62 @@
 import type {
+  GroupNode,
   ResponsiveLayout,
   ResponsiveLayoutBreakpoint,
   ResponsiveViewport,
   SceneNode,
   Slide,
+  TableNode,
 } from './index.ts'
-import { layoutRichText } from './rich-text.ts'
+import { deviceFrameSpec } from './device-frames.ts'
+import {
+  layoutRichText,
+  resolveTextStyle,
+  type MeasureFontMetrics,
+  type MeasureStyledText,
+} from './rich-text.ts'
+import { scaleNode } from './scene-graph.ts'
+import { layoutTable } from './table.ts'
+
+/** Widest viewport that counts as mobile, for visibility rules and previews. */
+export const RESPONSIVE_MOBILE_MAX_WIDTH = 480
+/**
+ * Widest viewport that counts as tablet, so portrait tablets up to 959px get the
+ * reflowed layout. Wider viewports are desktop and show the authored slide.
+ */
+export const RESPONSIVE_TABLET_MAX_WIDTH = 959
 
 export type ResponsiveSlideLayout = {
+  /**
+   * `authored`: the slide's own composition, sized like the deck's format, for
+   * the caller to scale to fit like any fixed slide. `flow`: nodes reflowed for
+   * the viewport, one unit per CSS pixel, scrolling vertically when taller.
+   */
+  mode: 'authored' | 'flow'
   width: number
   height: number
   root: SceneNode[]
+}
+
+export type ResponsiveLayoutOptions = {
+  /** The deck's slide size. Authored results use it; without it they fall back to the slide's content. */
+  format?: { width: number; height: number }
+  /** Real text measurement. Without it, text and table heights are estimated. */
+  measureText?: MeasureStyledText
+  fontMetrics?: MeasureFontMetrics
+}
+
+type Measurement = {
+  measureText: MeasureStyledText
+  fontMetrics?: MeasureFontMetrics
+}
+
+const estimateText: MeasureStyledText = (text, style) =>
+  Array.from(text).length * style.fontSize * 0.56
+
+export function responsiveViewportForWidth(width: number): ResponsiveViewport {
+  if (width <= RESPONSIVE_MOBILE_MAX_WIDTH) return 'mobile'
+  if (width <= RESPONSIVE_TABLET_MAX_WIDTH) return 'tablet'
+  return 'desktop'
 }
 
 function activeRules(layout: ResponsiveLayout, width: number) {
@@ -27,30 +73,95 @@ function authoredHeight(nodes: readonly SceneNode[]) {
   return Math.max(0, ...nodes.map((node) => node.transform.y + node.transform.height))
 }
 
-function visualOrder(nodes: readonly SceneNode[]) {
-  const rows: Array<{ centerY: number; items: SceneNode[] }> = []
-  for (const node of [...nodes].sort((a, b) => a.transform.y - b.transform.y)) {
-    const centerY = node.transform.y + node.transform.height / 2
-    const row = rows.find(
-      (candidate) =>
-        Math.abs(candidate.centerY - centerY) <=
-        Math.max(
-          24,
-          Math.min(node.transform.height, candidate.items[0]!.transform.height) * 0.35,
-        ),
-    )
-    if (row) {
-      row.items.push(node)
-      row.centerY =
-        row.items.reduce(
-          (sum, item) => sum + item.transform.y + item.transform.height / 2,
-          0,
-        ) / row.items.length
-    } else rows.push({ centerY, items: [node] })
+type Box = { id: string; start: number; end: number; cross: number }
+
+/**
+ * Splits boxes where nothing spans a gap along one axis. `tolerance` lets
+ * neighbours overlap slightly and still split, as a heading that runs a few
+ * pixels under an illustration beside it.
+ */
+function splitAlong(
+  nodes: readonly SceneNode[],
+  axis: 'x' | 'y',
+  tolerance: number,
+): SceneNode[][] {
+  const boxes = nodes
+    .map((node) => ({
+      node,
+      start: axis === 'x' ? node.transform.x : node.transform.y,
+      end:
+        axis === 'x'
+          ? node.transform.x + node.transform.width
+          : node.transform.y + node.transform.height,
+    }))
+    .sort((a, b) => a.start - b.start || a.end - b.end)
+  const parts: SceneNode[][] = []
+  let end = Number.NEGATIVE_INFINITY
+  for (const box of boxes) {
+    if (parts.length === 0 || box.start > end - tolerance) {
+      parts.push([box.node])
+      end = box.end
+    } else {
+      parts.at(-1)!.push(box.node)
+      end = Math.max(end, box.end)
+    }
   }
-  const ordered = rows.flatMap((row) =>
-    row.items.sort((a, b) => a.transform.x - b.transform.x).map((node) => node.id),
+  return parts
+}
+
+/**
+ * Neighbouring columns whose items line up in rows, such as a 2×2 grid of
+ * notes, read across each row rather than down each column.
+ */
+function mergeAlignedColumns(columns: SceneNode[][]): SceneNode[][] {
+  const merged: SceneNode[][] = []
+  for (const column of columns) {
+    const previous = merged.at(-1)
+    if (previous && previous.length > 1 && column.length > 1) {
+      const rows = splitAlong([...previous, ...column], 'y', 4)
+      // One item from each column per row, at similar widths: cells of a grid,
+      // not a column of text beside a column of pictures.
+      const aligned =
+        rows.length > 1 &&
+        rows.every((row) => {
+          if (row.length !== 2) return false
+          const [a, b] = row as [SceneNode, SceneNode]
+          const ratio = a.transform.width / Math.max(1, b.transform.width)
+          return (
+            previous.includes(a) !== previous.includes(b) &&
+            ratio > 0.75 &&
+            ratio < 1.33
+          )
+        })
+      if (aligned) {
+        merged[merged.length - 1] = [...previous, ...column]
+        continue
+      }
+    }
+    merged.push(column)
+  }
+  return merged
+}
+
+/**
+ * Reading order by recursive XY cuts: split into horizontal bands where no
+ * element spans the gap, then split each band into columns, and so on. Text in
+ * one column stays together instead of interleaving with a column beside it.
+ */
+function readingOrder(nodes: readonly SceneNode[], depth = 0): SceneNode[] {
+  if (nodes.length <= 1 || depth > 24) return [...nodes]
+  const bands = splitAlong(nodes, 'y', 4)
+  if (bands.length > 1) return bands.flatMap((band) => readingOrder(band, depth + 1))
+  const columns = mergeAlignedColumns(splitAlong(nodes, 'x', 16))
+  if (columns.length > 1)
+    return columns.flatMap((column) => readingOrder(column, depth + 1))
+  return [...nodes].sort(
+    (a, b) => a.transform.y - b.transform.y || a.transform.x - b.transform.x,
   )
+}
+
+function visualOrder(nodes: readonly SceneNode[]) {
+  const ordered = readingOrder(nodes).map((node) => node.id)
   // A tall grouped illustration often overlaps several lines of nearby copy.
   // Keep it as one item, after that copy, instead of inserting it between the
   // heading and its supporting text on a narrow screen.
@@ -76,6 +187,31 @@ function visualOrder(nodes: readonly SceneNode[]) {
   return ordered
 }
 
+/**
+ * Applies a saved order. Nodes added after it was saved take the place their
+ * position suggests: right after the node that precedes them in reading order.
+ */
+function orderNodes(
+  nodes: readonly SceneNode[],
+  order: readonly string[] | undefined,
+): SceneNode[] {
+  if (!order?.length) return [...nodes]
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const result = order.flatMap((id) => (byId.has(id) ? [id] : []))
+  const placed = new Set(result)
+  const natural = visualOrder(nodes)
+  natural.forEach((id, index) => {
+    if (placed.has(id)) return
+    const previous = natural
+      .slice(0, index)
+      .reverse()
+      .find((candidate) => placed.has(candidate))
+    result.splice(previous === undefined ? 0 : result.indexOf(previous) + 1, 0, id)
+    placed.add(id)
+  })
+  return result.map((id) => byId.get(id)!)
+}
+
 function autoLayoutForNodes(
   nodes: readonly SceneNode[],
   sourceWidth?: number,
@@ -93,7 +229,7 @@ function autoLayoutForNodes(
     autoHeight: true,
     autoTextScale: true,
     referenceWidth,
-    breakpoints: [{ minWidth: 960, mode: 'authored' }],
+    breakpoints: [{ minWidth: RESPONSIVE_TABLET_MAX_WIDTH + 1, mode: 'authored' }],
   }
 }
 
@@ -114,17 +250,10 @@ export function hasResponsiveBehavior(slide: Slide): boolean {
   return !!slide.responsiveLayout || hasVisibilityRule(slide.root)
 }
 
-function viewportForWidth(width: number): ResponsiveViewport {
-  if (width <= 480) return 'mobile'
-  if (width <= 800) return 'tablet'
-  return 'desktop'
-}
-
 function filterNodesForViewport(
   nodes: readonly SceneNode[],
-  width: number,
+  viewport: ResponsiveViewport,
 ): SceneNode[] {
-  const viewport = viewportForWidth(width)
   const visible: SceneNode[] = []
   for (const node of nodes) {
     if (node.layoutItem?.hiddenAt?.includes(viewport)) continue
@@ -132,7 +261,7 @@ function filterNodesForViewport(
       visible.push(node)
       continue
     }
-    const children = filterNodesForViewport(node.children, width)
+    const children = filterNodesForViewport(node.children, viewport)
     if (children.length > 0 || node.frame) visible.push({ ...node, children })
   }
   return visible
@@ -144,7 +273,17 @@ function scaledFontSize(size: number, scale: number) {
 }
 
 function scaleTextNode(node: SceneNode, scale: number): SceneNode {
-  if (scale >= 1 || (node.type !== 'text' && node.type !== 'sticky')) return node
+  if (scale >= 1) return node
+  if (node.type === 'table') {
+    return {
+      ...node,
+      textStyle: {
+        ...node.textStyle,
+        fontSize: scaledFontSize(node.textStyle.fontSize, scale),
+      },
+    }
+  }
+  if (node.type !== 'text' && node.type !== 'sticky') return node
   return {
     ...node,
     typography: {
@@ -171,6 +310,196 @@ function scaleTextNode(node: SceneNode, scale: number): SceneNode {
   }
 }
 
+function aspectRatioForNode(node: SceneNode) {
+  if (node.type === 'group' && node.frame) {
+    const frame = deviceFrameSpec(node.frame.device)
+    return frame.width / frame.height
+  }
+  if (node.layoutItem?.aspectRatio !== undefined) return node.layoutItem.aspectRatio
+  if (node.type === 'image' && node.transform.height > 0)
+    return node.transform.width / node.transform.height
+  return undefined
+}
+
+function minimumWidthForNode(node: SceneNode) {
+  const minHeight = node.layoutItem?.minHeight ?? 0
+  const aspectRatio = aspectRatioForNode(node)
+  return Math.max(
+    node.layoutItem?.minWidth ?? 0,
+    aspectRatio === undefined ? 0 : minHeight * aspectRatio,
+  )
+}
+
+/**
+ * Text, tables and charts take the full width of their slot. Everything else,
+ * such as shapes, sticky notes, pictures and illustrations, keeps its size and
+ * proportions, shrinking only when it is wider than the slot.
+ */
+function fillsSlot(node: SceneNode, hasNestedLayout: boolean) {
+  if (hasNestedLayout || (node.layoutItem?.grow ?? 0) > 0) return true
+  return node.type === 'text' || node.type === 'table' || node.type === 'chart'
+}
+
+/** Width and height of a box once rotated about its centre. */
+function rotatedExtent(width: number, height: number, degrees: number) {
+  if (!degrees) return { width, height }
+  const radians = (degrees * Math.PI) / 180
+  const cos = Math.abs(Math.cos(radians))
+  const sin = Math.abs(Math.sin(radians))
+  return {
+    width: width * cos + height * sin,
+    height: width * sin + height * cos,
+  }
+}
+
+const isConnector = (node: SceneNode) =>
+  node.type === 'shape' &&
+  (node.geometry === 'line' || node.transform.height <= 2 || node.transform.width <= 2)
+
+/**
+ * A group laid out as a row of cards (such as three numbered steps) would be
+ * unreadable scaled down to a phone. This stacks its columns instead, each
+ * keeping its own arrangement. Connector lines between the columns no longer
+ * point anywhere, so they are left out. Returns null when the group is not a
+ * row of columns.
+ */
+function stackGroupColumns(group: GroupNode, gap: number): GroupNode | null {
+  if (group.frame) return null
+  const columns = splitAlong(group.children, 'x', 0.5).filter(
+    (column) => !column.every(isConnector),
+  )
+  if (columns.length < 2) return null
+  const children: SceneNode[] = []
+  let cursorY = 0
+  let width = 0
+  for (const column of columns) {
+    const left = Math.min(...column.map((node) => node.transform.x))
+    const top = Math.min(...column.map((node) => node.transform.y))
+    const right = Math.max(
+      ...column.map((node) => node.transform.x + node.transform.width),
+    )
+    const bottom = Math.max(
+      ...column.map((node) => node.transform.y + node.transform.height),
+    )
+    for (const node of column) {
+      children.push({
+        ...node,
+        transform: {
+          ...node.transform,
+          x: node.transform.x - left,
+          y: node.transform.y - top + cursorY,
+        },
+      })
+    }
+    width = Math.max(width, right - left)
+    cursorY += bottom - top + gap
+  }
+  return {
+    ...group,
+    children,
+    transform: { ...group.transform, width, height: Math.max(0, cursorY - gap) },
+  }
+}
+
+function textHeight(node: SceneNode, width: number, measurement: Measurement) {
+  if (node.type !== 'text') return node.transform.height
+  return layoutRichText(
+    node.text,
+    node.runs ?? [],
+    { width, height: Number.MAX_SAFE_INTEGER },
+    node.typography,
+    node.fill,
+    measurement.measureText,
+    measurement.fontMetrics,
+    { paragraphs: node.paragraphs },
+  ).contentHeight
+}
+
+function tableHeight(node: TableNode, width: number, measurement: Measurement) {
+  return layoutTable(node, { width, height: 0 }, (style) => {
+    const resolved = resolveTextStyle(style, '#000')
+    return (text) => measurement.measureText(text, resolved)
+  }).height
+}
+
+type Sized = {
+  node: SceneNode
+  /** Space the node takes in the flow, including any rotation. */
+  outerWidth: number
+  outerHeight: number
+  fills: boolean
+}
+
+function sizeNode(
+  node: SceneNode,
+  slotWidth: number,
+  layout: ResponsiveLayout,
+  textScale: number,
+  measurement: Measurement,
+): Sized {
+  const childLayout =
+    node.type === 'group' ? (layout.nestedLayouts?.[node.id] ?? node.layout) : undefined
+  const fills = fillsSlot(node, !!childLayout)
+  const aspectRatio = aspectRatioForNode(node)
+  const minWidth = minimumWidthForNode(node)
+  const minHeight = node.layoutItem?.minHeight ?? 0
+  let result = scaleTextNode(node, textScale)
+
+  if (fills) {
+    const width = Math.max(minWidth, slotWidth)
+    result = { ...result, transform: { ...result.transform, width } }
+    if (result.type === 'group' && childLayout) {
+      const nested = layoutNodes(result.children, childLayout, width, measurement)
+      result = {
+        ...result,
+        children: nested.nodes,
+        transform: { ...result.transform, height: nested.height },
+      }
+    }
+    const natural = aspectRatio
+      ? width / aspectRatio
+      : result.type === 'table'
+        ? tableHeight(result, width, measurement)
+        : layout.autoHeight && result.type === 'text'
+          ? textHeight(result, width, measurement)
+          : result.transform.height
+    const height = Math.max(minHeight, natural)
+    const outer = rotatedExtent(width, height, result.transform.rotation)
+    return {
+      node: { ...result, transform: { ...result.transform, height } },
+      outerWidth: Math.max(width, outer.width),
+      outerHeight: outer.height,
+      fills,
+    }
+  }
+
+  if (result.type === 'group') {
+    const rotated = rotatedExtent(
+      result.transform.width,
+      result.transform.height,
+      result.transform.rotation,
+    )
+    if (slotWidth / Math.max(1, rotated.width) < 0.6) {
+      result = stackGroupColumns(result, layout.gap) ?? result
+    }
+  }
+  const authored = result.transform
+  const ratio =
+    aspectRatio ?? (authored.height > 0 ? authored.width / authored.height : 1)
+  const rotated = rotatedExtent(authored.width, authored.height, authored.rotation)
+  const fit = Math.min(1, slotWidth / Math.max(1, rotated.width))
+  const width = Math.max(minWidth, authored.width * fit)
+  const height = Math.max(
+    minHeight,
+    aspectRatio ? width / ratio : authored.height * fit,
+  )
+  if (width !== authored.width || height !== authored.height) {
+    result = scaleNode(result, { width, height })
+  }
+  const outer = rotatedExtent(width, height, result.transform.rotation)
+  return { node: result, outerWidth: outer.width, outerHeight: outer.height, fills }
+}
+
 function stackWidths(
   nodes: readonly SceneNode[],
   available: number,
@@ -178,7 +507,7 @@ function stackWidths(
 ): number[] {
   const contentWidth = Math.max(0, available - gap * Math.max(0, nodes.length - 1))
   const widths = nodes.map((node) => node.transform.width)
-  const minimums = nodes.map((node) => node.layoutItem?.minWidth ?? 0)
+  const minimums = nodes.map(minimumWidthForNode)
   const total = widths.reduce((sum, width) => sum + width, 0)
   if (total > contentWidth) {
     let excess = total - contentWidth
@@ -206,28 +535,34 @@ function stackWidths(
   return widths.map((width, index) => Math.max(minimums[index]!, width))
 }
 
+/** Moves a node so its rotated box is centred in the given area. */
+function placeCentred(
+  sized: Sized,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+): SceneNode {
+  const { node } = sized
+  const x = sized.fills ? left : left + (width - node.transform.width) / 2
+  const y = top + (height - node.transform.height) / 2
+  return { ...node, transform: { ...node.transform, x, y } }
+}
+
 function layoutNodes(
   nodes: readonly SceneNode[],
   layout: ResponsiveLayout,
   width: number,
+  measurement: Measurement,
 ): { nodes: SceneNode[]; height: number } {
   const rules = activeRules(layout, width)
-  const visibleNodes = filterNodesForViewport(nodes, width)
   if (rules.mode === 'authored')
-    return { nodes: visibleNodes, height: authoredHeight(visibleNodes) }
+    return { nodes: [...nodes], height: authoredHeight(nodes) }
   const gap = rules.gap ?? layout.gap
   const padding = rules.padding ?? layout.padding ?? 0
   const innerWidth = Math.max(0, width - padding * 2)
   const isGrid = (rules.mode ?? layout.type) === 'grid'
-  const explicitOrder = new Map(layout.order?.map((id, index) => [id, index]))
-  const orderedNodes = layout.order?.length
-    ? [...visibleNodes].sort((a, b) => {
-        return (
-          (explicitOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-          (explicitOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER)
-        )
-      })
-    : visibleNodes
+  const orderedNodes = orderNodes(nodes, layout.order)
   const textScale = layout.autoTextScale
     ? Math.max(
         0.68,
@@ -249,112 +584,92 @@ function layoutNodes(
       ? stackWidths(orderedNodes, innerWidth, gap)
       : orderedNodes.map(() => innerWidth)
 
-  const sizedNodes = orderedNodes.map((node, index) => {
-    const itemWidth = Math.max(node.layoutItem?.minWidth ?? 0, widths[index]!)
-    const aspectRatio =
-      node.layoutItem?.aspectRatio ??
-      (node.type === 'image' && node.transform.height > 0
-        ? node.transform.width / node.transform.height
-        : undefined)
-    let result: SceneNode = {
-      ...scaleTextNode(node, textScale),
-      transform: { ...node.transform, width: itemWidth },
-    }
-    const childLayout =
-      result.type === 'group'
-        ? (layout.nestedLayouts?.[result.id] ?? result.layout)
-        : undefined
-    if (result.type === 'group' && childLayout) {
-      const nested = layoutNodes(result.children, childLayout, itemWidth)
-      result = {
-        ...result,
-        children: nested.nodes,
-        transform: { ...result.transform, height: nested.height },
-      }
-    }
-    const autoTextHeight =
-      layout.autoHeight && result.type === 'text'
-        ? layoutRichText(
-            result.text,
-            result.runs ?? [],
-            { width: itemWidth, height: Number.MAX_SAFE_INTEGER },
-            result.typography,
-            result.fill,
-            (text, style) => Array.from(text).length * style.fontSize * 0.56,
-            undefined,
-            { paragraphs: result.paragraphs },
-          ).contentHeight
-        : result.transform.height
-    result = {
-      ...result,
-      transform: {
-        ...result.transform,
-        height: Math.max(
-          node.layoutItem?.minHeight ?? 0,
-          aspectRatio ? itemWidth / aspectRatio : autoTextHeight,
-        ),
-      },
-    }
-    return result
-  })
+  const sized = orderedNodes.map((node, index) =>
+    sizeNode(node, widths[index]!, layout, textScale, measurement),
+  )
 
   const rowHeights = Array.from({ length: rows }, (_, row) => {
-    const rowNodes = isGrid
-      ? sizedNodes.slice(row * columns, (row + 1) * columns)
+    const rowItems = isGrid
+      ? sized.slice(row * columns, (row + 1) * columns)
       : direction === 'horizontal'
-        ? sizedNodes
-        : [sizedNodes[row]!]
-    return Math.max(0, ...rowNodes.map((node) => node.transform.height))
+        ? sized
+        : [sized[row]!]
+    return Math.max(0, ...rowItems.map((item) => item.outerHeight))
   })
   const contentHeight = isGrid
     ? rowHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, rows - 1) * gap
     : direction === 'vertical'
-      ? sizedNodes.reduce((sum, node) => sum + node.transform.height, 0) +
-        Math.max(0, sizedNodes.length - 1) * gap
+      ? sized.reduce((sum, item) => sum + item.outerHeight, 0) +
+        Math.max(0, sized.length - 1) * gap
       : Math.max(0, ...rowHeights)
 
   let cursorX = padding
   let cursorY = padding
-  const positioned = sizedNodes.map((node, index) => {
-    let x: number
-    let y: number
+  const positioned = sized.map((item, index) => {
     if (isGrid) {
       const row = Math.floor(index / columns)
       const column = index % columns
-      x = padding + column * (cellWidth + gap)
-      y =
+      const top =
         padding +
         rowHeights.slice(0, row).reduce((sum, height) => sum + height + gap, 0)
-    } else if (direction === 'horizontal') {
-      x = cursorX
-      y = padding + (rowHeights[0]! - node.transform.height) / 2
-      cursorX += node.transform.width + gap
-    } else {
-      x = padding
-      y = cursorY
-      cursorY += node.transform.height + gap
+      return placeCentred(
+        item,
+        padding + column * (cellWidth + gap),
+        top,
+        cellWidth,
+        item.outerHeight,
+      )
     }
-    return { ...node, transform: { ...node.transform, x, y } }
+    if (direction === 'horizontal') {
+      const left = cursorX
+      cursorX += widths[index]! + gap
+      return placeCentred(
+        item,
+        left,
+        padding + (rowHeights[0]! - item.outerHeight) / 2,
+        widths[index]!,
+        item.outerHeight,
+      )
+    }
+    const top = cursorY
+    cursorY += item.outerHeight + gap
+    return placeCentred(item, padding, top, innerWidth, item.outerHeight)
   })
 
   return { nodes: positioned, height: contentHeight + padding * 2 }
+}
+
+/** Whether a slide reflows at this viewport width, without laying it out. */
+export function responsiveModeForWidth(
+  slide: Slide,
+  width: number,
+): ResponsiveSlideLayout['mode'] {
+  const layout = slide.responsiveLayout
+  return !layout || activeRules(layout, width).mode === 'authored' ? 'authored' : 'flow'
 }
 
 /** Resolves a responsive slide for a viewport width without changing saved node geometry. */
 export function resolveResponsiveSlideLayout(
   slide: Slide,
   width: number,
+  options: ResponsiveLayoutOptions = {},
 ): ResponsiveSlideLayout {
   if (!Number.isFinite(width) || width <= 0)
     throw new RangeError('Viewport width must be positive')
-  if (!slide.responsiveLayout) {
-    const root = filterNodesForViewport(slide.root, width)
+  const root = filterNodesForViewport(slide.root, responsiveViewportForWidth(width))
+  const layout = slide.responsiveLayout
+  if (!layout || responsiveModeForWidth(slide, width) === 'authored') {
     return {
-      width,
-      height: authoredHeight(root),
+      mode: 'authored',
+      width: options.format?.width ?? layout?.referenceWidth ?? width,
+      height: options.format?.height ?? authoredHeight(root),
       root,
     }
   }
-  const result = layoutNodes(slide.root, slide.responsiveLayout, width)
-  return { width, height: result.height, root: result.nodes }
+  const measurement: Measurement = {
+    measureText: options.measureText ?? estimateText,
+    ...(options.fontMetrics ? { fontMetrics: options.fontMetrics } : {}),
+  }
+  const result = layoutNodes(root, layout, width, measurement)
+  return { mode: 'flow', width, height: result.height, root: result.nodes }
 }
