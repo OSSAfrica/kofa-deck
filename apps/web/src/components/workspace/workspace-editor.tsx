@@ -232,7 +232,7 @@ import { ImageCropEditor } from './image-crop-editor'
 import { RotateZones, RotatedResizeHandle } from './rotation-handles'
 import { TimelineScrubber } from './timeline-scrubber'
 import { PanelPresence } from './panel-presence'
-import { PanelSection } from './panels/panel-parts'
+import { HelpTip, PanelSection } from './panels/panel-parts'
 import { TransitionControl } from './panels/transition-control'
 import {
   ARRANGE_ACTIONS,
@@ -300,6 +300,8 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@ui-sdk/react/popover'
+
+const AGENT_ACCESS_KEY = 'kofa:agent-access'
 
 const SHAPE_OPTIONS = [
   { kind: 'rectangle', label: 'Rectangle' },
@@ -786,7 +788,26 @@ export function WorkspaceEditor({
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [chartDataOpen, setChartDataOpen] = useState(false)
   const [chartDataController] = useState(createResizableController)
-  const [agentAccessEnabled, setAgentAccessEnabled] = useState(false)
+  const [agentAccessEnabled, setAgentAccessEnabledState] = useState(false)
+  // Remembered for this tab only, so a refresh keeps access on but a new tab
+  // or a closed one starts with it off.
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem(AGENT_ACCESS_KEY) === 'on')
+        setAgentAccessEnabledState(true)
+    } catch {
+      // Storage can be unavailable; access then stays off.
+    }
+  }, [])
+  const setAgentAccessEnabled = (enabled: boolean) => {
+    setAgentAccessEnabledState(enabled)
+    try {
+      if (enabled) window.sessionStorage.setItem(AGENT_ACCESS_KEY, 'on')
+      else window.sessionStorage.removeItem(AGENT_ACCESS_KEY)
+    } catch {
+      // Storage can be unavailable; the choice then lasts until the page closes.
+    }
+  }
   const [responsivePreviewWidth, setResponsivePreviewWidth] = useState<number | null>(
     null,
   )
@@ -4351,12 +4372,14 @@ export function WorkspaceEditor({
 
                     {shapeCategory === 'Frames' ? (
                       <>
-                        <p className="text-xs font-medium text-foreground-muted">
+                        <p className="flex items-center gap-1 text-xs font-medium text-foreground-muted">
                           Device frames
-                        </p>
-                        <p className="text-[10px] text-foreground-muted">
-                          Add a device with an editable screen. Select it and choose
-                          Media to fill the screen.
+                          <HelpTip label="Device frames">
+                            <p>
+                              Add a device with an editable screen. Select it and choose
+                              Media to fill the screen.
+                            </p>
+                          </HelpTip>
                         </p>
                         <DeviceFrameCatalog onAdd={addDeviceFrame} />
                       </>
@@ -4364,11 +4387,11 @@ export function WorkspaceEditor({
 
                     {shapeCategory === 'Buttons' ? (
                       <>
-                        <p className="text-xs font-medium text-foreground-muted">
+                        <p className="flex items-center gap-1 text-xs font-medium text-foreground-muted">
                           Buttons and labels
-                        </p>
-                        <p className="text-[10px] text-foreground-muted">
-                          Add text separately, then group it with the shape.
+                          <HelpTip label="Buttons and labels">
+                            <p>Add text separately, then group it with the shape.</p>
+                          </HelpTip>
                         </p>
                         <ShapeCatalogGrid
                           options={BUTTON_SHAPES}
@@ -5791,14 +5814,18 @@ export function WorkspaceEditor({
                             {selectedNode.type === 'group' ? (
                               <PanelSection
                                 title={selectedNode.frame ? 'Device frame' : 'Group'}
-                              >
-                                {selectedNode.frame ? (
-                                  <div className="space-y-3">
-                                    <p className={panelStyles.helper}>
+                                help={
+                                  selectedNode.frame ? (
+                                    <p>
                                       {deviceFrameSpec(selectedNode.frame.device).name}{' '}
                                       screen contents stay editable and are clipped to
                                       the display.
                                     </p>
+                                  ) : undefined
+                                }
+                              >
+                                {selectedNode.frame ? (
+                                  <div className="space-y-3">
                                     <Button
                                       type="button"
                                       variant="outline"

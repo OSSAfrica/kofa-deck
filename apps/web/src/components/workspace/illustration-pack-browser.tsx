@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MoreDetails } from './panels/panel-parts'
 import { ArrowLeft, ArrowUpRight } from 'reicon-react'
 import Loader from 'reicon-react/icons/Loader'
 import { Button } from '@/components/ui/button'
@@ -130,10 +131,18 @@ export default function IllustrationPackBrowser({
           <div className="mb-5 rounded-xl border border-accent/20 bg-accent/5 p-4">
             <p className="text-sm font-semibold">Open illustration packs</p>
             <p className="mt-1 text-xs leading-5 text-foreground-muted">
-              These selected collections are published under CC0. You can use and modify
-              them freely; Kofa shows the artists and source links for provenance.
-              Review the source license before using other packs.
+              Free to use and modify (CC0).
             </p>
+            <div className="mt-2">
+              <MoreDetails label="About these licenses">
+                <p>
+                  These selected collections are published under CC0. You can use and
+                  modify them freely; Kofa shows the artists and source links for
+                  provenance.
+                </p>
+                <p>Review the source license before using other packs.</p>
+              </MoreDetails>
+            </div>
           </div>
 
           {selectedSet ? (

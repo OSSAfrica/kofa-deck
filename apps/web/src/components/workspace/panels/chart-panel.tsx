@@ -133,10 +133,14 @@ export function ChartPanel({
         </div>
       </PanelSection>
 
-      <PanelSection title="Data">
-        <p className="text-xs leading-relaxed text-foreground-muted">
-          Edit category names, values, colors and number format in the data table.
-        </p>
+      <PanelSection
+        title="Data"
+        help={
+          <p>
+            Edit category names, values, colors and number format in the data table.
+          </p>
+        }
+      >
         <Button type="button" variant="outline" size="sm" onClick={onEditData}>
           Edit data
         </Button>

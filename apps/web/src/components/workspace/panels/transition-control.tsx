@@ -25,6 +25,7 @@ import {
 } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
 import { panelStyles } from './panel-styles'
+import { HelpTip } from './panel-parts'
 import { useAdvancedSection } from '@/state/advanced-sections'
 
 const SPEED_MS = { slow: 1000, normal: DEFAULT_TRANSITION_MS, fast: 450 } as const
@@ -182,18 +183,25 @@ export function TransitionControl({
       {type === 'smart-move' ? (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-3">
-            <span className={panelStyles.fieldLabel}>Match layers automatically</span>
+            <span className="flex items-center gap-1">
+              <span className={panelStyles.fieldLabel}>Match layers automatically</span>
+              <HelpTip label="Matching layers">
+                <p>
+                  On: layers with the same text, picture or name morph without linking.
+                  Layers you link yourself always pair.
+                </p>
+                <p>
+                  Off: only layers you link in the Continuity section morph; the rest
+                  fade.
+                </p>
+              </HelpTip>
+            </span>
             <Switch
               aria-label="Match layers automatically"
               checked={(chosen?.match ?? 'auto') === 'auto'}
               onCheckedChange={(on) => update({ match: on ? 'auto' : 'manual' })}
             />
           </div>
-          <p className={panelStyles.helper}>
-            {(chosen?.match ?? 'auto') === 'auto'
-              ? 'Layers with the same text, picture or name morph without linking. Layers you link yourself always pair.'
-              : 'Only layers you link in the Continuity section morph; the rest fade.'}
-          </p>
         </div>
       ) : null}
 
