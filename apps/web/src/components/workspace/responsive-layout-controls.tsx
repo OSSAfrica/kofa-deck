@@ -5,6 +5,7 @@ import type {
   ResponsiveViewport,
   SceneNode,
 } from '@kofa/engine'
+import { Menu } from 'reicon-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -15,6 +16,7 @@ import {
   SegmentedHighlight,
 } from './panels/panel-parts'
 import { panelStyles } from './panels/panel-styles'
+import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
 
 type LayoutMode = 'vertical' | 'horizontal' | 'grid'
 
@@ -159,20 +161,111 @@ function getLayoutMode(layout: ResponsiveLayout): LayoutMode {
   return layout.direction === 'horizontal' ? 'horizontal' : 'vertical'
 }
 
+const NO_LOCKED_IDS: string[] = []
+
+function rowLabel(node: SceneNode) {
+  if (node.type === 'text') {
+    const text = node.text.replace(/\s+/g, ' ').trim()
+    if (text) return text
+  }
+  return node.name
+}
+
+function ResponsiveOrderList({
+  nodes,
+  order,
+  onReorder,
+  onSelectNode,
+}: {
+  nodes: readonly SceneNode[]
+  order: string[]
+  onReorder: (order: string[]) => void
+  onSelectNode: (nodeId: string) => void
+}) {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const labels = Object.fromEntries(nodes.map((node) => [node.id, rowLabel(node)]))
+  return (
+    <Field label="Order on smaller screens" className="grid-cols-[minmax(0,1fr)]">
+      <LayerOrderRoot
+        value={order}
+        labels={labels}
+        lockedIds={NO_LOCKED_IDS}
+        onValueChange={onReorder}
+        aria-describedby="responsive-order-help"
+        className="space-y-1"
+      >
+        {({ order: ids }: { order: string[] }) =>
+          ids.map((id, index) => {
+            const node = byId.get(id)
+            if (!node) return null
+            const hidden = node.layoutItem?.hiddenAt?.includes('mobile')
+            return (
+              <LayerOrderItem
+                key={id}
+                value={id}
+                tabIndex={0}
+                aria-label={`${index + 1}. ${labels[id]}`}
+                className="group flex min-w-0 cursor-grab items-center gap-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing data-dragging:opacity-40 data-moving:ring-1 data-moving:ring-ring"
+              >
+                <Menu
+                  size={12}
+                  aria-hidden
+                  className="shrink-0 text-foreground-faint"
+                />
+                <span className="w-4 shrink-0 text-right text-[10px] tabular-nums text-foreground-muted">
+                  {index + 1}
+                </span>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => onSelectNode(id)}
+                  className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded border border-border px-2 text-left text-[11px] text-foreground-muted transition-colors hover:border-foreground-faint hover:text-foreground"
+                >
+                  <span
+                    className={`truncate ${hidden ? 'line-through opacity-60' : ''}`}
+                  >
+                    {labels[id]}
+                  </span>
+                  {hidden ? (
+                    <span className="ml-auto shrink-0 text-[10px] text-foreground-faint">
+                      Hidden on mobile
+                    </span>
+                  ) : null}
+                </button>
+              </LayerOrderItem>
+            )
+          })
+        }
+      </LayerOrderRoot>
+      <p id="responsive-order-help" className={panelStyles.helper}>
+        Drag to change the order elements appear in on phones and tablets. With the
+        keyboard, focus a row, press Space, move it with the arrow keys and press Space
+        again.
+      </p>
+    </Field>
+  )
+}
+
 export function ResponsiveLayoutControls({
   layout,
+  nodes,
+  order,
   previewWidth,
   onAutoLayout,
   autoLayoutAvailable,
   onChange,
   onPreviewChange,
+  onSelectNode,
 }: {
   layout?: ResponsiveLayout
+  nodes: readonly SceneNode[]
+  order: string[]
   previewWidth: number | null
   onAutoLayout: () => void
   autoLayoutAvailable: boolean
   onChange: (layout?: ResponsiveLayout) => void
   onPreviewChange: (width: number | null) => void
+  onSelectNode: (nodeId: string) => void
 }) {
   if (!layout) {
     return (
@@ -304,6 +397,17 @@ export function ResponsiveLayoutControls({
             />
           </Field>
         </div>
+        {nodes.length > 1 ? (
+          <ResponsiveOrderList
+            nodes={nodes}
+            order={order}
+            onSelectNode={onSelectNode}
+            onReorder={(nextOrder) => {
+              onChange({ ...layout, order: nextOrder })
+              if (previewWidth === null) onPreviewChange(360)
+            }}
+          />
+        ) : null}
       </PanelSection>
 
       <PanelSection title="Preview">
@@ -332,7 +436,8 @@ export function ResponsiveLayoutControls({
         </Field>
         {previewWidth !== null ? (
           <p className={panelStyles.helper} aria-live="polite">
-            Read-only preview at {previewWidth}px. The original slide remains unchanged.
+            Previewing at {previewWidth}px. Click an element in the preview to choose
+            how it fits; the desktop slide stays unchanged.
           </p>
         ) : null}
       </PanelSection>

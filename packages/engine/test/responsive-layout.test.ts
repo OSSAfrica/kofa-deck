@@ -8,6 +8,7 @@ import {
   rendererFixture,
   resolveResponsiveSlideLayout,
   responsiveModeForWidth,
+  responsiveOrderForSlide,
   type GroupNode,
   type SceneNode,
   type Slide,
@@ -425,4 +426,17 @@ test('sizing overrides the default for an element', () => {
   assert.equal(find(layout.root, 'label').transform.width, 200)
   assert.equal(find(layout.root, 'band').transform.width, 320)
   assert.equal(find(layout.root, 'sun').transform.width, 218)
+})
+
+test('the small-screen order lists every element, saved order first', () => {
+  const slide = autoSlide([
+    text('title', 72, 60, 480, 80),
+    text('body', 72, 200, 480, 80),
+  ])
+  const reordered = {
+    ...slide,
+    responsiveLayout: { ...slide.responsiveLayout!, order: ['body', 'title'] },
+    root: [...slide.root, text('late', 72, 120, 480, 40)],
+  }
+  assert.deepEqual(responsiveOrderForSlide(reordered), ['body', 'title', 'late'])
 })

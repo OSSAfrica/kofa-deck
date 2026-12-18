@@ -79,6 +79,11 @@ reversible.
 - Reading order uses recursive XY cuts: horizontal bands, then columns.
   Neighbouring columns whose items pair up row by row read across rows.
   Elements added after Auto layout take their reading position.
+- The Design panel lists the slide's top-level elements in their
+  smaller-screen order (`responsiveOrderForSlide`), and dragging a row
+  rewrites `responsiveLayout.order`. Clicking an element in the device
+  preview selects it, so its sizing and visibility can be set for that
+  screen. Alternate geometry per screen remains future work.
 - Visibility always follows the viewport, including inside nested layouts.
 - Present only skips transitions when a slide reflows at the current width.
 
