@@ -1,12 +1,33 @@
 # WebMCP bring-your-own-agent plan
 
-**Status:** Proposed product and architecture plan
+**Status:** Experimental first version merged; later phases proposed
 **Scope:** Let a user ask a compatible browser agent to operate the Kofa editor they already have open.
 **Primary interface:** Chrome's WebMCP browser API (`document.modelContext`).
 
 ## Implementation progress
 
-The first prototype is underway on `feat/webmcp-agent`. Its initial tool set is limited to reading a bounded presentation outline and active slide, selecting a slide, adding text/shapes/sticky notes, replacing text, moving/resizing unlocked elements, and setting per-slide transitions. Access is opt-in for the current editor session. These operations are implemented in the web app and use its existing document history and autosave paths. Browser compatibility and live agent interaction remain to be verified.
+The first version merged in PR #9. It can read a bounded outline and the active slide, select a slide, add text, shapes and sticky notes, replace text, move or resize unlocked elements, and set slide transitions. Access is opt-in for the current editor session, and edits use the normal document history and autosave.
+
+Verified on 2026-12-17 in Chrome 159 with WebMCP enabled by a feature flag: tools register only after access is allowed, all seven run through `document.modelContext.executeTool`, a bad slide ID returns an error, and pausing removes the tools. This was a scripted check. No AI agent has been tested end to end yet.
+
+### Which agents can use this
+
+| Agent                                            | Status                                                                                                |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| ChatGPT and Codex desktop app, built-in browser  | Documented by OpenAI as [site tools](https://learn.chatgpt.com/docs/webmcp); not yet tested with Kofa |
+| ChatGPT and Codex through their Chrome extension | Not supported; [open request](https://github.com/openai/codex/issues/57853)                           |
+| Coding agents through Chrome DevTools MCP        | Needs `--categoryExperimentalWebmcp`; for developers                                                  |
+| Ordinary ChatGPT and Claude chats                | Can't see page tools; see the [connector plan](remote-mcp-connector.md)                               |
+
+### Origin trial
+
+Chrome needs `chrome://flags/#enable-webmcp-testing` unless the site has a WebMCP origin trial token. To enroll a deployment:
+
+1. Register its exact origin for WebMCP at [Chrome Origin Trials](https://developer.chrome.com/origintrials/).
+2. Set `VITE_WEBMCP_ORIGIN_TRIAL_TOKEN` when building, for example in `apps/web/.env.production`, which Git ignores. Then build or deploy as usual. The token is public and works only for that origin.
+3. Renew it before it expires. With an expired token, the tools disappear without an error.
+
+The token is optional, and local development still uses the flag.
 
 ## Product intent
 

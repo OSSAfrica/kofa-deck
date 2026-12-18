@@ -49,6 +49,8 @@ pnpm --filter @kofa/web start    # serve the production build
 
 Offline support registers only in production builds, so try it with `build` and `start`.
 
+To let supported Chrome versions offer Kofa's experimental AI agent tools without a browser flag, set `VITE_WEBMCP_ORIGIN_TRIAL_TOKEN` at build time. See [the WebMCP notes](docs/architecture/webmcp-bring-your-own-agent.md#origin-trial).
+
 | Route                        | What it is                                                   |
 | ---------------------------- | ------------------------------------------------------------ |
 | `/`                          | Your decks                                                   |
