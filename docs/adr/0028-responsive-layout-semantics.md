@@ -83,7 +83,16 @@ reversible.
   smaller-screen order (`responsiveOrderForSlide`), and dragging a row
   rewrites `responsiveLayout.order`. Clicking an element in the device
   preview selects it, so its sizing and visibility can be set for that
-  screen. Alternate geometry per screen remains future work.
+  screen. A phone or tablet screen can then be arranged by hand
+  (`responsiveLayout.screens`, see below).
+- A hand-made screen stores top-level element frames at the width it was
+  arranged at, starting from the automatic arrangement there
+  (`createCustomScreen`). Widths in the same band scale it; text, tables,
+  charts and sticky notes rewrap at their frame size, and other elements
+  scale into it. Elements without a frame, such as ones added later, follow
+  below the arrangement in reading order. Desktop always shows the authored
+  slide, and removing a screen returns it to auto layout. The field is
+  optional metadata that older builds ignore, so it needs no schema version.
 - `responsiveIssuesForWidth` reports what a reader would notice at a reflowed
   width: nothing left to show, a scroll longer than three phone screens,
   an element under half its size (a group is judged by its contents, so

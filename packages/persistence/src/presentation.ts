@@ -563,6 +563,30 @@ function isValidTransition(value: unknown): boolean {
   )
 }
 
+const isNonNegative = (value: unknown) =>
+  Number.isFinite(value) && (value as number) >= 0
+
+function isValidCustomScreens(value: unknown): boolean {
+  if (!isObject(value)) return false
+  return Object.entries(value).every(
+    ([viewport, screen]) =>
+      (viewport === 'mobile' || viewport === 'tablet') &&
+      isObject(screen) &&
+      Number.isFinite(screen.width) &&
+      (screen.width as number) > 0 &&
+      isNonNegative(screen.height) &&
+      isObject(screen.frames) &&
+      Object.values(screen.frames).every(
+        (frame) =>
+          isObject(frame) &&
+          Number.isFinite(frame.x) &&
+          Number.isFinite(frame.y) &&
+          isNonNegative(frame.width) &&
+          isNonNegative(frame.height),
+      ),
+  )
+}
+
 function isValidResponsiveLayout(value: unknown): boolean {
   if (!isObject(value) || !['stack', 'grid'].includes(value.type as string))
     return false
@@ -607,6 +631,7 @@ function isValidResponsiveLayout(value: unknown): boolean {
       !Object.values(value.nestedLayouts).every(isValidResponsiveLayout))
   )
     return false
+  if (value.screens !== undefined && !isValidCustomScreens(value.screens)) return false
   if (value.breakpoints === undefined) return true
   if (!Array.isArray(value.breakpoints)) return false
   let previousWidth = -1

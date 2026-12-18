@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   createAutoResponsiveLayout,
+  createCustomScreen,
   createTableData,
   deviceFrameSpec,
   layoutTable,
@@ -557,4 +558,64 @@ test('narrow tables widen columns so words are not split', () => {
     data.columnWidths,
     'tables with room keep their columns',
   )
+})
+
+test('a hand-made screen starts from the automatic arrangement', () => {
+  const slide = autoSlide([
+    text('title', 72, 60, 480, 80),
+    shape('sun', 657, 56, 218, 218),
+  ])
+  const automatic = resolveResponsiveSlideLayout(slide, 360)
+  const screen = createCustomScreen(slide, 360)!
+  assert.equal(screen.width, 360)
+  const custom = {
+    ...slide,
+    responsiveLayout: { ...slide.responsiveLayout!, screens: { mobile: screen } },
+  }
+  assert.deepEqual(resolveResponsiveSlideLayout(custom, 360), automatic)
+  assert.equal(
+    createCustomScreen(slide, 1024),
+    null,
+    'desktop shows the authored slide',
+  )
+})
+
+test('a hand-made screen places elements where they were put', () => {
+  const slide = autoSlide([
+    text('title', 72, 60, 480, 80),
+    shape('sun', 657, 56, 218, 218),
+  ])
+  const screen = createCustomScreen(slide, 360)!
+  screen.frames.sun = { x: 200, y: 10, width: 100, height: 100 }
+  const custom = {
+    ...slide,
+    responsiveLayout: { ...slide.responsiveLayout!, screens: { mobile: screen } },
+  }
+  const sun = find(resolveResponsiveSlideLayout(custom, 360).root, 'sun')
+  assert.deepEqual(
+    [sun.transform.x, sun.transform.y, sun.transform.width, sun.transform.height],
+    [200, 10, 100, 100],
+  )
+  const wider = find(resolveResponsiveSlideLayout(custom, 432).root, 'sun')
+  assert.deepEqual(
+    [wider.transform.x, wider.transform.width],
+    [240, 120],
+    'other phone widths scale the arrangement',
+  )
+  const tablet = find(resolveResponsiveSlideLayout(custom, 768).root, 'sun')
+  assert.notEqual(tablet.transform.x, 200, 'tablets keep their own arrangement')
+})
+
+test('elements added after a screen was arranged follow below it', () => {
+  const slide = autoSlide([text('title', 72, 60, 480, 80)])
+  const screen = createCustomScreen(slide, 360)!
+  const custom = {
+    ...slide,
+    root: [...slide.root, text('late', 72, 300, 480, 40)],
+    responsiveLayout: { ...slide.responsiveLayout!, screens: { mobile: screen } },
+  }
+  const layout = resolveResponsiveSlideLayout(custom, 360)
+  const late = find(layout.root, 'late')
+  assert.ok(late.transform.y >= screen.height, `late starts at ${late.transform.y}`)
+  assert.ok(layout.height >= late.transform.y + late.transform.height)
 })

@@ -140,10 +140,13 @@ import {
   responsiveOrderForSlide,
   responsiveViewportForWidth,
   createAutoResponsiveLayout,
+  createCustomScreen,
+  customScreenForWidth,
   deviceFrameSpec,
   hitTestNode,
   styleAt,
   type DeviceFrameId,
+  type ResponsiveCustomScreen,
   type ResponsiveViewport,
   type GroupNode,
 } from '@kofa/engine'
@@ -252,8 +255,10 @@ import { SlideRail } from './slide-rail'
 import {
   ResponsiveLayoutControls,
   ResponsiveVisibilityControls,
+  ScreenFrameControls,
 } from './responsive-layout-controls'
 import { ResponsivePreviewWindow } from './responsive-preview-window'
+import { ResponsivePreviewCanvas } from './responsive-preview-canvas'
 import { useResponsiveMeasurement } from '@/lib/responsive/use-responsive-measurement'
 import { StylesPanel } from './styles-panel'
 import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
@@ -828,6 +833,14 @@ export function WorkspaceEditor({
         : null,
     [document.format, responsiveMeasurement, responsivePreviewWidth, slide],
   )
+  const responsiveCustomScreen =
+    responsivePreviewWidth === null
+      ? undefined
+      : customScreenForWidth(slide, responsivePreviewWidth)
+  const responsivePreviewViewport =
+    responsivePreviewWidth === null
+      ? null
+      : responsiveViewportForWidth(responsivePreviewWidth)
   // A desktop preview shows the authored slide scaled to the screen width,
   // as Present does.
   const responsivePreviewScale =
@@ -1256,6 +1269,58 @@ export function WorkspaceEditor({
     },
     [setDocument],
   )
+  // Change the hand-made arrangement of the previewed phone or tablet screen.
+  // Returning undefined removes it, so the screen follows auto layout again.
+  const updateCustomScreen = (
+    update: (screen: ResponsiveCustomScreen) => ResponsiveCustomScreen | undefined,
+  ) => {
+    const viewport = responsivePreviewViewport
+    if (viewport !== 'mobile' && viewport !== 'tablet') return
+    commitDocument((current) => ({
+      ...current,
+      slides: current.slides.map((item) => {
+        const screen = item.responsiveLayout?.screens?.[viewport]
+        if (item.id !== slide.id || !item.responsiveLayout || !screen) return item
+        const { [viewport]: _previous, ...others } = item.responsiveLayout.screens ?? {}
+        const next = update(screen)
+        const screens = next ? { ...others, [viewport]: next } : others
+        return {
+          ...item,
+          responsiveLayout: {
+            ...item.responsiveLayout,
+            screens: Object.keys(screens).length > 0 ? screens : undefined,
+          },
+        }
+      }),
+    }))
+  }
+  const customizeScreen = () => {
+    const viewport = responsivePreviewViewport
+    if (
+      responsivePreviewWidth === null ||
+      (viewport !== 'mobile' && viewport !== 'tablet')
+    )
+      return
+    const screen = createCustomScreen(slide, responsivePreviewWidth, {
+      format: document.format,
+      ...responsiveMeasurement,
+    })
+    if (!screen) return
+    commitDocument((current) => ({
+      ...current,
+      slides: current.slides.map((item) =>
+        item.id === slide.id && item.responsiveLayout
+          ? {
+              ...item,
+              responsiveLayout: {
+                ...item.responsiveLayout,
+                screens: { ...item.responsiveLayout.screens, [viewport]: screen },
+              },
+            }
+          : item,
+      ),
+    }))
+  }
   const commitEdit = useCallback(
     (update: (current: PresentationDocument) => PresentationDocument) => {
       const committed = commitDocument(update, {
@@ -5357,37 +5422,34 @@ export function WorkspaceEditor({
                                 setResponsivePreviewDevice(null)
                               }}
                             >
-                              <div
-                                className="absolute left-0 top-0 origin-top-left cursor-pointer"
-                                title="Click an element to choose how it fits this screen"
-                                style={{
-                                  width: responsivePreview.width,
-                                  height: responsivePreview.height,
-                                  transform: `scale(${responsivePreviewScale})`,
+                              <ResponsivePreviewCanvas
+                                layout={responsivePreview}
+                                scale={responsivePreviewScale}
+                                editable={!!responsiveCustomScreen}
+                                selectedId={selectedNode?.id ?? null}
+                                onSelect={(nodeId) => selectNode(nodeId)}
+                                onMove={(nodeId, dx, dy) => {
+                                  if (responsivePreviewWidth === null) return
+                                  const k =
+                                    (responsiveCustomScreen?.width ??
+                                      responsivePreviewWidth) / responsivePreviewWidth
+                                  updateCustomScreen((screen) => {
+                                    const frame = screen.frames[nodeId]
+                                    if (!frame) return screen
+                                    return {
+                                      ...screen,
+                                      frames: {
+                                        ...screen.frames,
+                                        [nodeId]: {
+                                          ...frame,
+                                          x: Math.round(frame.x + dx * k),
+                                          y: Math.max(0, Math.round(frame.y + dy * k)),
+                                        },
+                                      },
+                                    }
+                                  })
                                 }}
-                                onClick={(event) => {
-                                  // The device window is scaled to fit the stage
-                                  // as well, so use the rendered size.
-                                  const bounds =
-                                    event.currentTarget.getBoundingClientRect()
-                                  const ratio = bounds.width / responsivePreview.width
-                                  const x = (event.clientX - bounds.left) / ratio
-                                  const y = (event.clientY - bounds.top) / ratio
-                                  const hit = [...responsivePreview.root]
-                                    .reverse()
-                                    .find(
-                                      ({ transform: t }) =>
-                                        x >= t.x &&
-                                        x <= t.x + t.width &&
-                                        y >= t.y &&
-                                        y <= t.y + t.height,
-                                    )
-                                  if (hit) selectNode(hit.id)
-                                  else selectNode(null)
-                                }}
-                              >
-                                <DomScene nodes={responsivePreview.root} />
-                              </div>
+                              />
                             </ResponsivePreviewWindow>
                           ) : null}
                         </div>
@@ -5550,6 +5612,24 @@ export function WorkspaceEditor({
                           />
                         ) : selectedNode ? (
                           <>
+                            {responsiveCustomScreen &&
+                            (responsivePreviewViewport === 'mobile' ||
+                              responsivePreviewViewport === 'tablet') &&
+                            responsiveCustomScreen.frames[selectedNode.id] ? (
+                              <ScreenFrameControls
+                                viewport={responsivePreviewViewport}
+                                frame={responsiveCustomScreen.frames[selectedNode.id]!}
+                                onChange={(frame) =>
+                                  updateCustomScreen((screen) => ({
+                                    ...screen,
+                                    frames: {
+                                      ...screen.frames,
+                                      [selectedNode.id]: frame,
+                                    },
+                                  }))
+                                }
+                              />
+                            ) : null}
                             <ResponsiveVisibilityControls
                               node={selectedNode}
                               responsiveEnabled={!!slide.responsiveLayout}
@@ -6269,6 +6349,20 @@ export function WorkspaceEditor({
                                 }}
                                 onSelectNode={(nodeId) => selectNode(nodeId)}
                                 previewWidth={responsivePreviewWidth}
+                                previewScreen={
+                                  slide.responsiveLayout &&
+                                  (responsivePreviewViewport === 'mobile' ||
+                                    responsivePreviewViewport === 'tablet')
+                                    ? {
+                                        viewport: responsivePreviewViewport,
+                                        custom: !!responsiveCustomScreen,
+                                      }
+                                    : null
+                                }
+                                onCustomizeScreen={customizeScreen}
+                                onResetScreen={() =>
+                                  updateCustomScreen(() => undefined)
+                                }
                                 autoLayoutAvailable={slide.root.length > 0}
                                 onAutoLayout={() => {
                                   const responsiveLayout = createAutoResponsiveLayout(

@@ -1,5 +1,7 @@
 import type {
+  ResponsiveCustomViewport,
   ResponsiveIssue,
+  ResponsiveScreenFrame,
   ResponsiveLayout,
   ResponsiveLayoutItem,
   ResponsiveSizing,
@@ -332,6 +334,98 @@ function AutoLayoutAllButton({
   )
 }
 
+const SCREEN_NAMES: Record<ResponsiveCustomViewport, string> = {
+  mobile: 'phones',
+  tablet: 'tablets',
+}
+
+function ScreenArrangementControls({
+  screen,
+  onCustomize,
+  onReset,
+}: {
+  screen: { viewport: ResponsiveCustomViewport; custom: boolean }
+  onCustomize: () => void
+  onReset: () => void
+}) {
+  const name = SCREEN_NAMES[screen.viewport]
+  return screen.custom ? (
+    <div className="grid gap-2" aria-live="polite">
+      <p className={panelStyles.helper}>
+        You arranged this slide by hand for {name}. Drag elements in the preview to move
+        them, or set exact positions in an element&rsquo;s Smaller screens settings.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="w-full"
+        onClick={onReset}
+      >
+        Use auto layout on {name}
+      </Button>
+    </div>
+  ) : (
+    <div className="grid gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="w-full"
+        onClick={onCustomize}
+      >
+        Arrange {name} by hand
+      </Button>
+      <p className={panelStyles.helper}>
+        Starts from the arrangement shown in the preview. Desktop and the other screen
+        size stay as they are.
+      </p>
+    </div>
+  )
+}
+
+/** Exact bounds of the selected element on a screen arranged by hand. */
+export function ScreenFrameControls({
+  viewport,
+  frame,
+  onChange,
+}: {
+  viewport: ResponsiveCustomViewport
+  frame: ResponsiveScreenFrame
+  onChange: (frame: ResponsiveScreenFrame) => void
+}) {
+  const fields = [
+    ['x', 'X'],
+    ['y', 'Y'],
+    ['width', 'W'],
+    ['height', 'H'],
+  ] as const
+  return (
+    <PanelSection title={`Position on ${SCREEN_NAMES[viewport]}`}>
+      <div className="grid grid-cols-2 gap-2">
+        {fields.map(([key, label]) => (
+          <Field key={key} label={label}>
+            <Input
+              aria-label={`${label === 'W' ? 'Width' : label === 'H' ? 'Height' : label} on ${SCREEN_NAMES[viewport]}`}
+              className="h-8 text-xs tabular-nums"
+              type="number"
+              min={key === 'width' || key === 'height' ? 1 : undefined}
+              value={Math.round(frame[key])}
+              onChange={(event) => {
+                const value = Number(event.target.value)
+                if (!Number.isFinite(value)) return
+                const bounded =
+                  key === 'width' || key === 'height' ? Math.max(1, value) : value
+                onChange({ ...frame, [key]: bounded })
+              }}
+            />
+          </Field>
+        ))}
+      </div>
+    </PanelSection>
+  )
+}
+
 export function ResponsiveLayoutControls({
   layout,
   nodes,
@@ -340,12 +434,19 @@ export function ResponsiveLayoutControls({
   slidesWithoutLayout,
   onAutoLayoutAll,
   previewWidth,
+  previewScreen,
+  onCustomizeScreen,
+  onResetScreen,
   onAutoLayout,
   autoLayoutAvailable,
   onChange,
   onPreviewChange,
   onSelectNode,
 }: {
+  /** The phone or tablet being previewed, and whether it is arranged by hand. */
+  previewScreen: { viewport: ResponsiveCustomViewport; custom: boolean } | null
+  onCustomizeScreen: () => void
+  onResetScreen: () => void
   layout?: ResponsiveLayout
   nodes: readonly SceneNode[]
   order: string[]
@@ -549,7 +650,14 @@ export function ResponsiveLayoutControls({
             ))}
           </div>
         </Field>
-        {previewWidth !== null ? (
+        {previewScreen ? (
+          <ScreenArrangementControls
+            screen={previewScreen}
+            onCustomize={onCustomizeScreen}
+            onReset={onResetScreen}
+          />
+        ) : null}
+        {previewWidth !== null && !previewScreen?.custom ? (
           <p className={panelStyles.helper} aria-live="polite">
             Previewing at {previewWidth}px. Click an element in the preview to choose
             how it fits; the desktop slide stays unchanged.
