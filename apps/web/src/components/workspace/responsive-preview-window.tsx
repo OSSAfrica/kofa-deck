@@ -80,6 +80,12 @@ function WindowControl({
   )
 }
 
+const TITLE_BAR_HEIGHT = 40
+const WINDOW_PADDING = 12
+const WINDOW_MARGIN = 12
+/** The window's 1px border on each side. */
+const WINDOW_BORDER = 2
+
 export function ResponsivePreviewWindow({
   device,
   viewportWidth,
@@ -105,29 +111,44 @@ export function ResponsivePreviewWindow({
   const frameScale = viewportWidth / spec.screen.width
   const frameWidth = spec.width * frameScale
   const frameHeight = spec.height * frameScale
-  const [displayScale, setDisplayScale] = useState(() =>
-    Math.min(1, Math.max(0.1, (boundsWidth - 48) / frameWidth)),
+  // The whole device fits the stage: title bar, padding and margins included.
+  const fitScale = Math.max(
+    0.1,
+    Math.min(
+      (boundsWidth - WINDOW_MARGIN * 2 - WINDOW_PADDING * 2 - WINDOW_BORDER) /
+        frameWidth,
+      (boundsHeight -
+        WINDOW_MARGIN * 2 -
+        TITLE_BAR_HEIGHT -
+        WINDOW_PADDING * 2 -
+        WINDOW_BORDER) /
+        frameHeight,
+    ),
   )
+  const [displayScale, setDisplayScale] = useState(() => Math.min(1, fitScale))
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
   const [minimized, setMinimized] = useState(false)
   const [maximized, setMaximized] = useState(false)
   const gesture = useRef<Gesture | null>(null)
   const mac = detectPlatform() === 'mac'
-  const maxScale = Math.max(0.1, (boundsWidth - 48) / frameWidth)
-  const scale = maximized
-    ? Math.max(displayScale, maxScale)
-    : Math.min(displayScale, maxScale)
+  const scale = maximized ? fitScale : Math.min(displayScale, fitScale)
   const renderedFrameWidth = frameWidth * scale
   const renderedFrameHeight = frameHeight * scale
   const screenHeight = spec.screen.height * frameScale
   const windowWidth = maximized
     ? Math.max(200, boundsWidth - 24)
-    : Math.min(boundsWidth - 24, renderedFrameWidth + 24)
+    : Math.min(
+        boundsWidth - WINDOW_MARGIN * 2,
+        renderedFrameWidth + WINDOW_PADDING * 2 + WINDOW_BORDER,
+      )
   const windowHeight = minimized
     ? 40
     : maximized
       ? Math.max(160, boundsHeight - 24)
-      : Math.min(boundsHeight - 24, renderedFrameHeight + 64)
+      : Math.min(
+          boundsHeight - WINDOW_MARGIN * 2,
+          renderedFrameHeight + TITLE_BAR_HEIGHT + WINDOW_PADDING * 2 + WINDOW_BORDER,
+        )
   const left = maximized
     ? 12
     : clamp(
@@ -135,7 +156,13 @@ export function ResponsivePreviewWindow({
         0,
         boundsWidth - windowWidth,
       )
-  const top = maximized ? 12 : clamp(position?.y ?? 12, 0, boundsHeight - windowHeight)
+  const top = maximized
+    ? WINDOW_MARGIN
+    : clamp(
+        position?.y ?? (boundsHeight - windowHeight) / 2,
+        0,
+        boundsHeight - windowHeight,
+      )
   const resizeLimit = Math.max(
     320,
     Math.floor(
@@ -144,8 +171,10 @@ export function ResponsivePreviewWindow({
   )
 
   useEffect(() => {
-    setDisplayScale(Math.min(1, Math.max(0.1, (boundsWidth - 48) / frameWidth)))
-  }, [boundsWidth, device])
+    setDisplayScale(Math.min(1, fitScale))
+    // Refit when the stage or device changes, not on every resize gesture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boundsWidth, boundsHeight, device])
 
   const beginMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest('button')) return
