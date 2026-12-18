@@ -7,6 +7,7 @@ import {
   layoutTable,
   rendererFixture,
   resolveResponsiveSlideLayout,
+  responsiveIssuesForWidth,
   responsiveModeForWidth,
   responsiveOrderForSlide,
   type GroupNode,
@@ -452,4 +453,64 @@ test('the small-screen order matches the resolver when no order is saved', () =>
     (node) => node.id,
   )
   assert.deepEqual(responsiveOrderForSlide(unordered), resolved)
+})
+
+test('small-screen checks report problems a reader would notice', () => {
+  const tiny = text('fine print', 72, 400, 480, 20)
+  ;(tiny as TextNode).typography = { ...(tiny as TextNode).typography, fontSize: 9 }
+  const wide: TableNode = {
+    ...createTableData(2, 8),
+    id: 'grid',
+    type: 'table',
+    name: 'grid',
+    visible: true,
+    locked: false,
+    transform: {
+      ...textTemplate.transform,
+      x: 72,
+      y: 200,
+      width: 800,
+      height: 120,
+      rotation: 0,
+    },
+  }
+  const kept = {
+    ...shape('poster', 72, 60, 800, 400),
+    layoutItem: { sizing: 'keep' as const },
+  }
+  const slide = autoSlide([kept, wide, tiny])
+  const kinds = responsiveIssuesForWidth(slide, 360).map(
+    (issue) => `${issue.kind}:${'nodeId' in issue ? issue.nodeId : ''}`,
+  )
+  assert.deepEqual(kinds.sort(), [
+    'narrow-table:grid',
+    'shrunk:poster',
+    'small-text:fine print',
+  ])
+  assert.deepEqual(
+    responsiveIssuesForWidth(slide, 1024),
+    [],
+    'desktop shows the authored slide',
+  )
+})
+
+test('small-screen checks report a slide with nothing left to show', () => {
+  const hidden = {
+    ...text('only', 72, 60, 480, 80),
+    layoutItem: { hiddenAt: ['mobile' as const] },
+  }
+  assert.deepEqual(responsiveIssuesForWidth(autoSlide([hidden]), 360), [
+    { kind: 'empty' },
+  ])
+})
+
+test('a group whose columns stack is not reported as shrunk', () => {
+  const card = (id: string, x: number) => shape(id, x, 0, 205, 120)
+  const steps = {
+    ...placed(shapeTemplate, 'steps', { x: 96, y: 300, width: 764, height: 120 }),
+    type: 'group',
+    children: [card('a', 0), card('b', 280), card('c', 559)],
+  } as unknown as SceneNode
+  const slide = autoSlide([text('title', 72, 60, 480, 80), steps])
+  assert.deepEqual(responsiveIssuesForWidth(slide, 360), [])
 })
