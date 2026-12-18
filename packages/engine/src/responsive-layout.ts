@@ -337,8 +337,20 @@ function minimumWidthForNode(node: SceneNode) {
  */
 function fillsSlot(node: SceneNode, hasNestedLayout: boolean) {
   if (hasNestedLayout || (node.layoutItem?.grow ?? 0) > 0) return true
+  if (node.layoutItem?.sizing) return node.layoutItem.sizing === 'fill'
   return node.type === 'text' || node.type === 'table' || node.type === 'chart'
 }
+
+/** Largest share of the width a standalone shape takes by default. */
+const DECORATION_MAX_SHARE = 0.4
+
+/**
+ * Standalone shapes carry no text, so on their own they are usually
+ * decoration: a sun beside a headline, an accent card. Left at full size they
+ * crowd the content on a phone.
+ */
+const isDecoration = (node: SceneNode) =>
+  node.type === 'shape' && !node.layoutItem?.sizing && !isConnector(node)
 
 /** Width and height of a box once rotated about its centre. */
 function rotatedExtent(width: number, height: number, degrees: number) {
@@ -487,7 +499,10 @@ function sizeNode(
   const ratio =
     aspectRatio ?? (authored.height > 0 ? authored.width / authored.height : 1)
   const rotated = rotatedExtent(authored.width, authored.height, authored.rotation)
-  const fit = Math.min(1, slotWidth / Math.max(1, rotated.width))
+  const limit = isDecoration(node)
+    ? Math.min(slotWidth, Math.max(64, slotWidth * DECORATION_MAX_SHARE))
+    : slotWidth
+  const fit = Math.min(1, limit / Math.max(1, rotated.width))
   const width = Math.max(minWidth, authored.width * fit)
   const height = Math.max(
     minHeight,

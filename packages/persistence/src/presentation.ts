@@ -641,6 +641,9 @@ function isValidResponsiveLayoutItem(value: unknown): boolean {
   return (
     value === undefined ||
     (isObject(value) &&
+      (value.sizing === undefined ||
+        value.sizing === 'fill' ||
+        value.sizing === 'keep') &&
       (value.grow === undefined ||
         (Number.isFinite(value.grow) && (value.grow as number) >= 0)) &&
       (value.minWidth === undefined ||

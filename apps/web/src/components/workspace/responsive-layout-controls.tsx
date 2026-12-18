@@ -1,4 +1,10 @@
-import type { ResponsiveLayout, ResponsiveViewport, SceneNode } from '@kofa/engine'
+import type {
+  ResponsiveLayout,
+  ResponsiveLayoutItem,
+  ResponsiveSizing,
+  ResponsiveViewport,
+  SceneNode,
+} from '@kofa/engine'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -18,6 +24,28 @@ const VIEWPORTS = [
   { width: 1024, label: 'Desktop', viewport: 'desktop' },
 ] as const
 
+const SIZING_OPTIONS: {
+  value: ResponsiveSizing | undefined
+  label: string
+  hint: string
+}[] = [
+  {
+    value: undefined,
+    label: 'Auto',
+    hint: 'Text, tables and charts fill the width. Shapes shrink to fit beside them; other elements keep their size.',
+  },
+  {
+    value: 'fill',
+    label: 'Fill width',
+    hint: 'Takes the full width of the screen.',
+  },
+  {
+    value: 'keep',
+    label: 'Keep size',
+    hint: 'Keeps its size and proportions, shrinking only if the screen is narrower.',
+  },
+]
+
 export function ResponsiveVisibilityControls({
   node,
   onChange,
@@ -28,26 +56,61 @@ export function ResponsiveVisibilityControls({
   responsiveEnabled: boolean
 }) {
   const hiddenAt = node.layoutItem?.hiddenAt ?? []
-  const setVisible = (viewport: ResponsiveViewport, visible: boolean) => {
-    const { hiddenAt: _hiddenAt, ...settings } = node.layoutItem ?? {}
-    const nextHiddenAt = visible
-      ? hiddenAt.filter((item) => item !== viewport)
-      : [...new Set([...hiddenAt, viewport])]
-    const layoutItem =
-      nextHiddenAt.length > 0
-        ? { ...settings, hiddenAt: nextHiddenAt }
-        : Object.keys(settings).length > 0
-          ? settings
-          : undefined
-    onChange({ ...node, layoutItem })
+  const sizing = node.layoutItem?.sizing
+  const update = (changes: Partial<ResponsiveLayoutItem>) => {
+    const merged: ResponsiveLayoutItem = { ...node.layoutItem, ...changes }
+    const settings = Object.fromEntries(
+      Object.entries(merged).filter(
+        ([, value]) =>
+          value !== undefined && !(Array.isArray(value) && value.length === 0),
+      ),
+    ) as ResponsiveLayoutItem
+    onChange({
+      ...node,
+      layoutItem: Object.keys(settings).length > 0 ? settings : undefined,
+    })
   }
+  const setVisible = (viewport: ResponsiveViewport, visible: boolean) =>
+    update({
+      hiddenAt: visible
+        ? hiddenAt.filter((item) => item !== viewport)
+        : [...new Set([...hiddenAt, viewport])],
+    })
 
   return (
-    <PanelSection title="Visibility by screen">
+    <PanelSection title="Smaller screens">
       <p className={panelStyles.helper}>
         {responsiveEnabled
-          ? 'Choose where this element appears. Hiding a group hides all of its contents.'
-          : 'Choosing a screen will enable Auto layout so the slide can adapt there.'}
+          ? 'Choose how this element fits phones and tablets, and where it appears.'
+          : 'Changing these turns on Auto layout so the slide can adapt to smaller screens.'}
+      </p>
+      <Field label="Size">
+        <div
+          role="radiogroup"
+          aria-label="Size on smaller screens"
+          className="relative isolate flex rounded-md border border-border p-0.5"
+        >
+          <SegmentedHighlight
+            activeIndex={SIZING_OPTIONS.findIndex(({ value }) => value === sizing)}
+            count={SIZING_OPTIONS.length}
+          />
+          {SIZING_OPTIONS.map(({ value, label, hint }) => (
+            <button
+              key={label}
+              type="button"
+              role="radio"
+              aria-checked={sizing === value}
+              title={hint}
+              onClick={() => update({ sizing: value })}
+              className={`relative z-10 flex-1 rounded px-1.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${sizing === value ? 'text-background' : 'text-foreground-muted hover:text-foreground'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <p className={panelStyles.helper}>
+        {SIZING_OPTIONS.find(({ value }) => value === sizing)!.hint}
       </p>
       {VIEWPORTS.map(({ label, viewport }) => (
         <InlineField key={viewport} label={label}>

@@ -63,6 +63,12 @@ reversible.
   that grow fill their slot. Other items, such as shapes, sticky notes,
   pictures, device frames and illustration groups, keep their size and
   proportions, shrink only to fit, and are centred.
+- Standalone shapes carry no text and are treated as decoration: by default
+  they take at most 40% of the width, and never less than 64px.
+- `layoutItem.sizing` overrides these defaults per element: `fill` takes the
+  full width, `keep` keeps size and proportions. It is optional metadata
+  that older builds ignore and the validator checks, so it needs no schema
+  version.
 - A group that would shrink below 60% is checked for columns, such as a row
   of cards. If it has them, the columns stack and connector lines between
   them are dropped.
