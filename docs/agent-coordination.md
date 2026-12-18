@@ -142,19 +142,34 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 ### Spreadsheet drop import and activity diagnostics — Codex
 
 - Status: Complete
-- Worktree: `../kofa-deck-chart-import`, branch `feat/chart-data-import`
+- Merged as PR #8 (`33802ce`)
 - Files: `apps/web/src/components/workspace/workspace-editor.tsx`, `apps/web/src/components/workspace/chart-picker.tsx`, `apps/web/src/components/workspace/panels/chart-data-panel.tsx`, new `apps/web/src/components/workspace/spreadsheet-import-dialog.tsx`, new `apps/web/src/components/workspace/activity-log-dialog.tsx`, `apps/web/src/lib/charts/chart-definition.ts`, new `apps/web/src/lib/charts/spreadsheet-import.ts`, new `apps/web/test/lib/charts/spreadsheet-import.test.ts`, new `apps/web/src/lib/activity/activity-log.ts`, `docs/design/activity-diagnostics.md`, `docs/adr/0018-editable-charts.md`, this note
 - Result: CSV, TSV and bounded XLSX imports work from canvas drop, the chart picker, and the chart data dock. The shared preview lists workbook sheets, validates chartability, and asks whether to replace data or add a chart when a file targets an existing chart. A local 200-event activity log provides stable help codes while excluding spreadsheet and slide content.
 - Verification: Workspace formatting, web TypeScript, production build, and all 294 tests pass. Browser interaction was not run.
 
 ### WebMCP bring-your-own-agent editor tools — Codex
 
-- Status: In progress
-- Branch: `feat/webmcp-agent`
+- Status: Merged as PR #9 (`bbd7f55`)
 - Files: `apps/web/src/components/workspace/workspace-editor.tsx` (agent access controls in the right sidebar, tool callbacks adjacent to `addNode`), `apps/web/src/state/workspace-store.tsx`, new `apps/web/src/components/workspace/use-editor-agent-tools.ts`, `apps/web/package.json`, `pnpm-lock.yaml`, `docs/architecture/webmcp-bring-your-own-agent.md`, this note
 - Scope: Opt-in, current-tab WebMCP access for the open presentation. Start with bounded read tools and reversible add/edit/resize/transition operations; route every document change through editor history and autosave. No remote MCP service or server-side AI.
 - Shared dependency change: Added Google's React `use-webmcp-tool` integration and its types. This dependency and lockfile update belongs to this workstream.
-- Verification so far: Web TypeScript check passes; tests and browser-agent interaction have not been run.
+- Verification: Required GitHub checks passed. Browser-agent execution from Dia Chat remains unverified.
+
+### Responsive device-frame aspect ratio — Codex
+
+- Status: In progress
+- Branch: `fix/responsive-preview-frame-ratio`
+- Handoff (Claude Code, 2026-12-17): the uncommitted engine change and test were saved as local commit `0f0f61b` on this branch, unpushed, so the main checkout could move to `main`. Review and amend that commit before opening a PR.
+- Files: `packages/engine/src/responsive-layout.ts`, new `packages/engine/test/responsive-layout.test.ts`
+- Scope: Preserve each device frame's physical width-to-height ratio when responsive layouts resize the frame group, including explicit minimum-height constraints.
+- Verification: Two focused engine tests, web TypeScript, and production build pass.
+
+### Agent setup guidance, WebMCP origin trial and connector plan — Claude Code
+
+- Status: Complete. PR #11 (`41318c1`) and PR #10 (`9762145`) merged and deployed to kofadeck.ossafrica.org on 2026-12-18 (Worker version `66e72a65`). The origin trial token is in the ignored `apps/web/.env.production` and expires on 2027-05-25.
+- Files: `apps/web/src/components/workspace/workspace-editor.tsx` (agent sidebar section only), new `apps/web/src/components/workspace/panels/agent-panel.tsx`, `apps/web/src/routes/__root.tsx` (origin trial meta only), `README.md`, `docs/architecture/webmcp-bring-your-own-agent.md`, new `docs/architecture/remote-mcp-connector.md`, this note
+- Scope: Plain-language agent setup steps, optional WebMCP origin trial token, and a plan for a remote MCP connector. No connector code. The user decided on 2026-12-17 not to store presentations on a server for now, so phase 1 carries the deck in the link.
+- Verification: Web TypeScript, production build, formatting and tests pass. All seven WebMCP tools checked by script in Chrome 159 locally and on the live site without flags; no AI agent tested end to end.
 
 ### Responsive layout engine foundation — Codex
 
