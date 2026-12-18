@@ -78,6 +78,11 @@ reversible.
 
 ## Consequences
 
+- Moving the tablet band's upper edge from 800px to 959px changes saved
+  visibility rules between 801px and 959px: an element hidden on desktop now
+  shows there, and one hidden on tablet is now hidden there. The earlier
+  bands were live for about a day (deployed 2026-12-17), so no migration was
+  added; affected decks can be checked in the 801–959px preview.
 - Existing fixed presentations retain the same render path and geometry.
 - Responsive slides can be resolved at different widths without cumulative
   document edits.
