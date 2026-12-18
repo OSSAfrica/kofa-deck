@@ -54,7 +54,15 @@ export type ResponsiveLayoutBreakpoint = {
   gap?: number
   padding?: number
 }
+/**
+ * How an element is sized when a slide reflows for a smaller screen. `fill`
+ * takes the full width; `keep` keeps its size and proportions, shrinking only
+ * to fit. Without it, text, tables and charts fill, other elements keep their
+ * size, and standalone shapes shrink to at most 40% of the width.
+ */
+export type ResponsiveSizing = 'fill' | 'keep'
 export type ResponsiveLayoutItem = {
+  sizing?: ResponsiveSizing
   grow?: number
   minWidth?: number
   minHeight?: number

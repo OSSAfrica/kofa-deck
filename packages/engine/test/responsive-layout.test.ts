@@ -160,7 +160,7 @@ test('shapes keep their size and proportions instead of stretching', () => {
   const slide = autoSlide([
     text('title', 72, 60, 480, 80),
     shape('star', 819, 61, 48, 48),
-    shape('banner', 72, 300, 800, 200),
+    { ...shape('banner', 72, 300, 800, 200), layoutItem: { sizing: 'keep' as const } },
   ])
   const layout = resolveResponsiveSlideLayout(slide, 360)
   const star = find(layout.root, 'star')
@@ -180,7 +180,8 @@ test('rotated items take their rotated height in the flow', () => {
     height: 144,
     rotation: 30,
   })
-  const slide = autoSlide([card, text('after', 72, 300, 300, 40)])
+  const kept = { ...card, layoutItem: { sizing: 'keep' as const } }
+  const slide = autoSlide([kept, text('after', 72, 300, 300, 40)])
   const layout = resolveResponsiveSlideLayout(slide, 360)
   const placedCard = find(layout.root, 'card')
   const radians = Math.PI / 6
@@ -390,4 +391,38 @@ test('a real text measurer sets reflowed text height', () => {
     'copy',
   )
   assert.ok(wide.transform.height > estimated.transform.height)
+})
+
+test('standalone shapes shrink to a share of the width by default', () => {
+  const slide = autoSlide([
+    text('title', 72, 60, 480, 80),
+    shape('sun', 657, 56, 218, 218),
+  ])
+  const sun = find(resolveResponsiveSlideLayout(slide, 360).root, 'sun')
+  assert.equal(sun.transform.width, 128)
+  assert.equal(sun.transform.height, 128)
+  const tablet = find(resolveResponsiveSlideLayout(slide, 768).root, 'sun')
+  assert.equal(tablet.transform.width, 218, 'enough room keeps the authored size')
+})
+
+test('sizing overrides the default for an element', () => {
+  const keep = {
+    ...text('label', 72, 60, 200, 30),
+    layoutItem: { sizing: 'keep' as const },
+  }
+  const fill = {
+    ...shape('band', 72, 200, 218, 40),
+    layoutItem: { sizing: 'fill' as const },
+  }
+  const keepDecoration = {
+    ...shape('sun', 657, 56, 218, 218),
+    layoutItem: { sizing: 'keep' as const },
+  }
+  const layout = resolveResponsiveSlideLayout(
+    autoSlide([keep, fill, keepDecoration]),
+    360,
+  )
+  assert.equal(find(layout.root, 'label').transform.width, 200)
+  assert.equal(find(layout.root, 'band').transform.width, 320)
+  assert.equal(find(layout.root, 'sun').transform.width, 218)
 })

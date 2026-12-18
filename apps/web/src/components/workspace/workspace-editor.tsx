@@ -5451,6 +5451,14 @@ export function WorkspaceEditor({
                                   setResponsivePreviewDevice(
                                     responsiveFrameForWidth(width),
                                   )
+                                } else if (
+                                  responsivePreviewWidth === null &&
+                                  selectedNode.layoutItem?.sizing !==
+                                    nextNode.layoutItem?.sizing
+                                ) {
+                                  // Show the change where it applies.
+                                  setResponsivePreviewWidth(360)
+                                  setResponsivePreviewDevice('galaxy-s25')
                                 }
                                 commitDocument((current) => {
                                   const updated = updateNodeDeep(

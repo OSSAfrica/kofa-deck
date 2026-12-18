@@ -1144,3 +1144,14 @@ test('a cropped image round-trips, and a schema 12 deck opens at schema 13 uncha
   assert.equal(loaded?.migrated, true)
   assert.deepEqual(loaded?.document, rendererFixture)
 })
+
+test('the validator accepts small-screen sizing and rejects unknown values', () => {
+  const withSizing = (sizing: unknown) => {
+    const deck = structuredClone(rendererFixture)
+    deck.slides[0]!.root[0]!.layoutItem = { sizing } as never
+    return deck
+  }
+  assert.equal(isPresentationDocument(withSizing('fill')), true)
+  assert.equal(isPresentationDocument(withSizing('keep')), true)
+  assert.equal(isPresentationDocument(withSizing('stretch')), false)
+})
