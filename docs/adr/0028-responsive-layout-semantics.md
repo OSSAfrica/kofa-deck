@@ -84,6 +84,13 @@ reversible.
   rewrites `responsiveLayout.order`. Clicking an element in the device
   preview selects it, so its sizing and visibility can be set for that
   screen. Alternate geometry per screen remains future work.
+- `responsiveIssuesForWidth` reports what a reader would notice at a reflowed
+  width: nothing left to show, a scroll longer than three phone screens,
+  an element under half its size (a group is judged by its contents, so
+  stacked cards are not flagged), table columns under 64px, and text under
+  12px. The Design panel lists these for phones; each one selects its
+  element. A deck-wide action applies Auto layout to every slide that has
+  none.
 - Visibility always follows the viewport, including inside nested layouts.
 - Present only skips transitions when a slide reflows at the current width.
 

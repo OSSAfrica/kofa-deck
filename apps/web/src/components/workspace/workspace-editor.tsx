@@ -136,6 +136,7 @@ import {
   setSlideTransition,
   resolveTextStyle,
   resolveResponsiveSlideLayout,
+  responsiveIssuesForWidth,
   responsiveOrderForSlide,
   responsiveViewportForWidth,
   createAutoResponsiveLayout,
@@ -803,6 +804,16 @@ export function WorkspaceEditor({
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
   const responsiveMeasurement = useResponsiveMeasurement()
+  const responsiveIssues = useMemo(
+    () =>
+      slide.responsiveLayout
+        ? responsiveIssuesForWidth(slide, 360, {
+            format: document.format,
+            ...responsiveMeasurement,
+          })
+        : [],
+    [slide, document.format, responsiveMeasurement],
+  )
   const responsivePreview = useMemo(
     () =>
       responsivePreviewWidth !== null
@@ -6144,6 +6155,31 @@ export function WorkspaceEditor({
                                 layout={slide.responsiveLayout}
                                 nodes={slide.root}
                                 order={responsiveOrderForSlide(slide)}
+                                issues={responsiveIssues}
+                                slidesWithoutLayout={
+                                  document.slides.filter(
+                                    (item) =>
+                                      !item.responsiveLayout && item.root.length > 0,
+                                  ).length
+                                }
+                                onAutoLayoutAll={() => {
+                                  setResponsivePreviewWidth(360)
+                                  setResponsivePreviewDevice('galaxy-s25')
+                                  commitDocument((current) => ({
+                                    ...current,
+                                    slides: current.slides.map((item) => {
+                                      if (item.responsiveLayout) return item
+                                      const responsiveLayout =
+                                        createAutoResponsiveLayout(
+                                          item,
+                                          current.format.width,
+                                        )
+                                      return responsiveLayout
+                                        ? { ...item, responsiveLayout }
+                                        : item
+                                    }),
+                                  }))
+                                }}
                                 onSelectNode={(nodeId) => selectNode(nodeId)}
                                 previewWidth={responsivePreviewWidth}
                                 autoLayoutAvailable={slide.root.length > 0}

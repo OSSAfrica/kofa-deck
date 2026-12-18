@@ -698,3 +698,83 @@ export function resolveResponsiveSlideLayout(
   const result = layoutNodes(root, layout, width, measurement)
   return { mode: 'flow', width, height: result.height, root: result.nodes }
 }
+
+/**
+ * How large an element appears relative to its authored size. A group whose
+ * columns were stacked is narrower but its contents keep their size, so
+ * groups are judged by their largest child.
+ */
+function displayScale(original: SceneNode, resolved: SceneNode): number {
+  if (original.type === 'group' && resolved.type === 'group') {
+    const authored = new Map(original.children.map((child) => [child.id, child]))
+    const scales = resolved.children.flatMap((child) => {
+      const source = authored.get(child.id)
+      return source && source.transform.width > 0
+        ? [child.transform.width / source.transform.width]
+        : []
+    })
+    if (scales.length > 0) return Math.max(...scales)
+  }
+  return resolved.transform.width / Math.max(1, original.transform.width)
+}
+
+export type ResponsiveIssue =
+  | { kind: 'empty' }
+  | { kind: 'long'; screens: number }
+  | { kind: 'shrunk'; nodeId: string; scale: number }
+  | { kind: 'narrow-table'; nodeId: string; columnWidth: number }
+  | { kind: 'small-text'; nodeId: string; fontSize: number }
+
+/** Phone screen height used to judge how far a reflowed slide scrolls. */
+const PHONE_SCREEN_HEIGHT = 780
+const MIN_TABLE_COLUMN = 64
+const MIN_READABLE_FONT = 12
+
+/**
+ * Problems a reader would notice at this width: nothing shown, a very long
+ * scroll, elements shrunk to under half their size, cramped table columns,
+ * text below a readable size. Empty for widths that show the authored slide.
+ */
+export function responsiveIssuesForWidth(
+  slide: Slide,
+  width: number,
+  options: ResponsiveLayoutOptions = {},
+): ResponsiveIssue[] {
+  if (responsiveModeForWidth(slide, width) === 'authored') return []
+  const layout = resolveResponsiveSlideLayout(slide, width, options)
+  if (layout.root.length === 0) return slide.root.length > 0 ? [{ kind: 'empty' }] : []
+  const issues: ResponsiveIssue[] = []
+  const screens = layout.height / PHONE_SCREEN_HEIGHT
+  if (screens > 3) issues.push({ kind: 'long', screens: Math.round(screens * 10) / 10 })
+  const authored = new Map(slide.root.map((node) => [node.id, node]))
+  for (const node of layout.root) {
+    const original = authored.get(node.id)
+    if (!original) continue
+    if (node.type === 'table') {
+      const columnWidth = node.transform.width * Math.min(...node.columnWidths)
+      if (columnWidth < MIN_TABLE_COLUMN)
+        issues.push({ kind: 'narrow-table', nodeId: node.id, columnWidth })
+      continue
+    }
+    if (node.type === 'text' || node.type === 'sticky') {
+      const fontSize = Math.min(
+        node.typography.fontSize,
+        ...(node.runs ?? []).flatMap((run) =>
+          run.style.fontSize === undefined ? [] : [run.style.fontSize],
+        ),
+      )
+      if (fontSize < MIN_READABLE_FONT)
+        issues.push({ kind: 'small-text', nodeId: node.id, fontSize })
+      if (node.type === 'text') continue
+    }
+    if (isDecoration(original) || node.type === 'chart') continue
+    const scale = displayScale(original, node)
+    if (scale < 0.5)
+      issues.push({
+        kind: 'shrunk',
+        nodeId: node.id,
+        scale: Math.round(scale * 100) / 100,
+      })
+  }
+  return issues
+}

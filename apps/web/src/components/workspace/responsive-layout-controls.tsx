@@ -1,4 +1,5 @@
 import type {
+  ResponsiveIssue,
   ResponsiveLayout,
   ResponsiveLayoutItem,
   ResponsiveSizing,
@@ -246,10 +247,98 @@ function ResponsiveOrderList({
   )
 }
 
+function issueMessage(issue: ResponsiveIssue, name: (id: string) => string) {
+  switch (issue.kind) {
+    case 'empty':
+      return 'Nothing shows on phones: every element is hidden on mobile.'
+    case 'long':
+      return `Scrolls about ${issue.screens} screens on a phone. Hiding decorations or details shortens it.`
+    case 'shrunk':
+      return `${name(issue.nodeId)} shows at ${Math.round(issue.scale * 100)}% size. Set it to Fill width, or hide it on phones.`
+    case 'narrow-table':
+      return `${name(issue.nodeId)} has columns about ${Math.round(issue.columnWidth)}px wide, so long words may break. Fewer columns or shorter text help.`
+    case 'small-text':
+      return `${name(issue.nodeId)} is ${Math.round(issue.fontSize)}px, below a comfortable reading size.`
+  }
+}
+
+function ResponsiveIssueList({
+  issues,
+  nodes,
+  onSelectNode,
+}: {
+  issues: ResponsiveIssue[]
+  nodes: readonly SceneNode[]
+  onSelectNode: (nodeId: string) => void
+}) {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const name = (id: string) => {
+    const node = byId.get(id)
+    return node ? `“${rowLabel(node).slice(0, 40)}”` : 'An element'
+  }
+  return (
+    <Field label="Check on phones">
+      {issues.length === 0 ? (
+        <p className={panelStyles.helper}>
+          Nothing to fix: this slide reads well on a phone.
+        </p>
+      ) : (
+        <ul className="grid gap-1" aria-live="polite">
+          {issues.map((issue) => {
+            const message = issueMessage(issue, name)
+            const nodeId = 'nodeId' in issue ? issue.nodeId : null
+            return (
+              <li key={`${issue.kind}:${nodeId ?? ''}`}>
+                {nodeId ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectNode(nodeId)}
+                    className="w-full rounded border border-[#e7c9b8] bg-[#fbf3ee] px-2 py-1.5 text-left text-[11px] leading-snug text-[#864a36] transition-colors hover:border-[#c98d6f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {message}
+                  </button>
+                ) : (
+                  <p className="rounded border border-[#e7c9b8] bg-[#fbf3ee] px-2 py-1.5 text-[11px] leading-snug text-[#864a36]">
+                    {message}
+                  </p>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Field>
+  )
+}
+
+function AutoLayoutAllButton({
+  label,
+  onAutoLayoutAll,
+}: {
+  label: string | null
+  onAutoLayoutAll: () => void
+}) {
+  if (!label) return null
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="w-full text-xs"
+      onClick={onAutoLayoutAll}
+    >
+      {label}
+    </Button>
+  )
+}
+
 export function ResponsiveLayoutControls({
   layout,
   nodes,
   order,
+  issues,
+  slidesWithoutLayout,
+  onAutoLayoutAll,
   previewWidth,
   onAutoLayout,
   autoLayoutAvailable,
@@ -260,6 +349,9 @@ export function ResponsiveLayoutControls({
   layout?: ResponsiveLayout
   nodes: readonly SceneNode[]
   order: string[]
+  issues: ResponsiveIssue[]
+  slidesWithoutLayout: number
+  onAutoLayoutAll: () => void
   previewWidth: number | null
   onAutoLayout: () => void
   autoLayoutAvailable: boolean
@@ -284,6 +376,14 @@ export function ResponsiveLayoutControls({
         >
           Auto layout this slide
         </Button>
+        <AutoLayoutAllButton
+          label={
+            slidesWithoutLayout > 1
+              ? `Auto layout all ${slidesWithoutLayout} slides`
+              : null
+          }
+          onAutoLayoutAll={onAutoLayoutAll}
+        />
         <p className={panelStyles.helper}>
           Kofa follows the visual order, scales text for narrower screens, and keeps the
           original arrangement on desktop.
@@ -408,6 +508,21 @@ export function ResponsiveLayoutControls({
             }}
           />
         ) : null}
+        <ResponsiveIssueList
+          issues={issues}
+          nodes={nodes}
+          onSelectNode={onSelectNode}
+        />
+        <AutoLayoutAllButton
+          label={
+            slidesWithoutLayout === 0
+              ? null
+              : slidesWithoutLayout === 1
+                ? 'Auto layout the other slide'
+                : `Auto layout the ${slidesWithoutLayout} other slides`
+          }
+          onAutoLayoutAll={onAutoLayoutAll}
+        />
       </PanelSection>
 
       <PanelSection title="Preview">

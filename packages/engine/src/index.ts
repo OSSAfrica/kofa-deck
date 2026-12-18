@@ -240,9 +240,11 @@ export {
   createAutoResponsiveLayout,
   hasResponsiveBehavior,
   resolveResponsiveSlideLayout,
+  responsiveIssuesForWidth,
   responsiveModeForWidth,
   responsiveOrderForSlide,
   responsiveViewportForWidth,
+  type ResponsiveIssue,
   type ResponsiveLayoutOptions,
   type ResponsiveSlideLayout,
 } from './responsive-layout.ts'
