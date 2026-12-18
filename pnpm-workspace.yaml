@@ -1,3 +1,9 @@
 packages:
   - apps/*
   - packages/*
+
+# Security fixes for transitive dev dependencies (Dependabot): miniflare pins
+# an older ws, and drizzle-kit's loader pins esbuild 0.18.
+overrides:
+  ws@<8.23.0: ^8.23.0
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
