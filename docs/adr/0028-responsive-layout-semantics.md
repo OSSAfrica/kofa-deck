@@ -1,4 +1,4 @@
-# ADR 0027: Responsive stack and grid semantics
+# ADR 0028: Responsive stack and grid semantics
 
 - Status: Draft
 - Date: 2026-12-15
@@ -37,8 +37,9 @@ order, stacks content below desktop width, scales text and calculates its
 wrapped height for narrower screens, then preserves the authored composition
 at desktop width. A selected node can be marked hidden on mobile, tablet or
 desktop; a group visibility rule applies to the complete group. These viewport
-bands are mobile through 480px, tablet from 481px to 800px, and desktop above
-800px, matching the viewport preview device categories. Group contents receive nested flow rules only when a group has its own
+bands are mobile through 480px, tablet from 481px to 959px, and desktop from
+960px, matching the viewport preview device categories and the width at which
+Auto layout returns to the authored composition. Group contents receive nested flow rules only when a group has its own
 explicit responsive layout; otherwise the group stays one item in the parent
 flow and its children keep their authored internal arrangement. Generated
 order, visibility and layout rules remain metadata; resolving them never
@@ -51,14 +52,38 @@ responsive export also remain follow-up work. Responsive conversion must
 preserve the original freeform composition and make every generated placement
 reversible.
 
+## Resolution rules (2026-12-18)
+
+- When the authored composition applies, the resolver returns mode
+  `authored` with the deck's format size. Editor previews and Present scale
+  it to fit like any fixed slide, so desktop output is never cropped or
+  left unscaled, whatever the slide size. Reflowed output is mode `flow`, one
+  unit per CSS pixel.
+- In a flow, text, tables, charts, groups with their own layout and items
+  that grow fill their slot. Other items, such as shapes, sticky notes,
+  pictures, device frames and illustration groups, keep their size and
+  proportions, shrink only to fit, and are centred.
+- A group that would shrink below 60% is checked for columns, such as a row
+  of cards. If it has them, the columns stack and connector lines between
+  them are dropped.
+- Rotated items take their rotated bounding box in the flow.
+- Tables get the height their rows need, and their text scales with the
+  layout.
+- Callers may pass real text measurement. Without it, heights are estimated.
+- Reading order uses recursive XY cuts: horizontal bands, then columns.
+  Neighbouring columns whose items pair up row by row read across rows.
+  Elements added after Auto layout take their reading position.
+- Visibility always follows the viewport, including inside nested layouts.
+- Present only skips transitions when a slide reflows at the current width.
+
 ## Consequences
 
 - Existing fixed presentations retain the same render path and geometry.
 - Responsive slides can be resolved at different widths without cumulative
   document edits.
-- Responsive Present output currently skips transitions whenever either slide
-  uses responsive rules; add layout-aware transitions after alternate geometry
-  can be authored directly.
+- Responsive Present output skips transitions between slides that reflow at
+  the current width; add layout-aware transitions after alternate geometry can
+  be authored directly.
 - Auto layout scales text conservatively and uses engine measurement to
   estimate wrapped height. More content-specific sizing and mobile image
   behavior are still needed before responsive layouts are considered complete.

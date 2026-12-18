@@ -11,6 +11,7 @@ import {
   transitionDuration,
   hasResponsiveBehavior,
   resolveResponsiveSlideLayout,
+  responsiveModeForWidth,
   type ContinuityPlan,
   type PresentationDocument,
   type SceneNode,
@@ -27,6 +28,7 @@ import { SvgScene } from '@/components/editor/svg-scene'
 import { useAssetUrls } from '@/lib/assets/asset-context'
 import { SvgFillRect } from '@/lib/fills'
 import { Button } from '@/components/ui/button'
+import { useResponsiveMeasurement } from '@/lib/responsive/use-responsive-measurement'
 
 const HUD_IDLE_MS = 2200
 
@@ -130,13 +132,20 @@ export function Presenter({
   const [reduceMotion, setReduceMotion] = useState(false)
   const [hudVisible, setHudVisible] = useState(true)
   const [viewportWidth, setViewportWidth] = useState(960)
+  const [viewportHeight, setViewportHeight] = useState(540)
+  const viewportWidthRef = useRef(960)
+  const measurement = useResponsiveMeasurement()
   const presentRoot = useRef<HTMLElement>(null)
   const textLines = useCanvasTextLines()
   const assetUrls = useAssetUrls()
 
   useEffect(() => {
-    const updateWidth = () =>
-      setViewportWidth(Math.max(320, Math.min(7680, window.innerWidth)))
+    const updateWidth = () => {
+      const width = Math.max(320, Math.min(7680, window.innerWidth))
+      viewportWidthRef.current = width
+      setViewportWidth(width)
+      setViewportHeight(window.innerHeight)
+    }
     updateWidth()
     window.addEventListener('resize', updateWidth)
     return () => window.removeEventListener('resize', updateWidth)
@@ -235,7 +244,13 @@ export function Presenter({
       onSlideChange?.(to)
       const time = performance.now()
       setNow(time)
-      if (slides[from]!.responsiveLayout || slides[to]!.responsiveLayout) {
+      // Slides reflowed for a narrow screen scroll and have no fixed frame to
+      // transition between; slides shown as authored transition as usual.
+      const width = viewportWidthRef.current
+      if (
+        responsiveModeForWidth(slides[from]!, width) === 'flow' ||
+        responsiveModeForWidth(slides[to]!, width) === 'flow'
+      ) {
         setIndex(to)
         setTimeline({ startedAt: time, clickTimes: [] })
         return
@@ -260,8 +275,19 @@ export function Presenter({
         return
       }
       // Leaving after its exits, the slide starts from where they left it.
-      const fromPose = exited ? exitedPose(slides[from]!) : settledPose(slides[from]!)
-      const toPose = poseSlide(slides[to]!, 0)
+      // Elements hidden at this screen size stay hidden during the transition.
+      const shown = (slide: Slide) =>
+        hasResponsiveBehavior(slide)
+          ? {
+              ...slide,
+              root: resolveResponsiveSlideLayout(slide, width, { format: deck.format })
+                .root,
+            }
+          : slide
+      const fromPose = exited
+        ? exitedPose(shown(slides[from]!))
+        : settledPose(shown(slides[from]!))
+      const toPose = poseSlide(shown(slides[to]!), 0)
       if (chosen.type === 'smart-move') {
         const plan = planContinuity(fromPose, toPose, {
           durationMs,
@@ -398,12 +424,17 @@ export function Presenter({
   const responsiveViewport = useMemo(
     () =>
       hasResponsiveBehavior(slide)
-        ? resolveResponsiveSlideLayout(slide, viewportWidth)
+        ? resolveResponsiveSlideLayout(slide, viewportWidth, {
+            format: deck.format,
+            ...measurement,
+          })
         : null,
-    [slide, viewportWidth],
+    [deck.format, measurement, slide, viewportWidth],
   )
   const renderSlide = useMemo(() => {
     if (!responsiveViewport) return slide
+    if (responsiveViewport.mode === 'authored')
+      return { ...slide, root: responsiveViewport.root }
     const original = nodeTransforms(slide.root)
     const resolved = nodeTransforms(responsiveViewport.root)
     return {
@@ -483,14 +514,15 @@ export function Presenter({
     transition,
   ])
 
-  const width = responsiveViewport?.width ?? deck.format.width
-  const height = responsiveViewport
-    ? Math.max(320, responsiveViewport.height)
+  const responsive = responsiveViewport?.mode === 'flow'
+  const width = responsive ? responsiveViewport.width : deck.format.width
+  // A reflowed slide fills at least the screen, so its background reaches the bottom.
+  const height = responsive
+    ? Math.max(320, viewportHeight, responsiveViewport.height)
     : deck.format.height
   const position = transition?.to ?? index
   const steps = clickStepCount(slides[position]!)
   const stepsFired = transition ? 0 : timeline.clickTimes.length
-  const responsive = hasResponsiveBehavior(slide)
 
   return (
     <main

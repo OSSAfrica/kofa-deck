@@ -136,6 +136,7 @@ import {
   setSlideTransition,
   resolveTextStyle,
   resolveResponsiveSlideLayout,
+  responsiveViewportForWidth,
   createAutoResponsiveLayout,
   deviceFrameSpec,
   hitTestNode,
@@ -251,6 +252,7 @@ import {
   ResponsiveVisibilityControls,
 } from './responsive-layout-controls'
 import { ResponsivePreviewWindow } from './responsive-preview-window'
+import { useResponsiveMeasurement } from '@/lib/responsive/use-responsive-measurement'
 import { StylesPanel } from './styles-panel'
 import { LayerOrderItem, LayerOrderRoot } from './layer-order-behavior'
 import {
@@ -472,9 +474,12 @@ const FRAME_CHOICES: readonly { id: DeviceFrameId; label: string }[] = [
 ]
 
 function responsiveFrameForWidth(width: number): DeviceFrameId {
-  if (width <= 480) return 'galaxy-s25'
-  if (width <= 800) return 'ipad-pro'
-  return 'macbook-pro'
+  const viewport = responsiveViewportForWidth(width)
+  return viewport === 'mobile'
+    ? 'galaxy-s25'
+    : viewport === 'tablet'
+      ? 'ipad-pro'
+      : 'macbook-pro'
 }
 
 function responsiveWidthForViewport(viewport: ResponsiveViewport) {
@@ -796,13 +801,23 @@ export function WorkspaceEditor({
   }, [document.id, document.format.height, document.format.width])
   const slide =
     document.slides.find((item) => item.id === selectedSlideId) ?? document.slides[0]!
+  const responsiveMeasurement = useResponsiveMeasurement()
   const responsivePreview = useMemo(
     () =>
       responsivePreviewWidth !== null
-        ? resolveResponsiveSlideLayout(slide, responsivePreviewWidth)
+        ? resolveResponsiveSlideLayout(slide, responsivePreviewWidth, {
+            format: document.format,
+            ...responsiveMeasurement,
+          })
         : null,
-    [responsivePreviewWidth, slide],
+    [document.format, responsiveMeasurement, responsivePreviewWidth, slide],
   )
+  // A desktop preview shows the authored slide scaled to the screen width,
+  // as Present does.
+  const responsivePreviewScale =
+    responsivePreview?.mode === 'authored' && responsivePreviewWidth !== null
+      ? responsivePreviewWidth / responsivePreview.width
+      : 1
   const responsiveFrame =
     responsivePreviewDevice ??
     (responsivePreviewWidth === null
@@ -5231,7 +5246,9 @@ export function WorkspaceEditor({
                             <ResponsivePreviewWindow
                               device={responsiveFrame}
                               viewportWidth={responsivePreviewWidth}
-                              contentHeight={responsivePreview.height}
+                              contentHeight={
+                                responsivePreview.height * responsivePreviewScale
+                              }
                               background={cssFill(slide.background)}
                               boundsWidth={stageSize.width ?? 640}
                               boundsHeight={stageSize.height ?? 500}
@@ -5241,7 +5258,16 @@ export function WorkspaceEditor({
                                 setResponsivePreviewDevice(null)
                               }}
                             >
-                              <DomScene nodes={responsivePreview.root} />
+                              <div
+                                className="absolute left-0 top-0 origin-top-left"
+                                style={{
+                                  width: responsivePreview.width,
+                                  height: responsivePreview.height,
+                                  transform: `scale(${responsivePreviewScale})`,
+                                }}
+                              >
+                                <DomScene nodes={responsivePreview.root} />
+                              </div>
                             </ResponsivePreviewWindow>
                           ) : null}
                         </div>

@@ -227,9 +227,15 @@ export type PresentationDocument = {
 }
 
 export {
+  RESPONSIVE_MOBILE_MAX_WIDTH,
+  RESPONSIVE_TABLET_MAX_WIDTH,
   createAutoResponsiveLayout,
   hasResponsiveBehavior,
   resolveResponsiveSlideLayout,
+  responsiveModeForWidth,
+  responsiveViewportForWidth,
+  type ResponsiveLayoutOptions,
+  type ResponsiveSlideLayout,
 } from './responsive-layout.ts'
 
 export const rendererFixture: PresentationDocument = {
