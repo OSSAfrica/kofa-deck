@@ -1,7 +1,9 @@
 import type {
   GroupNode,
   ResponsiveLayout,
+  ResponsiveCustomScreen,
   ResponsiveLayoutBreakpoint,
+  ResponsiveScreenFrame,
   ResponsiveViewport,
   SceneNode,
   Slide,
@@ -736,6 +738,98 @@ export function responsiveModeForWidth(
 }
 
 /** Resolves a responsive slide for a viewport width without changing saved node geometry. */
+function applyFrame(node: SceneNode, frame: ResponsiveScreenFrame): SceneNode {
+  // Text-like elements rewrap at the new size; everything else scales into it.
+  const rewraps =
+    node.type === 'text' ||
+    node.type === 'table' ||
+    node.type === 'chart' ||
+    node.type === 'sticky'
+  const sized = rewraps
+    ? {
+        ...node,
+        transform: { ...node.transform, width: frame.width, height: frame.height },
+      }
+    : scaleNode(node, { width: frame.width, height: frame.height })
+  return { ...sized, transform: { ...sized.transform, x: frame.x, y: frame.y } }
+}
+
+function moveAndScale(node: SceneNode, scale: number): SceneNode {
+  if (scale === 1) return node
+  const { x, y, width, height } = node.transform
+  const scaled = scaleNode(node, { width: width * scale, height: height * scale })
+  return { ...scaled, transform: { ...scaled.transform, x: x * scale, y: y * scale } }
+}
+
+function customScreenLayout(
+  nodes: readonly SceneNode[],
+  layout: ResponsiveLayout,
+  screen: ResponsiveCustomScreen,
+  width: number,
+  measurement: Measurement,
+) {
+  const flow = layoutNodes(nodes, layout, screen.width, measurement)
+  let next = screen.height + layout.gap
+  const arranged = flow.nodes.map((node) => {
+    const frame = screen.frames[node.id]
+    if (frame) return applyFrame(node, frame)
+    const placed = { ...node, transform: { ...node.transform, y: next } }
+    next += node.transform.height + layout.gap
+    return placed
+  })
+  const bottom = Math.max(
+    screen.height,
+    ...arranged.map((node) => node.transform.y + node.transform.height),
+  )
+  const scale = width / screen.width
+  return {
+    nodes: arranged.map((node) => moveAndScale(node, scale)),
+    height: bottom * scale,
+  }
+}
+
+/**
+ * Snapshot of the automatic arrangement at `width`, to start a hand-made
+ * arrangement for that screen from what the reader already sees.
+ */
+export function createCustomScreen(
+  slide: Slide,
+  width: number,
+  options: ResponsiveLayoutOptions = {},
+): ResponsiveCustomScreen | null {
+  const viewport = responsiveViewportForWidth(width)
+  const layout = slide.responsiveLayout
+  if (!layout || viewport === 'desktop') return null
+  const { [viewport]: _current, ...otherScreens } = layout.screens ?? {}
+  const automatic = resolveResponsiveSlideLayout(
+    { ...slide, responsiveLayout: { ...layout, screens: otherScreens } },
+    width,
+    options,
+  )
+  if (automatic.mode !== 'flow') return null
+  return {
+    width,
+    height: automatic.height,
+    frames: Object.fromEntries(
+      automatic.root.map((node) => {
+        const { x, y, width: w, height: h } = node.transform
+        return [node.id, { x, y, width: w, height: h }]
+      }),
+    ),
+  }
+}
+
+/** The hand-made arrangement that applies at this width, if any. */
+export function customScreenForWidth(
+  slide: Slide,
+  width: number,
+): ResponsiveCustomScreen | undefined {
+  const viewport = responsiveViewportForWidth(width)
+  if (viewport === 'desktop' || responsiveModeForWidth(slide, width) !== 'flow')
+    return undefined
+  return slide.responsiveLayout?.screens?.[viewport]
+}
+
 export function resolveResponsiveSlideLayout(
   slide: Slide,
   width: number,
@@ -757,7 +851,10 @@ export function resolveResponsiveSlideLayout(
     measureText: options.measureText ?? estimateText,
     ...(options.fontMetrics ? { fontMetrics: options.fontMetrics } : {}),
   }
-  const result = layoutNodes(root, layout, width, measurement)
+  const screen = customScreenForWidth(slide, width)
+  const result = screen
+    ? customScreenLayout(root, layout, screen, width, measurement)
+    : layoutNodes(root, layout, width, measurement)
   return { mode: 'flow', width, height: result.height, root: result.nodes }
 }
 

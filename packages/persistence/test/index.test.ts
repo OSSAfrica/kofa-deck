@@ -1155,3 +1155,38 @@ test('the validator accepts small-screen sizing and rejects unknown values', () 
   assert.equal(isPresentationDocument(withSizing('keep')), true)
   assert.equal(isPresentationDocument(withSizing('stretch')), false)
 })
+
+test('the validator checks hand-made screen arrangements', () => {
+  const withScreens = (screens: unknown) => {
+    const deck = structuredClone(rendererFixture)
+    deck.slides[0]!.responsiveLayout = { type: 'stack', gap: 20, screens } as never
+    return deck
+  }
+  const frame = { x: 0, y: 0, width: 100, height: 40 }
+  assert.equal(
+    isPresentationDocument(
+      withScreens({ mobile: { width: 360, height: 600, frames: { a: frame } } }),
+    ),
+    true,
+  )
+  assert.equal(
+    isPresentationDocument(
+      withScreens({ desktop: { width: 360, height: 600, frames: {} } }),
+    ),
+    false,
+  )
+  assert.equal(
+    isPresentationDocument(
+      withScreens({ mobile: { width: 0, height: 600, frames: {} } }),
+    ),
+    false,
+  )
+  assert.equal(
+    isPresentationDocument(
+      withScreens({
+        mobile: { width: 360, height: 600, frames: { a: { x: 'left' } } },
+      }),
+    ),
+    false,
+  )
+})

@@ -45,6 +45,25 @@ export type ResponsiveLayout = {
   referenceWidth?: number
   nestedLayouts?: Record<string, ResponsiveLayout>
   breakpoints?: ResponsiveLayoutBreakpoint[]
+  /** Hand-made arrangements that replace the automatic flow on a screen. */
+  screens?: Partial<Record<ResponsiveCustomViewport, ResponsiveCustomScreen>>
+}
+export type ResponsiveCustomViewport = 'mobile' | 'tablet'
+export type ResponsiveScreenFrame = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+/**
+ * A screen arranged by hand. Frames are top-level element bounds at `width`;
+ * other widths in the same band scale the arrangement. Elements without a
+ * frame, such as ones added later, follow below it in reading order.
+ */
+export type ResponsiveCustomScreen = {
+  width: number
+  height: number
+  frames: Record<string, ResponsiveScreenFrame>
 }
 export type ResponsiveLayoutBreakpoint = {
   minWidth: number
@@ -238,6 +257,8 @@ export {
   RESPONSIVE_MOBILE_MAX_WIDTH,
   RESPONSIVE_TABLET_MAX_WIDTH,
   createAutoResponsiveLayout,
+  createCustomScreen,
+  customScreenForWidth,
   hasResponsiveBehavior,
   resolveResponsiveSlideLayout,
   responsiveIssuesForWidth,

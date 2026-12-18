@@ -1,5 +1,6 @@
 import { useWebMCP } from 'use-webmcp-tool'
 import {
+  customScreenForWidth,
   responsiveIssuesForWidth,
   responsiveModeForWidth,
   responsiveOrderForSlide,
@@ -455,6 +456,7 @@ export function useEditorAgentTools(actions: EditorAgentToolActions) {
         width,
         hasResponsiveLayout: !!slide.responsiveLayout,
         reflows: responsiveModeForWidth(slide, width) === 'flow',
+        arrangedByHand: !!customScreenForWidth(slide, width),
         order: responsiveOrderForSlide(slide).map((id) => ({
           elementId: id,
           name: byId.get(id)?.name ?? id,
