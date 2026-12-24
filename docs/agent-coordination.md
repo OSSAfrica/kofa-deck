@@ -139,6 +139,15 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ## Active work
 
+### Christmas sample deck — Claude Code
+
+- Status: Complete, not committed
+- Files: new `apps/web/src/lib/decks/christmas.ts`, new `apps/web/src/lib/decks/builders.ts`, new `apps/web/src/lib/decks/sample-assets.ts`, `apps/web/src/lib/decks/showcase.ts` (move shared builders out only), `apps/web/src/lib/decks/library.ts`, `apps/web/src/components/home/deck-library.tsx` (seeding call only), `apps/web/test/lib/decks/`, new `apps/web/public/samples/christmas/`, `apps/web/src/components/present/presenter.tsx`, `NOTICE`, this note
+- Scope: A second editable sample deck with real photo cutouts and animated stickers, seeded once per library. Sample images are copied into the on-device image store before the deck is saved. No schema change.
+- Result: Eight slides, `kofa-christmas`, added once per library by `addChristmasSample` after its pictures are stored; a failed download saves nothing and retries on the next Home visit. Shared deck builders moved to `builders.ts`; the showcase deck is unchanged.
+- Fix in `presenter.tsx`: on reflowed (phone and tablet) slides, x/y animation tracks had the layout shift added to them, so anything that slid in came to rest in the wrong place. Tracks are offsets and now play unchanged.
+- Verification: Web TypeScript, production build, formatting and all 326 tests pass. Checked in headless Chrome: seeding, all slides in Present, six slides at phone width, the editor, Smart move and an eight-page PDF.
+
 ### Spreadsheet drop import and activity diagnostics — Codex
 
 - Status: Complete

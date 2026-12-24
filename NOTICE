@@ -14,6 +14,9 @@ Third-party material in this repository keeps its own licence:
   license at https://reicon.dev/ and https://pro.reicon.dev/license/.
 - Tabler icons in the media picker: MIT, copyright Paweł Kuna; source and
   license at https://tabler.io/icons and https://tabler.io/license.
+- Christmas sample deck pictures: CC0 photos, and animated stickers from Noto
+  Emoji Animation by Google (CC BY 4.0, resized); sources and licences are in
+  apps/web/public/samples/christmas/NOTICE.md.
 - Kofa's native device frame artwork is adapted from the device measurements and
   visual designs in react-mockframe 1.3.0, by Mohammed Banani, and Marvel
   devices.css, by Marvelapp (2014); both are MIT licensed.
