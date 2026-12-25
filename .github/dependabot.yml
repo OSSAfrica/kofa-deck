@@ -8,9 +8,16 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # The two packages must match, and betas count as neither minor nor patch.
+      ui-sdk:
+        patterns: ['@ui-sdk/*']
       # Major versions still arrive one at a time.
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Follows the Node version CI uses.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
