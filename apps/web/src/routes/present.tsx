@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { rendererFixture, type PresentationDocument } from '@kofa/engine'
 import { Presenter } from '@/components/present/presenter'
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
+import { openDeck } from '@/lib/decks/open-deck'
 import { ensureDocumentFonts } from '@/lib/fonts/load-fonts'
 import { prepareBackup } from '@/lib/persistence/presentation-backup'
 import {
@@ -48,7 +49,7 @@ function PresentRoute() {
     // newer page-close backup (full page loads) over the stored revision.
     whenSavesSettle()
       .then(() => getPresentationStore())
-      .then((store) => store.load(deckId))
+      .then((store) => openDeck(store, deckId))
       .then((stored) => {
         const backup = peekUnloadBackup(deckId, stored?.revision, prepareBackup)
         return backup ? { ...stored, document: backup } : stored

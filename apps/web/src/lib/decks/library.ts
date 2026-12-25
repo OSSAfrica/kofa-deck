@@ -5,6 +5,7 @@ import {
   type PresentationDocument,
 } from '@kofa/engine'
 import type { DocumentStore } from '@kofa/persistence'
+import { christmasAssets, christmasDeck } from './christmas.ts'
 import { showcaseDeck } from './showcase.ts'
 import { clearUnloadBackup } from '../persistence/unload-backup.ts'
 import { clearDeviceTransition } from '../presentation/transition-setting.ts'
@@ -23,12 +24,16 @@ const SEEDED_KEY = 'kofa/library/seeded'
 /** Set once the showcase has been offered, so deleting it does not bring it back. */
 const SHOWCASE_SEEDED_KEY = 'kofa/library/showcase-seeded-v1'
 
+/** The Christmas sample needs its pictures on the device before it is saved. */
+export const CHRISTMAS_DECK_ID = christmasDeck.id
+const CHRISTMAS_SEEDED_KEY = 'kofa/library/christmas-seeded-v1'
+
 /** First-run fallback for a new showcase deck; deleted samples stay deleted. */
 export function sampleDeckFor(
   deckId: string,
   storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
 ): (() => PresentationDocument) | undefined {
-  return deckId === SAMPLE_DECK_ID && !readShowcaseSeeded(storage)
+  return deckId === SAMPLE_DECK_ID && !readFlag(SHOWCASE_SEEDED_KEY, storage)
     ? () => showcaseDeck
     : undefined
 }
@@ -45,27 +50,19 @@ export type DeckSummary =
   /** Saved, but it can't be opened here (damaged, or from a newer app version). */
   | { id: string; state: 'unreadable'; title: string; reason: string }
 
-function writeSeeded(storage: Pick<Storage, 'setItem'> | undefined) {
+function readFlag(key: string, storage: Pick<Storage, 'getItem'> | undefined) {
   try {
-    storage?.setItem(SEEDED_KEY, '1')
-  } catch {
-    // Storage unavailable: the sample may be offered again next time.
-  }
-}
-
-function readShowcaseSeeded(storage: Pick<Storage, 'getItem'> | undefined) {
-  try {
-    return storage?.getItem(SHOWCASE_SEEDED_KEY) === '1'
+    return storage?.getItem(key) === '1'
   } catch {
     return false
   }
 }
 
-function writeShowcaseSeeded(storage: Pick<Storage, 'setItem'> | undefined) {
+function writeFlag(key: string, storage: Pick<Storage, 'setItem'> | undefined) {
   try {
-    storage?.setItem(SHOWCASE_SEEDED_KEY, '1')
+    storage?.setItem(key, '1')
   } catch {
-    // The saved deck itself is authoritative if storage is unavailable.
+    // Storage unavailable: the saved deck itself is authoritative.
   }
 }
 
@@ -78,18 +75,18 @@ export async function loadLibrary(
   storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
 ): Promise<DeckSummary[]> {
   let ids = await store.list()
-  if (!readShowcaseSeeded(storage)) {
+  if (!readFlag(SHOWCASE_SEEDED_KEY, storage)) {
     if (ids.includes(SAMPLE_DECK_ID)) {
-      writeShowcaseSeeded(storage)
+      writeFlag(SHOWCASE_SEEDED_KEY, storage)
     } else {
       await store.save(showcaseDeck, { expectedRevision: 0 }).then(
-        () => writeShowcaseSeeded(storage),
+        () => writeFlag(SHOWCASE_SEEDED_KEY, storage),
         () => {},
       )
     }
     ids = await store.list()
   }
-  if (ids.length > 0) writeSeeded(storage)
+  if (ids.length > 0) writeFlag(SEEDED_KEY, storage)
 
   const decks = await Promise.all(
     ids.map(async (id): Promise<DeckSummary | null> => {
@@ -119,6 +116,51 @@ export async function loadLibrary(
   return decks
     .filter((deck): deck is DeckSummary => deck !== null)
     .sort((a, b) => time(b) - time(a) || a.title.localeCompare(b.title))
+}
+
+/**
+ * Adds the Christmas sample once, after `installPictures` has put its pictures
+ * on this device. Separate from `loadLibrary`, so the library never waits for
+ * the download. Returns whether a deck was added; if the pictures can't be
+ * fetched, nothing is saved and the next visit tries again.
+ */
+export async function addChristmasSample(
+  store: Store,
+  installPictures: (assets: typeof christmasAssets) => Promise<void>,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
+): Promise<boolean> {
+  if (readFlag(CHRISTMAS_SEEDED_KEY, storage)) return false
+  try {
+    const exists = (await store.list()).includes(CHRISTMAS_DECK_ID)
+    if (!exists) {
+      await installPictures(christmasAssets)
+      await store.save(christmasDeck, { expectedRevision: 0 })
+    }
+    writeFlag(CHRISTMAS_SEEDED_KEY, storage)
+    return !exists
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Adds the sample `deckId` names, if it is one this device has never had, so a
+ * direct link works before Home has been opened. A deleted sample stays deleted.
+ * Returns whether a deck was added.
+ */
+export async function addSampleDeck(
+  store: Store,
+  deckId: string,
+  installPictures: (assets: typeof christmasAssets) => Promise<void>,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
+): Promise<boolean> {
+  if (deckId === CHRISTMAS_DECK_ID)
+    return addChristmasSample(store, installPictures, storage)
+  const sample = sampleDeckFor(deckId, storage)?.()
+  if (!sample) return false
+  await store.save(sample, { expectedRevision: 0 })
+  writeFlag(SHOWCASE_SEEDED_KEY, storage)
+  return true
 }
 
 /** Saves a new, blank deck and returns its id. */

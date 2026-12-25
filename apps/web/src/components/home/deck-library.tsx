@@ -43,6 +43,7 @@ import { SvgScene } from '@/components/editor/svg-scene'
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import {
+  addChristmasSample,
   createDeck,
   deleteDeck,
   duplicateDeck,
@@ -50,6 +51,7 @@ import {
   renameDeck,
   type DeckSummary,
 } from '@/lib/decks/library'
+import { installPictures } from '@/lib/decks/open-deck'
 import { sweepUnusedImages } from '@/lib/assets/sweep'
 import { getPresentationStore } from '@/lib/persistence/presentation-storage'
 import { formatEdited } from '@/lib/ui-copy'
@@ -113,7 +115,14 @@ export function DeckLibrary() {
 
   useEffect(() => {
     setOrganization(loadHomeOrganization())
-    void refresh()
+    void refresh().then(
+      async () => {
+        const store = await getPresentationStore()
+        const added = await addChristmasSample(store, installPictures)
+        if (added) await refresh()
+      },
+      () => {},
+    )
     // Tidy away images no deck uses any more, at most once a day.
     void sweepUnusedImages()
     // Another tab may add, rename or delete decks.
