@@ -9,7 +9,7 @@ const output = resolve(iconDirectory, 'icon-search-index.ts')
 function readNames(file) {
   const source = readFileSync(resolve(iconDirectory, file), 'utf8')
   const names = [
-    ...source.matchAll(/\{\s*name:\s*'((?:\\.|[^'])*)'\s*,\s*Icon:\s*[\w$]+\s*\}/g),
+    ...source.matchAll(/\{\s*name:\s*'((?:\\.|[^'\\])*)'\s*,\s*Icon:\s*[\w$]+\s*\}/g),
   ].map((match) => match[1])
 
   if (names.length === 0) {
