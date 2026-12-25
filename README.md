@@ -91,14 +91,33 @@ The default Cloudflare scripts above use `cloudflare.config.ts` through `cf`.
 
 ### Secrets and environment variables
 
-No deployment secrets are required by the app yet. Keep any future Worker secrets in
-Cloudflare's secret manager or a local `.dev.vars` file. The checked-in
-[`.dev.vars.example`](.dev.vars.example) contains no values; copy it to `.dev.vars` for
-local secret configuration. `.dev.vars`, `.env` files, and `.cloudflare` build state are
+The app runs without any secrets. Accounts are optional and need some. Keep them in
+Cloudflare's secret manager for a deployed site, and in `apps/web/.dev.vars` locally. The
+checked-in [`.dev.vars.example`](apps/web/.dev.vars.example) lists them without values.
+`.dev.vars`, `.env` files, and `.cloudflare` build state are
 ignored by Git. Never put secrets in source code, Wrangler config, or variables prefixed
 with `VITE_`, because Vite exposes those values to browser code. For CI deployments, add
 `CLOUDFLARE_API_TOKEN` to the CI provider's encrypted secrets and scope it to the required
 Cloudflare account and Workers permissions.
+
+### Accounts (optional)
+
+To try sign-in locally, from `apps/web`:
+
+1. Copy `.dev.vars.example` to `.dev.vars` and set `BETTER_AUTH_SECRET`.
+2. Run `pnpm db:migrate:local`, then `pnpm dev`. Email codes print in the terminal.
+
+For a deployed site, still from `apps/web`:
+
+1. Create a D1 database: `pnpm exec cf d1 create --name kofa-deck`.
+2. Fill in the account settings in `.env.production`; `.env.example` explains each one.
+3. Apply the tables: `pnpm exec cf d1 migrations apply <database ID> --dir drizzle`.
+4. Register an app with each provider you want, using the callback address in
+   `.dev.vars.example`.
+5. Put the secrets in an ignored file such as `.env.secrets` and deploy with
+   `pnpm exec cf deploy --secrets-file .env.secrets`.
+
+See [ADR 0030](docs/adr/0030-accounts-and-cloud-decks.md) for the design.
 
 ## How it's built
 
@@ -139,6 +158,7 @@ Design decisions are recorded as ADRs in [`docs/adr`](docs/adr):
 | [0018](docs/adr/0018-editable-charts.md)                     | Editable charts                               | Accepted |
 | [0019](docs/adr/0019-chart-variants-reveal-and-data-dock.md) | Chart variants and entrance motion            | Accepted |
 | [0028](docs/adr/0028-responsive-layout-semantics.md)         | Responsive stack and grid semantics           | Draft    |
+| [0030](docs/adr/0030-accounts-and-cloud-decks.md)            | Accounts and opt-in cloud decks               | Accepted |
 
 ## Roadmap
 

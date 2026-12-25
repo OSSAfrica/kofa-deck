@@ -16,9 +16,12 @@ import { Route as LabRouteImport } from './routes/lab'
 import { Route as PresentRouteImport } from './routes/present'
 import { Route as RendererLabRouteImport } from './routes/renderer-lab'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as WorkspaceRouteImport } from './routes/workspace'
 import { Route as DeckDeckIdRouteImport } from './routes/deck.$deckId'
 import { Route as ExportDeckIdRouteImport } from './routes/export.$deckId'
+import { Route as ApiAccountMethodsRouteImport } from './routes/api/account/methods'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -55,6 +58,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkspaceRoute = WorkspaceRouteImport.update({
   id: '/workspace',
   path: '/workspace',
@@ -70,6 +78,16 @@ const ExportDeckIdRoute = ExportDeckIdRouteImport.update({
   path: '/export/$deckId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAccountMethodsRoute = ApiAccountMethodsRouteImport.update({
+  id: '/api/account/methods',
+  path: '/api/account/methods',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -79,9 +97,12 @@ export interface FileRoutesByFullPath {
   '/present': typeof PresentRoute
   '/renderer-lab': typeof RendererLabRoute
   '/settings': typeof SettingsRoute
+  '/sign-in': typeof SignInRoute
   '/workspace': typeof WorkspaceRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
   '/export/$deckId': typeof ExportDeckIdRoute
+  '/api/account/methods': typeof ApiAccountMethodsRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -91,9 +112,12 @@ export interface FileRoutesByTo {
   '/present': typeof PresentRoute
   '/renderer-lab': typeof RendererLabRoute
   '/settings': typeof SettingsRoute
+  '/sign-in': typeof SignInRoute
   '/workspace': typeof WorkspaceRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
   '/export/$deckId': typeof ExportDeckIdRoute
+  '/api/account/methods': typeof ApiAccountMethodsRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -104,9 +128,12 @@ export interface FileRoutesById {
   '/present': typeof PresentRoute
   '/renderer-lab': typeof RendererLabRoute
   '/settings': typeof SettingsRoute
+  '/sign-in': typeof SignInRoute
   '/workspace': typeof WorkspaceRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
   '/export/$deckId': typeof ExportDeckIdRoute
+  '/api/account/methods': typeof ApiAccountMethodsRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -118,9 +145,12 @@ export interface FileRouteTypes {
     | '/present'
     | '/renderer-lab'
     | '/settings'
+    | '/sign-in'
     | '/workspace'
     | '/deck/$deckId'
     | '/export/$deckId'
+    | '/api/account/methods'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -130,9 +160,12 @@ export interface FileRouteTypes {
     | '/present'
     | '/renderer-lab'
     | '/settings'
+    | '/sign-in'
     | '/workspace'
     | '/deck/$deckId'
     | '/export/$deckId'
+    | '/api/account/methods'
+    | '/api/auth/$'
   id:
     | '__root__'
     | '/'
@@ -142,9 +175,12 @@ export interface FileRouteTypes {
     | '/present'
     | '/renderer-lab'
     | '/settings'
+    | '/sign-in'
     | '/workspace'
     | '/deck/$deckId'
     | '/export/$deckId'
+    | '/api/account/methods'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -155,9 +191,12 @@ export interface RootRouteChildren {
   PresentRoute: typeof PresentRoute
   RendererLabRoute: typeof RendererLabRoute
   SettingsRoute: typeof SettingsRoute
+  SignInRoute: typeof SignInRoute
   WorkspaceRoute: typeof WorkspaceRoute
   DeckDeckIdRoute: typeof DeckDeckIdRoute
   ExportDeckIdRoute: typeof ExportDeckIdRoute
+  ApiAccountMethodsRoute: typeof ApiAccountMethodsRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -211,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workspace': {
       id: '/workspace'
       path: '/workspace'
@@ -232,6 +278,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExportDeckIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/account/methods': {
+      id: '/api/account/methods'
+      path: '/api/account/methods'
+      fullPath: '/api/account/methods'
+      preLoaderRoute: typeof ApiAccountMethodsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -243,9 +303,12 @@ const rootRouteChildren: RootRouteChildren = {
   PresentRoute: PresentRoute,
   RendererLabRoute: RendererLabRoute,
   SettingsRoute: SettingsRoute,
+  SignInRoute: SignInRoute,
   WorkspaceRoute: WorkspaceRoute,
   DeckDeckIdRoute: DeckDeckIdRoute,
   ExportDeckIdRoute: ExportDeckIdRoute,
+  ApiAccountMethodsRoute: ApiAccountMethodsRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

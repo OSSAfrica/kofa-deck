@@ -1,5 +1,6 @@
 import { Home } from 'reicon-react'
 import { Link } from '@tanstack/react-router'
+import { AccountSection } from '@/components/account/account-section'
 import { useTheme } from '@/components/app/theme-provider'
 import { KofaLogo } from '@/components/brand/kofa-logo'
 import { Button } from '@/components/ui/button'
@@ -169,6 +170,8 @@ export function SettingsPage({ deckId }: { deckId?: string }) {
               </p>
             </div>
           </section>
+
+          <AccountSection />
         </main>
       </div>
     </div>

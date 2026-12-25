@@ -11,9 +11,12 @@
     "cf:build": "cf build",
     "cf:deploy": "cf deploy",
     "cf:preview": "cf previews deploy",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local --dir drizzle",
     "og:generate": "node scripts/generate-og-image.mjs"
   },
   "dependencies": {
+    "@better-auth/drizzle-adapter": "^1.7.30",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource-variable/fraunces": "^5.3.2",
@@ -40,6 +43,7 @@
     "@ui-sdk/core": "0.1.0-beta.25",
     "@ui-sdk/react": "0.1.0-beta.25",
     "@uidotdev/usehooks": "^2.4.1",
+    "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.2",

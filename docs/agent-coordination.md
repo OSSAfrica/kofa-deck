@@ -29,6 +29,7 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - 0019: Codex, chart variants, reveal motion and data editor sizing (accepted)
 - 0026: Codex, image appearance and links (accepted)
 - 0028: Codex, responsive stack and grid semantics (draft)
+- 0030: Claude Code, accounts and opt-in cloud decks
 
 ## Recently completed
 
@@ -138,6 +139,12 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 - Verification: Chrome on port 3000 confirmed default cursor on an unselected text node, `user-select: none`, and no selection changes during a drag. The canvas primitive suite covers drag state and movement; repository checks are being rerun after this CSS change.
 
 ## Active work
+
+### Accounts (cloud slice 1) — Claude Code
+
+- Status: In review from `feat/accounts`; not deployed. Next slice: cloud decks
+- Files: new `docs/adr/0030-accounts-and-cloud-decks.md`, `apps/web/cloudflare.config.ts`, `apps/web/drizzle.config.ts`, new `apps/web/drizzle/`, `apps/web/src/db/`, new `apps/web/src/lib/auth/`, new `apps/web/src/routes/api/auth/`, new `apps/web/src/routes/sign-in.tsx`, new `apps/web/src/components/account/`, `apps/web/src/components/home/deck-library.tsx` (header only), `apps/web/src/components/settings/settings-page.tsx` (account section only), `apps/web/package.json`, `pnpm-lock.yaml`, generated `routeTree.gen.ts`, this note
+- Scope: Optional sign-in with Better Auth on D1. No presentation is uploaded in this slice.
 
 ### Christmas sample deck — Claude Code
 

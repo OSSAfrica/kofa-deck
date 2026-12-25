@@ -1,0 +1,131 @@
+import type { BetterAuthOptions } from 'better-auth'
+import { emailOTP } from 'better-auth/plugins'
+
+/** What a deployment can set. Anything missing turns that sign-in method off. */
+export type AuthEnv = {
+  /** The site's own address, such as https://kofadeck.ossafrica.org. */
+  BETTER_AUTH_URL?: string
+  BETTER_AUTH_SECRET?: string
+  GOOGLE_CLIENT_ID?: string
+  GOOGLE_CLIENT_SECRET?: string
+  GITHUB_CLIENT_ID?: string
+  GITHUB_CLIENT_SECRET?: string
+  MICROSOFT_CLIENT_ID?: string
+  MICROSOFT_CLIENT_SECRET?: string
+}
+
+export const SOCIAL_PROVIDERS = ['google', 'microsoft', 'github'] as const
+export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number]
+
+export type SignInMethods = { social: SocialProvider[]; email: boolean }
+
+export type CodePurpose =
+  | 'sign-in'
+  | 'email-verification'
+  | 'forget-password'
+  | 'change-email'
+export type SendCode = (message: {
+  email: string
+  code: string
+  purpose: CodePurpose
+}) => Promise<void>
+
+function credentials(env: AuthEnv, provider: SocialProvider) {
+  const prefix = provider.toUpperCase() as Uppercase<SocialProvider>
+  const clientId = env[`${prefix}_CLIENT_ID`]
+  const clientSecret = env[`${prefix}_CLIENT_SECRET`]
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined
+}
+
+export function signInMethods(env: AuthEnv, canSendEmail: boolean): SignInMethods {
+  if (!env.BETTER_AUTH_SECRET || !env.BETTER_AUTH_URL)
+    return { social: [], email: false }
+  return {
+    social: SOCIAL_PROVIDERS.filter((provider) => credentials(env, provider)),
+    email: canSendEmail,
+  }
+}
+
+/**
+ * Better Auth settings (ADR 0030). Free of Cloudflare imports so tests can run
+ * it. Emails always carry a short code, never a link, for signing in,
+ * confirming an address and resetting a password.
+ */
+export function authOptions({
+  env,
+  database,
+  sendCode,
+  runInBackground,
+}: {
+  env: AuthEnv
+  database: BetterAuthOptions['database']
+  /** Absent when this deployment can't send email. */
+  sendCode?: SendCode
+  runInBackground?: (task: Promise<unknown>) => void
+}) {
+  const google = credentials(env, 'google')
+  const github = credentials(env, 'github')
+  const microsoft = credentials(env, 'microsoft')
+  return {
+    appName: 'Kofa Deck',
+    baseURL: env.BETTER_AUTH_URL,
+    secret: env.BETTER_AUTH_SECRET,
+    database,
+    telemetry: { enabled: false },
+    // Accounts join up only when both sides have a verified address. Microsoft
+    // doesn't verify addresses for every tenant, so no provider is trusted blindly.
+    account: { accountLinking: { enabled: true } },
+    user: { deleteUser: { enabled: true } },
+    emailAndPassword: {
+      enabled: Boolean(sendCode),
+      requireEmailVerification: true,
+      minPasswordLength: 10,
+      revokeSessionsOnPasswordReset: true,
+    },
+    emailVerification: { autoSignInAfterVerification: true },
+    socialProviders: {
+      ...(google ? { google: { ...google, prompt: 'select_account' as const } } : {}),
+      ...(github ? { github } : {}),
+      ...(microsoft
+        ? {
+            microsoft: {
+              ...microsoft,
+              tenantId: 'common',
+              prompt: 'select_account' as const,
+              // Microsoft sends the photo as a large data URL; don't store it.
+              mapProfileToUser: () => ({ image: undefined }),
+            },
+          }
+        : {}),
+    },
+    rateLimit: {
+      enabled: true,
+      storage: 'database' as const,
+      customRules: {
+        '/sign-in/email': { window: 60, max: 5 },
+        '/sign-up/email': { window: 60, max: 5 },
+        '/sign-in/email-otp': { window: 60, max: 5 },
+        '/email-otp/*': { window: 60, max: 5 },
+      },
+    },
+    advanced: {
+      // Cloudflare sets this itself, so visitors can't choose their own address.
+      ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
+      ...(runInBackground ? { backgroundTasks: { handler: runInBackground } } : {}),
+    },
+    plugins: sendCode
+      ? [
+          emailOTP({
+            otpLength: 6,
+            expiresIn: 600,
+            allowedAttempts: 3,
+            storeOTP: 'hashed',
+            sendVerificationOnSignUp: true,
+            overrideDefaultEmailVerification: true,
+            sendVerificationOTP: ({ email, otp, type }) =>
+              sendCode({ email, code: otp, purpose: type }),
+          }),
+        ]
+      : [],
+  } satisfies BetterAuthOptions
+}
