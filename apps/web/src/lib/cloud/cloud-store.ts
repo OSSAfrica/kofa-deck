@@ -222,6 +222,8 @@ const MESSAGES: Record<string, string> = {
   'other-account': 'This presentation is saved to a different account.',
   'too-large': 'This presentation is too large to save to your account.',
   full: 'Your account is full. Remove a presentation from it to make room.',
+  'site-full':
+    'Saving to accounts is paused because this site’s storage is full. Your presentation is still saved on this device.',
   'too-many-decks':
     'Your account has the most presentations it can hold. Remove one to add another.',
   'missing-picture':

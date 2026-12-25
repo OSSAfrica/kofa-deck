@@ -28,6 +28,8 @@ type Env = AuthEnv & {
   EMAIL_FROM?: string
   /** R2 bucket for presentations saved to accounts. */
   FILES?: Bucket
+  /** The most all accounts together may store, in GB. */
+  STORAGE_LIMIT_GB?: string
 }
 export const env = workerEnv as Env
 

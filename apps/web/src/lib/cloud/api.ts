@@ -1,7 +1,7 @@
 import { and, eq, inArray, lt, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { collectAssetIds, isAssetId, isVersionedDocument } from '@kofa/persistence'
-import { cloudAsset, cloudDeck } from '../../db/cloud-schema.ts'
+import { cloudAsset, cloudDeck, cloudUsage } from '../../db/cloud-schema.ts'
 
 /** The parts of an R2 bucket used here, so tests can use a plain object. */
 export type Bucket = {
@@ -21,8 +21,16 @@ export type Bucket = {
 export const LIMITS = {
   documentBytes: 4 * 1024 * 1024,
   assetBytes: 20 * 1024 * 1024,
-  accountBytes: 250 * 1024 * 1024,
+  accountBytes: 100 * 1024 * 1024,
   decks: 100,
+}
+/** For all accounts together, unless the site sets another; R2 is free up to 10 GB. */
+export const DEFAULT_SITE_GB = 9
+
+/** Reads the site's limit in GB. Anything unusable falls back to the default. */
+export function siteBytesFrom(gigabytes: string | undefined) {
+  const value = Number(gigabytes?.trim() || DEFAULT_SITE_GB)
+  return (Number.isFinite(value) && value >= 0 ? value : DEFAULT_SITE_GB) * 1e9
 }
 /** An uploaded picture may wait this long for the save that uses it. */
 const UNUSED_ASSET_MS = 60 * 60 * 1000
@@ -47,6 +55,8 @@ type Context = {
   userId: string
   /** The site's own origin; changes from anywhere else are refused. */
   origin: string
+  /** The most all accounts together may store. */
+  siteBytes: number
   now?: () => Date
   runInBackground?: (task: Promise<unknown>) => void
 }
@@ -161,6 +171,13 @@ async function storedBytes({ db, userId }: Context, exceptDeckId?: string) {
   return { bytes: decks!.bytes + assets!.bytes, decks: decks!.count }
 }
 
+/** Whether `growth` more bytes fit in the site's limit. Shrinking always does. */
+async function fitsSite({ db, siteBytes }: Context, growth: number) {
+  if (growth <= 0) return true
+  const [usage] = await db.select({ bytes: cloudUsage.bytes }).from(cloudUsage)
+  return (usage?.bytes ?? 0) + growth <= siteBytes
+}
+
 /**
  * Saves a document if the account still has revision `?expected=` (0 for a new
  * deck). The document is written under a new key first and becomes current in
@@ -193,6 +210,8 @@ async function saveDeck(request: Request, context: Context, deckId: string) {
   const stored = await storedBytes(context, deckId)
   if (!before && stored.decks >= LIMITS.decks) return refuse(507, 'too-many-decks')
   if (stored.bytes + size > LIMITS.accountBytes) return refuse(507, 'full')
+  if (!(await fitsSite(context, size - (before?.size ?? 0))))
+    return refuse(507, 'site-full')
 
   const title = (document as { title?: unknown }).title
   const updatedAt = context.now?.() ?? new Date()
@@ -331,6 +350,7 @@ async function saveAsset(request: Request, context: Context, assetId: string) {
     return reply(200, { stored: true })
   if ((await storedBytes(context)).bytes + size > LIMITS.accountBytes)
     return refuse(507, 'full')
+  if (!(await fitsSite(context, size))) return refuse(507, 'site-full')
   try {
     // R2 checks the bytes against the id and refuses the upload if they differ.
     await bucket.put(assetKey(userId, assetId), request.body, {

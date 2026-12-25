@@ -60,8 +60,11 @@ fully usable, offline and self-hosted, without either.
 - **Removing.** "Remove from account" deletes the account's copy and leaves every
   device's. Deleting a deck on a device leaves the account's copy. Deleting the account
   deletes its files first; if that fails, the account stays so it can be tried again.
-- **Limits per account:** 250 MB, 100 decks, 4 MB per document, 20 MB per image. Images no
+- **Limits per account:** 100 MB, 100 decks, 4 MB per document, 20 MB per image. Images no
   deck uses are kept for an hour, then removed the next time the account is used.
+- **Limit for the whole site:** 9 GB unless `KOFA_STORAGE_LIMIT_GB` says otherwise, because
+  R2 bills beyond 10 GB. At the limit, saves that add data are refused and decks keep
+  saving on the device. Database triggers keep the running total, so a save reads one row.
 - **Requests name their account.** A tab left open across a change of account is refused
   instead of mixing two people's decks.
 

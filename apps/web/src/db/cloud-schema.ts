@@ -45,3 +45,12 @@ export const cloudAsset = sqliteTable(
     index('cloud_asset_created_idx').on(table.userId, table.createdAt),
   ],
 )
+
+/**
+ * One row with the size of everything above, for the site-wide limit. Triggers
+ * in the migration keep it right, including when an account is deleted.
+ */
+export const cloudUsage = sqliteTable('cloud_usage', {
+  id: integer('id').primaryKey(),
+  bytes: integer('bytes').notNull(),
+})

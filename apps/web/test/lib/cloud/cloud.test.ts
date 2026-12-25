@@ -21,6 +21,7 @@ import {
   deleteAccountFiles,
   handleCloudRequest,
   LIMITS,
+  siteBytesFrom,
   type Bucket,
 } from '../../../src/lib/cloud/api.ts'
 import { CloudError, createRemote } from '../../../src/lib/cloud/remote.ts'
@@ -37,7 +38,7 @@ const ORIGIN = 'https://kofa.test'
 function testDatabase() {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec('PRAGMA foreign_keys = ON')
-  for (const name of ['0000_accounts', '0001_cloud_decks'])
+  for (const name of ['0000_accounts', '0001_cloud_decks', '0002_cloud_usage'])
     sqlite.exec(
       readFileSync(new URL(`../../../drizzle/${name}.sql`, import.meta.url), 'utf8'),
     )
@@ -97,7 +98,7 @@ function testBucket() {
   return { bucket, files }
 }
 
-function testCloud() {
+function testCloud({ siteBytes = 1e9 } = {}) {
   const { db, sqlite } = testDatabase()
   const { bucket, files } = testBucket()
   let time = Date.parse('2026-12-25T10:00:00Z')
@@ -111,6 +112,7 @@ function testCloud() {
       bucket,
       userId,
       origin: ORIGIN,
+      siteBytes,
       now: () => new Date((time += 1000)),
     })
   }
@@ -389,4 +391,61 @@ test('deleting an account removes its files only', async () => {
   assert.equal(cloud.files.size, 3)
   cloud.sqlite.exec(`delete from user where id = 'ama'`)
   assert.deepEqual(await ama.remote.list(), [])
+})
+
+/** The running total, and what it should be. */
+const usage = ({ sqlite }: ReturnType<typeof testCloud>) =>
+  Object.values(
+    sqlite
+      .prepare(
+        `select (select bytes from cloud_usage) as total,
+          (select coalesce(sum(size), 0) from cloud_deck) +
+          (select coalesce(sum(size), 0) from cloud_asset) as expected`,
+      )
+      .get()!,
+  ) as [number, number]
+
+test('the running total follows every save, edit and removal', async () => {
+  const cloud = testCloud()
+  const [ama, kofi] = [device(cloud), device(cloud, 'kofi')]
+  const check = () => {
+    const [total, expected] = usage(cloud)
+    assert.equal(total, expected)
+    return total
+  }
+  for (const on of [ama, kofi]) {
+    await newDeck(on)
+    await on.sync('deck-1', { create: true })
+  }
+  const saved = check()
+  assert.ok(saved > 0)
+  await ama.rename('deck-1', 'A rather longer title than before')
+  await ama.sync('deck-1')
+  assert.ok(check() > saved)
+  await ama.remote.deleteDeck('deck-1')
+  assert.ok(check() < saved)
+  cloud.sqlite.exec(`delete from user`)
+  assert.equal(check(), 0)
+})
+
+test('a full site refuses growth but not smaller saves', async () => {
+  const cloud = testCloud({ siteBytes: 10_000 })
+  const [ama, kofi] = [device(cloud), device(cloud, 'kofi')]
+  await newDeck(ama)
+  await newDeck(kofi)
+  await ama.rename('deck-1', 'A long title to make shorter')
+  await ama.sync('deck-1', { create: true })
+  cloud.sqlite.exec('update cloud_usage set bytes = 10000')
+  await assert.rejects(kofi.sync('deck-1', { create: true }), failsWith('site-full'))
+  assert.ok(await kofi.title('deck-1'))
+  await ama.rename('deck-1', 'Short')
+  assert.equal((await ama.sync('deck-1')).state, 'synced')
+})
+
+test('the site limit has a safe default', () => {
+  assert.equal(siteBytesFrom(undefined), 9e9)
+  assert.equal(siteBytesFrom(''), 9e9)
+  assert.equal(siteBytesFrom('lots'), 9e9)
+  assert.equal(siteBytesFrom('25'), 25e9)
+  assert.equal(siteBytesFrom('0'), 0)
 })
