@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
 import { emailOTPClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
-import type { SignInMethods } from './options.ts'
+import type { AccountFeatures } from './options.ts'
 
 export const authClient = createAuthClient({ plugins: [emailOTPClient()] })
 
-let methods: Promise<SignInMethods> | undefined
+let methods: Promise<AccountFeatures> | undefined
 
 /** Asked once per visit; a failure (offline, say) is asked again next time. */
 function loadMethods() {
   methods ??= fetch('/api/account/methods')
     .then((response) => {
       if (!response.ok) throw new Error('Sign-in methods unavailable')
-      return response.json() as Promise<SignInMethods>
+      return response.json() as Promise<AccountFeatures>
     })
     .catch((error: unknown) => {
       methods = undefined
@@ -25,7 +25,7 @@ export type MethodsState =
   | { state: 'loading' }
   | { state: 'unavailable' }
   | { state: 'none' }
-  | { state: 'ready'; methods: SignInMethods }
+  | { state: 'ready'; methods: AccountFeatures }
 
 /**
  * Runs after mount only, so pages render the same for everyone and the

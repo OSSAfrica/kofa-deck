@@ -140,9 +140,15 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ## Active work
 
+### Cloud decks (cloud slice 2) — Claude Code
+
+- Status: In review from `feat/cloud-decks`; not deployed
+- Files: `docs/adr/0030-accounts-and-cloud-decks.md`, `apps/web/cloudflare.config.ts`, `apps/web/drizzle/`, `apps/web/src/db/`, new `apps/web/src/lib/cloud/`, new `apps/web/src/routes/api/cloud/`, new `apps/web/src/components/cloud/`, `apps/web/src/lib/auth/`, `apps/web/src/components/home/deck-library.tsx`, `apps/web/src/hooks/use-persisted-document.ts`, `apps/web/src/lib/decks/open-deck.ts`, `apps/web/src/components/persistence/persistence-status.tsx`, `apps/web/src/components/account/account-section.tsx`, this note
+- Scope: Save chosen presentations to an account and open them on another device. No sharing or collaboration.
+
 ### Accounts (cloud slice 1) — Claude Code
 
-- Status: In review from `feat/accounts`; not deployed. Next slice: cloud decks
+- Status: Merged (#38); not deployed
 - Files: new `docs/adr/0030-accounts-and-cloud-decks.md`, `apps/web/cloudflare.config.ts`, `apps/web/drizzle.config.ts`, new `apps/web/drizzle/`, `apps/web/src/db/`, new `apps/web/src/lib/auth/`, new `apps/web/src/routes/api/auth/`, new `apps/web/src/routes/sign-in.tsx`, new `apps/web/src/components/account/`, `apps/web/src/components/home/deck-library.tsx` (header only), `apps/web/src/components/settings/settings-page.tsx` (account section only), `apps/web/package.json`, `pnpm-lock.yaml`, generated `routeTree.gen.ts`, this note
 - Scope: Optional sign-in with Better Auth on D1. No presentation is uploaded in this slice.
 

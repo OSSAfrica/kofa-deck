@@ -22,6 +22,7 @@ import { Route as DeckDeckIdRouteImport } from './routes/deck.$deckId'
 import { Route as ExportDeckIdRouteImport } from './routes/export.$deckId'
 import { Route as ApiAccountMethodsRouteImport } from './routes/api/account/methods'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCloudSplatRouteImport } from './routes/api/cloud/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +89,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCloudSplatRoute = ApiCloudSplatRouteImport.update({
+  id: '/api/cloud/$',
+  path: '/api/cloud/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -103,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/export/$deckId': typeof ExportDeckIdRoute
   '/api/account/methods': typeof ApiAccountMethodsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cloud/$': typeof ApiCloudSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/export/$deckId': typeof ExportDeckIdRoute
   '/api/account/methods': typeof ApiAccountMethodsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cloud/$': typeof ApiCloudSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -134,6 +142,7 @@ export interface FileRoutesById {
   '/export/$deckId': typeof ExportDeckIdRoute
   '/api/account/methods': typeof ApiAccountMethodsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cloud/$': typeof ApiCloudSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/export/$deckId'
     | '/api/account/methods'
     | '/api/auth/$'
+    | '/api/cloud/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/export/$deckId'
     | '/api/account/methods'
     | '/api/auth/$'
+    | '/api/cloud/$'
   id:
     | '__root__'
     | '/'
@@ -181,6 +192,7 @@ export interface FileRouteTypes {
     | '/export/$deckId'
     | '/api/account/methods'
     | '/api/auth/$'
+    | '/api/cloud/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -197,6 +209,7 @@ export interface RootRouteChildren {
   ExportDeckIdRoute: typeof ExportDeckIdRoute
   ApiAccountMethodsRoute: typeof ApiAccountMethodsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCloudSplatRoute: typeof ApiCloudSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cloud/$': {
+      id: '/api/cloud/$'
+      path: '/api/cloud/$'
+      fullPath: '/api/cloud/$'
+      preLoaderRoute: typeof ApiCloudSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -309,6 +329,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExportDeckIdRoute: ExportDeckIdRoute,
   ApiAccountMethodsRoute: ApiAccountMethodsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCloudSplatRoute: ApiCloudSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

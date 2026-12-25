@@ -2,6 +2,7 @@ import { env as workerEnv, waitUntil } from 'cloudflare:workers'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth } from 'better-auth'
 import { drizzle } from 'drizzle-orm/d1'
+import { deleteAccountFiles, type Bucket } from '../cloud/api.ts'
 import * as schema from '../../db/auth-schema.ts'
 import { codeEmail } from './code-email.ts'
 import {
@@ -25,8 +26,12 @@ type Env = AuthEnv & {
     }): Promise<unknown>
   }
   EMAIL_FROM?: string
+  /** R2 bucket for presentations saved to accounts. */
+  FILES?: Bucket
+  /** The most all accounts together may store, in GB. */
+  STORAGE_LIMIT_GB?: string
 }
-const env = workerEnv as Env
+export const env = workerEnv as Env
 
 function codeSender(): SendCode | undefined {
   const { EMAIL, EMAIL_FROM } = env
@@ -58,6 +63,9 @@ function createAuth(database: NonNullable<Env['DB']>) {
       database: drizzleAdapter(drizzle(database), { provider: 'sqlite', schema }),
       sendCode: codeSender(),
       runInBackground: waitUntil,
+      beforeDeleteUser: async (userId) => {
+        if (env.FILES) await deleteAccountFiles(env.FILES, userId)
+      },
     }),
   )
 }

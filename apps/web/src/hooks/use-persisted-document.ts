@@ -20,6 +20,7 @@ import {
   requestPersistentStorage,
   trackPendingSave,
 } from '@/lib/persistence/presentation-storage'
+import { loadCloudLinks, noteLocalSave } from '@/lib/cloud/cloud-store'
 import { openDeck } from '@/lib/decks/open-deck'
 import { ensureDocumentFonts } from '@/lib/fonts/load-fonts'
 import { prepareBackup } from '@/lib/persistence/presentation-backup'
@@ -100,6 +101,7 @@ export function usePersistedDocument(
 
   useEffect(() => {
     let cancelled = false
+    loadCloudLinks()
 
     const start = (
       store: Store | null,
@@ -117,6 +119,7 @@ export function usePersistedDocument(
         onChange: setSaveState,
         onSaved: () => {
           clearUnloadBackup(initial.id)
+          noteLocalSave(initial.id)
           if (deviceTransitionPending.current) {
             deviceTransitionPending.current = false
             clearDeviceTransition(initial.id)

@@ -51,6 +51,15 @@ import {
   renameDeck,
   type DeckSummary,
 } from '@/lib/decks/library'
+import {
+  cloudErrorMessage,
+  cloudMessage,
+  downloadFromAccount,
+  removeFromAccount,
+  saveToAccount,
+  unlinkDeck,
+  useCloudStore,
+} from '@/lib/cloud/cloud-store'
 import { installPictures } from '@/lib/decks/open-deck'
 import { sweepUnusedImages } from '@/lib/assets/sweep'
 import { getPresentationStore } from '@/lib/persistence/presentation-storage'
@@ -58,6 +67,8 @@ import { formatEdited } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
 import { KofaLogo } from '@/components/brand/kofa-logo'
 import { AccountControl } from '@/components/account/account-control'
+import { AccountDecks } from '@/components/cloud/account-decks'
+import { useCloudLibrary } from '@/components/cloud/use-cloud-library'
 import { ThemePicker } from '@/components/app/theme-picker'
 import {
   ALL_WORKSPACES_ID,
@@ -131,6 +142,23 @@ export function DeckLibrary() {
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [refresh])
+
+  const cloud = useCloudLibrary(refresh)
+
+  /** Runs an account action, says what went wrong, and shows the result. */
+  const runCloud = async (action: (userId: string) => Promise<unknown>) => {
+    if (!cloud.userId) return false
+    setProblem(null)
+    try {
+      await action(cloud.userId)
+      return true
+    } catch (error) {
+      setProblem(cloudErrorMessage(error))
+      return false
+    } finally {
+      await Promise.all([refresh(), cloud.sync()])
+    }
+  }
 
   const run = async (action: () => Promise<unknown>, failure: string) => {
     setProblem(null)
@@ -242,6 +270,10 @@ export function DeckLibrary() {
             organization.deckWorkspaceIds[deck.id] ?? PERSONAL_WORKSPACE_ID,
           )
         }, `“${deck.title}” could not be duplicated.`)
+      case 'account:save':
+        return void runCloud((userId) => saveToAccount(userId, deck.id))
+      case 'account:remove':
+        return void runCloud((userId) => removeFromAccount(userId, deck.id))
       case 'delete':
         return setDeleting(deck)
       default:
@@ -528,9 +560,9 @@ export function DeckLibrary() {
             </Button>
           </div>
 
-          {problem ? (
+          {(problem ?? cloud.problem) ? (
             <p role="alert" className="mb-4 text-sm text-accent-text">
-              {problem}
+              {problem ?? cloud.problem}
             </p>
           ) : null}
 
@@ -575,6 +607,13 @@ export function DeckLibrary() {
                   <DeckCard
                     key={deck.id}
                     deck={deck}
+                    account={
+                      cloud.userId
+                        ? cloud.isLinked(deck.id)
+                          ? 'saved'
+                          : 'available'
+                        : undefined
+                    }
                     renaming={renaming === deck.id}
                     onOpen={() => open(deck.id)}
                     workspaces={organization.workspaces}
@@ -608,6 +647,16 @@ export function DeckLibrary() {
               )}
             </ul>
           )}
+          <AccountDecks
+            decks={cloud.elsewhere}
+            onOpen={async (deck) => {
+              if (await runCloud((userId) => downloadFromAccount(userId, deck.id)))
+                open(deck.id)
+            }}
+            onDelete={async (deck) => {
+              await runCloud((userId) => removeFromAccount(userId, deck.id))
+            }}
+          />
         </section>
       </div>
 
@@ -620,6 +669,7 @@ export function DeckLibrary() {
           if (deck && details.returnValue === 'confirm') {
             void run(async () => {
               await deleteDeck(await getPresentationStore(), deck.id)
+              unlinkDeck(deck.id)
               const deckWorkspaceIds = { ...organization.deckWorkspaceIds }
               delete deckWorkspaceIds[deck.id]
               updateOrganization({ ...organization, deckWorkspaceIds })
@@ -635,7 +685,9 @@ export function DeckLibrary() {
               Delete “{deleting?.title}”?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-sm text-foreground-muted">
-              It's saved only on this device, so it can't be recovered afterwards.
+              {deleting && cloud.isLinked(deleting.id)
+                ? 'This deletes it from this device. The copy in your account stays.'
+                : "It's saved only on this device, so it can't be recovered afterwards."}
             </AlertDialogDescription>
           </div>
           <div className="flex justify-end gap-2">
@@ -735,6 +787,7 @@ function DeckCard({
   deck,
   workspaces,
   workspaceName,
+  account,
   renaming,
   onOpen,
   onAction,
@@ -744,6 +797,8 @@ function DeckCard({
   deck: ReadyDeck
   workspaces: HomeOrganization['workspaces']
   workspaceName: string
+  /** Whether it is saved to the account; undefined when nobody is signed in. */
+  account: 'saved' | 'available' | undefined
   renaming: boolean
   onOpen: () => void
   onAction: (action: string) => void
@@ -806,6 +861,7 @@ function DeckCard({
                 {workspaceName} · {formatEdited(deck.savedAt)} · {slides}{' '}
                 {slides === 1 ? 'slide' : 'slides'}
               </p>
+              {account === 'saved' ? <AccountBadge deckId={deck.id} /> : null}
             </div>
             <MenuTrigger
               aria-label={`More actions for ${deck.title}`}
@@ -832,6 +888,14 @@ function DeckCard({
           <MenuItem value="duplicate" className={MENU_ITEM}>
             Duplicate
           </MenuItem>
+          {account ? (
+            <MenuItem
+              value={account === 'saved' ? 'account:remove' : 'account:save'}
+              className={MENU_ITEM}
+            >
+              {account === 'saved' ? 'Remove from account' : 'Save to account'}
+            </MenuItem>
+          ) : null}
           {workspaces.length > 1 ? (
             <>
               <MenuSeparator className="my-1 h-px bg-border" />
@@ -930,6 +994,25 @@ function DeckCard({
         </DialogContent>
       </Dialog>
     </li>
+  )
+}
+
+/** Says a deck is also in the account, or why the account is behind. */
+function AccountBadge({ deckId }: { deckId: string }) {
+  const status = useCloudStore((state) => state.status[deckId])
+  return (
+    <p
+      className={cn(
+        'mt-1 text-xs',
+        status?.state === 'error' ? 'text-accent-text' : 'text-foreground-secondary',
+      )}
+    >
+      {status?.state === 'error'
+        ? cloudMessage(status.code)
+        : status
+          ? 'Sending to your account…'
+          : 'In your account'}
+    </p>
   )
 }
 
