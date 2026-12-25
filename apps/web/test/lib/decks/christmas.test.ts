@@ -9,7 +9,9 @@ import {
 import { christmasAssets, christmasDeck } from '../../../src/lib/decks/christmas.ts'
 import {
   CHRISTMAS_DECK_ID,
+  SAMPLE_DECK_ID,
   addChristmasSample,
+  addSampleDeck,
   deleteDeck,
   loadLibrary,
 } from '../../../src/lib/decks/library.ts'
@@ -89,4 +91,20 @@ test('a file that is not the expected picture is refused', async () => {
     installSampleAssets(assets, christmasAssets, async () => new Response('<html>')),
   )
   assert.equal(assets.ids.size, 0)
+})
+
+test('a direct link adds only the sample it names, and only once', async () => {
+  for (const id of [CHRISTMAS_DECK_ID, SAMPLE_DECK_ID]) {
+    const store = newStore()
+    const storage = memoryStorage()
+    assert.equal(await addSampleDeck(store, id, async () => {}, storage), true)
+    assert.deepEqual(await store.list(), [id])
+    await deleteDeck(store, id)
+    assert.equal(await addSampleDeck(store, id, async () => {}, storage), false)
+    assert.deepEqual(await store.list(), [])
+  }
+  assert.equal(
+    await addSampleDeck(newStore(), 'someone-else', async () => {}, memoryStorage()),
+    false,
+  )
 })

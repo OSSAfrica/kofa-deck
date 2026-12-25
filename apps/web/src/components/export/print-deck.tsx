@@ -10,6 +10,7 @@ import { waitForTextLayouts } from '@/components/editor/text-renderers'
 import { SvgFillRect } from '@/lib/fills'
 import { Button } from '@/components/ui/button'
 import { useAssetUrls } from '@/lib/assets/asset-context'
+import { openDeck } from '@/lib/decks/open-deck'
 import { ensureDocumentFonts } from '@/lib/fonts/load-fonts'
 import { prepareBackup } from '@/lib/persistence/presentation-backup'
 import {
@@ -47,7 +48,7 @@ export function PrintDeck({
         // Include edits the editor was still saving, or left in a page-close backup.
         await whenSavesSettle()
         const store = await getPresentationStore()
-        const stored = await store.load(deckId)
+        const stored = await openDeck(store, deckId)
         const backup = peekUnloadBackup(deckId, stored?.revision, prepareBackup)
         const document = backup ?? stored?.document
         if (!document) {

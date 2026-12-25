@@ -51,8 +51,7 @@ import {
   renameDeck,
   type DeckSummary,
 } from '@/lib/decks/library'
-import { getAssetStore } from '@/lib/assets/asset-storage'
-import { installSampleAssets } from '@/lib/decks/sample-assets'
+import { installPictures } from '@/lib/decks/open-deck'
 import { sweepUnusedImages } from '@/lib/assets/sweep'
 import { getPresentationStore } from '@/lib/persistence/presentation-storage'
 import { formatEdited } from '@/lib/ui-copy'
@@ -119,9 +118,7 @@ export function DeckLibrary() {
     void refresh().then(
       async () => {
         const store = await getPresentationStore()
-        const added = await addChristmasSample(store, async (assets) =>
-          installSampleAssets(await getAssetStore(), assets),
-        )
+        const added = await addChristmasSample(store, installPictures)
         if (added) await refresh()
       },
       () => {},

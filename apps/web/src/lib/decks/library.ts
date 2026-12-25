@@ -143,6 +143,26 @@ export async function addChristmasSample(
   }
 }
 
+/**
+ * Adds the sample `deckId` names, if it is one this device has never had, so a
+ * direct link works before Home has been opened. A deleted sample stays deleted.
+ * Returns whether a deck was added.
+ */
+export async function addSampleDeck(
+  store: Store,
+  deckId: string,
+  installPictures: (assets: typeof christmasAssets) => Promise<void>,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
+): Promise<boolean> {
+  if (deckId === CHRISTMAS_DECK_ID)
+    return addChristmasSample(store, installPictures, storage)
+  const sample = sampleDeckFor(deckId, storage)?.()
+  if (!sample) return false
+  await store.save(sample, { expectedRevision: 0 })
+  writeFlag(SHOWCASE_SEEDED_KEY, storage)
+  return true
+}
+
 /** Saves a new, blank deck and returns its id. */
 export async function createDeck(
   store: Store,
