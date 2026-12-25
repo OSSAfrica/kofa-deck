@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import type { PersistedDocument } from '@/hooks/use-persisted-document'
 import type { SaveState } from '@/lib/persistence/autosave'
+import { cloudMessage, useCloudStore } from '@/lib/cloud/cloud-store'
 import { cn } from '@/lib/utils'
 
 type ReadyPersistence = Extract<PersistedDocument, { phase: 'ready' }>
@@ -34,7 +35,11 @@ export function PersistenceStatus({ persistence }: { persistence: ReadyPersisten
   return (
     <>
       <PersistenceBanner persistence={persistence} />
-      <SaveIndicator state={persistence.saveState} offline={online === false} />
+      <SaveIndicator
+        state={persistence.saveState}
+        offline={online === false}
+        deckId={persistence.document.id}
+      />
     </>
   )
 }
@@ -48,7 +53,15 @@ const indicatorCopy: Record<SaveState['kind'], string> = {
   paused: 'Autosave off',
 }
 
-function SaveIndicator({ state, offline }: { state: SaveState; offline: boolean }) {
+function SaveIndicator({
+  state,
+  offline,
+  deckId,
+}: {
+  state: SaveState
+  offline: boolean
+  deckId: string
+}) {
   const statusKey = `${state.kind}:${offline ? 'offline' : 'online'}`
   const previousStatusKey = useRef(statusKey)
   const statusChanged = previousStatusKey.current !== statusKey
@@ -101,8 +114,29 @@ function SaveIndicator({ state, offline }: { state: SaveState; offline: boolean 
             Offline
           </span>
         ) : null}
+        <AccountIndicator deckId={deckId} />
       </span>
     </div>
+  )
+}
+
+/** Whether a deck saved to an account is up to date there. Nothing for other decks. */
+function AccountIndicator({ deckId }: { deckId: string }) {
+  const linked = useCloudStore((state) => Boolean(state.links[deckId]))
+  const status = useCloudStore((state) => state.status[deckId])
+  if (!linked) return null
+  const failed = status?.state === 'error'
+  return (
+    <span
+      title={failed ? cloudMessage(status.code) : undefined}
+      className={cn(
+        'pointer-events-auto border-l border-border pl-1.5',
+        failed && 'text-accent-text',
+      )}
+    >
+      {failed ? 'Not in your account yet' : status ? 'Sending…' : 'In your account'}
+      {failed && <span className="sr-only">. {cloudMessage(status.code)}</span>}
+    </span>
   )
 }
 

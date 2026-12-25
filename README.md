@@ -6,11 +6,11 @@
 
 Kofa Deck aims for the creative polish of Pitch, the precision of Figma and the presentation quality of Keynote, with the freedom of open-source software: offline editing, portable documents and independent hosting. The editor is simple by default, with advanced controls one click away for anyone who wants them.
 
-> **Status: early prototype.** The editor, presenting and local PDF/image export work in the browser today. Accounts, collaboration, AI and desktop apps are still planned. Expect breaking changes.
+> **Status: early prototype.** The editor, presenting and local PDF/image export work in the browser today. Collaboration, AI and desktop apps are still planned. Expect breaking changes.
 
 ## What works today
 
-- **Your decks** (`/`): every deck on this device, with a first-slide thumbnail and when it was last edited. You can create, open, rename, duplicate, present and delete them; delete asks first, because decks live only on your device.
+- **Your decks** (`/`): every deck on this device, with a first-slide thumbnail and when it was last edited. You can create, open, rename, duplicate, present and delete them; delete asks first, because decks live on your device unless you save them to an account.
 - **Editor** (`/deck/<id>`):
   - slides you can drag to reorder;
   - text with mixed styles and lists, a catalog of filled and outlined shapes, lines and sticky notes, plus images (upload, paste or drag in; stored on your device, shrunk automatically and available offline);
@@ -32,6 +32,7 @@ Kofa Deck aims for the creative polish of Pitch, the precision of Figma and the 
   - **Smart move:** elements linked across slides morph into their new place, for example after Duplicate slide.
 - **Presenting** (`/present?deck=<id>`): full screen, keyboard and click navigation, click steps, exits before each transition, deep links to a slide, and fullscreen.
 - **Local-first:** decks autosave to the browser with crash recovery, warn when another tab has changed the same deck, and keep working offline after one visit. An in-app prompt offers new versions instead of swapping code under you.
+- **Accounts (optional):** sign in and choose which decks to save to your account, then open them on another device. If two devices change the same deck, both versions are kept. Needs [some setup](#accounts-optional).
 - **Fonts:** a bundled open-licence core set (Fraunces, Source Serif 4, Instrument Sans, Bricolage Grotesque, Plus Jakarta Sans, IBM Plex Mono), more families downloaded on first use, and system fallbacks. Everything is served from Kofa's own origin.
 
 ## Run it
@@ -111,10 +112,12 @@ For a deployed site, still from `apps/web`:
 
 1. Create a D1 database: `pnpm exec cf d1 create --name kofa-deck`.
 2. Fill in the account settings in `.env.production`; `.env.example` explains each one.
-3. Apply the tables: `pnpm exec cf d1 migrations apply <database ID> --dir drizzle`.
-4. Register an app with each provider you want, using the callback address in
+3. To let people save decks to their account, turn on R2, create a bucket with
+   `pnpm exec cf r2 buckets create --name kofa-deck`, and set `KOFA_R2_BUCKET`.
+4. Apply the tables: `pnpm exec cf d1 migrations apply <database ID> --dir drizzle`.
+5. Register an app with each provider you want, using the callback address in
    `.dev.vars.example`.
-5. Put the secrets in an ignored file such as `.env.secrets` and deploy with
+6. Put the secrets in an ignored file such as `.env.secrets` and deploy with
    `pnpm exec cf deploy --secrets-file .env.secrets`.
 
 See [ADR 0030](docs/adr/0030-accounts-and-cloud-decks.md) for the design.

@@ -173,7 +173,7 @@ function SignInForm({ methods, failed }: { methods: SignInMethods; failed: boole
       <p className="mt-2 text-sm text-foreground-secondary">
         {waiting
           ? `If ${email} can be used here, a six-digit code is on its way. It works for 10 minutes.`
-          : 'Optional. Your presentations stay on this device.'}
+          : 'Optional. Signing in doesn’t upload your presentations.'}
       </p>
 
       {choosing && methods.social.length > 0 && (

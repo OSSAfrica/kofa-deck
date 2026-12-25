@@ -3,6 +3,8 @@ import { bindings, defineConfig } from 'cf/config'
 const {
   CLOUDFLARE_ACCOUNT_ID,
   KOFA_D1_DATABASE_ID,
+  KOFA_R2_BUCKET,
+  KOFA_STORAGE_LIMIT_GB,
   KOFA_EMAIL_FROM,
   KOFA_SITE_URL,
   KOFA_SIGN_IN_PROVIDERS = '',
@@ -33,6 +35,13 @@ function accountBindings(isLocal: boolean) {
     BETTER_AUTH_URL: bindings.text(
       isLocal ? 'http://localhost:3000' : (KOFA_SITE_URL ?? ''),
     ),
+    // Without a bucket, people can sign in but not save presentations.
+    ...(isLocal || KOFA_R2_BUCKET
+      ? { FILES: bindings.r2({ name: isLocal ? 'kofa-deck-local' : KOFA_R2_BUCKET }) }
+      : {}),
+    ...(KOFA_STORAGE_LIMIT_GB
+      ? { STORAGE_LIMIT_GB: bindings.text(KOFA_STORAGE_LIMIT_GB) }
+      : {}),
     ...Object.fromEntries(secrets.map((name) => [name, bindings.secret()])),
     ...(!isLocal && KOFA_EMAIL_FROM
       ? {
