@@ -57,6 +57,7 @@ import { getPresentationStore } from '@/lib/persistence/presentation-storage'
 import { formatEdited } from '@/lib/ui-copy'
 import { cn } from '@/lib/utils'
 import { KofaLogo } from '@/components/brand/kofa-logo'
+import { AccountControl } from '@/components/account/account-control'
 import { ThemePicker } from '@/components/app/theme-picker'
 import {
   ALL_WORKSPACES_ID,
@@ -291,6 +292,7 @@ export function DeckLibrary() {
           </label>
         </div>
         <ThemePicker />
+        <AccountControl />
       </header>
 
       <div className="mx-auto grid min-h-[calc(100svh-4rem)] max-w-[1600px] md:grid-cols-[15rem_minmax(0,1fr)]">

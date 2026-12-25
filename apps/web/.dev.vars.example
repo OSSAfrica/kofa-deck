@@ -1,0 +1,15 @@
+# Copy to .dev.vars (ignored by Git) to try accounts locally, then run
+# `pnpm --filter @kofa/web db:migrate:local` once. Email codes print in the terminal.
+# In production, set these as Worker secrets instead.
+
+# Any long random value: openssl rand -base64 32
+BETTER_AUTH_SECRET=
+
+# Each provider appears once both of its values are set. Callback address:
+# <site address>/api/auth/callback/<google | github | microsoft>
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+MICROSOFT_CLIENT_ID=
+MICROSOFT_CLIENT_SECRET=
