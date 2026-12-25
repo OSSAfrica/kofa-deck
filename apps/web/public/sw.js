@@ -151,13 +151,18 @@ self.addEventListener('fetch', (event) => {
 async function navigate(request, url) {
   const pages = await caches.open(PAGES)
   const key = url.pathname
-  try {
-    const response = await withTimeout(fetch(request), NAVIGATION_TIMEOUT_MS)
+  const network = fetch(request).then(async (response) => {
     if (response.ok) await pages.put(key, response.clone())
     return response
+  })
+  try {
+    return await withTimeout(network, NAVIGATION_TIMEOUT_MS)
   } catch {
     // Only the same route's HTML: another route's markup would hydrate the wrong page.
-    return (await pages.match(key, MATCH)) ?? offlinePage()
+    const cached = await pages.match(key, MATCH)
+    if (cached) return cached
+    // Slow isn't offline: with no copy to show, keep waiting for the network.
+    return network.catch(() => offlinePage())
   }
 }
 
