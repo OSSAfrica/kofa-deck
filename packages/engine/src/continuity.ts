@@ -630,7 +630,7 @@ function mixRadius(from: ShapeNode, to: ShapeNode, t: number): string | undefine
 }
 
 function parseLength(value: string): { value: number; unit: 'px' | '%' } | undefined {
-  const match = /^\s*(-?\d*\.?\d+)\s*(px|%)?\s*$/.exec(value)
+  const match = /^(-?(?:\d+(?:\.\d+)?|\.\d+))\s*(px|%)?$/.exec(value.trim())
   if (!match) return undefined
   return { value: Number(match[1]), unit: match[2] === '%' ? '%' : 'px' }
 }
