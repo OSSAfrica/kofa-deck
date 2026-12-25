@@ -874,7 +874,7 @@ export function MediaPicker({
                               ? 'Try a different search.'
                               : section === 'Stickers'
                                 ? 'Upload a static or animated image, or import a ZIP sticker pack with its metadata.'
-                                : 'Upload an image from your device. It stays on this device and works offline.'}
+                                : 'Upload an image from your device. It’s stored on this device and works offline.'}
                           </p>
                           {!query ? (
                             <Button

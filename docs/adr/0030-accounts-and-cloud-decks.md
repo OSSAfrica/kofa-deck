@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Accounts are implemented; cloud decks (last section) are the next slice.
+Accepted. Accounts and cloud decks are implemented.
 
 ## Context
 
@@ -41,12 +41,28 @@ fully usable, offline and self-hosted, without either.
 - Schema changes need a migration in `apps/web/drizzle/`, applied before deploying.
 - Deleting an account asks for a recent sign-in and leaves decks on the device.
 
-## Next: cloud decks
+## Cloud decks
 
-- A person turns on cloud saving for each presentation; the default is this device only.
-- D1 holds the owner, title and revision; R2 holds the document snapshot and its images,
-  which are already named by content hash (ADR 0014).
-- Saving sends the expected revision, as local saving does. A conflict keeps both
-  versions instead of overwriting one.
-- Images are readable only by someone who can read a presentation that uses them.
-- Real-time collaboration stays separate, later work.
+- **Chosen per presentation.** "Save to account" in a deck's menu starts it. Everything
+  else stays on the device, and signing in alone uploads nothing.
+- **The device copy is the one being edited.** Saves go to the browser first (ADR 0004),
+  then to the account about five seconds after the last one. Offline work is unaffected.
+- **Storage.** D1 holds the owner, title, revision and list of images. R2 holds the
+  document and its images, all under `accounts/<user>/`, and checks each image against
+  its content hash (ADR 0014). Images are stored once per account and never shared
+  between accounts, so an image id reveals nothing about anyone else's files.
+- **Saving names the revision it replaces.** The document is written under a new key and
+  becomes current in one conditional update, so two devices can't both win.
+- **Conflicts keep both.** The account's version keeps the deck; this device's version
+  becomes a separate copy, "(from this device)", which is not in the account.
+- **Updates arrive on Home and when a deck opens,** never while it is being edited.
+  Opening waits at most three seconds for them.
+- **Removing.** "Remove from account" deletes the account's copy and leaves every
+  device's. Deleting a deck on a device leaves the account's copy. Deleting the account
+  deletes its files first; if that fails, the account stays so it can be tried again.
+- **Limits per account:** 250 MB, 100 decks, 4 MB per document, 20 MB per image. Images no
+  deck uses are kept for an hour, then removed the next time the account is used.
+- **Requests name their account.** A tab left open across a change of account is refused
+  instead of mixing two people's decks.
+
+Sharing by link and real-time collaboration are separate, later work.

@@ -9,6 +9,7 @@ import {
   AlertDialogTitle,
 } from '@ui-sdk/react/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { forgetAccount } from '@/lib/cloud/cloud-store'
 import { authClient, useSignInMethods } from '@/lib/auth/client'
 
 /** Settings → Account. Absent on deployments without accounts. */
@@ -22,7 +23,7 @@ export function AccountSection() {
           Account
         </h2>
         <p className="mt-1 text-sm text-foreground-secondary">
-          Optional. Signing in doesn’t upload your presentations.
+          Optional. Only presentations you choose to save to your account are uploaded.
         </p>
       </div>
       <div className="rounded-xl border border-border bg-surface p-5">
@@ -59,6 +60,7 @@ function AccountDetails() {
     setBusy(true)
     setProblem(null)
     const { error } = await authClient.deleteUser()
+    if (!error) forgetAccount(data.user.id)
     setBusy(false)
     setConfirming(false)
     if (error)
@@ -101,8 +103,8 @@ function AccountDetails() {
             Delete your account?
           </AlertDialogTitle>
           <AlertDialogDescription className="mt-2 text-sm text-foreground-secondary">
-            Your sign-in details are deleted for good. Presentations on this device stay
-            where they are.
+            Your sign-in details and everything saved to your account are deleted for
+            good. Presentations on this device stay where they are.
           </AlertDialogDescription>
           <div className="mt-6 flex justify-end gap-2">
             <AlertDialogClose render={<Button variant="outline" />}>

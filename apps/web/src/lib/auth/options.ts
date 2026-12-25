@@ -18,6 +18,8 @@ export const SOCIAL_PROVIDERS = ['google', 'microsoft', 'github'] as const
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number]
 
 export type SignInMethods = { social: SocialProvider[]; email: boolean }
+/** What the app may show; `cloud` is saving presentations to an account. */
+export type AccountFeatures = SignInMethods & { cloud: boolean }
 
 export type CodePurpose =
   | 'sign-in'
@@ -56,12 +58,15 @@ export function authOptions({
   database,
   sendCode,
   runInBackground,
+  beforeDeleteUser,
 }: {
   env: AuthEnv
   database: BetterAuthOptions['database']
   /** Absent when this deployment can't send email. */
   sendCode?: SendCode
   runInBackground?: (task: Promise<unknown>) => void
+  /** Removes what the account stored elsewhere; if it fails, the account stays. */
+  beforeDeleteUser?: (userId: string) => Promise<void>
 }) {
   const google = credentials(env, 'google')
   const github = credentials(env, 'github')
@@ -75,7 +80,12 @@ export function authOptions({
     // Accounts join up only when both sides have a verified address. Microsoft
     // doesn't verify addresses for every tenant, so no provider is trusted blindly.
     account: { accountLinking: { enabled: true } },
-    user: { deleteUser: { enabled: true } },
+    user: {
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async ({ id }: { id: string }) => beforeDeleteUser?.(id),
+      },
+    },
     emailAndPassword: {
       enabled: Boolean(sendCode),
       requireEmailVerification: true,
