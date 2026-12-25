@@ -75,18 +75,6 @@ function withoutCharts(slide: Slide): Slide {
   return { ...slide, root: withoutChartNodes(slide.root) }
 }
 
-function nodeTransforms(nodes: readonly SceneNode[]) {
-  const transforms = new Map<string, SceneNode['transform']>()
-  const visit = (items: readonly SceneNode[]) => {
-    for (const node of items) {
-      transforms.set(node.id, node.transform)
-      if (node.type === 'group') visit(node.children)
-    }
-  }
-  visit(nodes)
-  return transforms
-}
-
 /** The slide after its entrances have settled and its exits have finished. */
 function exitedPose(slide: Slide): Slide {
   return poseSlide(settledPose(slide), exitDuration(slide), { clickTimes: [] }, 'exit')
@@ -431,34 +419,12 @@ export function Presenter({
         : null,
     [deck.format, measurement, slide, viewportWidth],
   )
-  const renderSlide = useMemo(() => {
-    if (!responsiveViewport) return slide
-    if (responsiveViewport.mode === 'authored')
-      return { ...slide, root: responsiveViewport.root }
-    const original = nodeTransforms(slide.root)
-    const resolved = nodeTransforms(responsiveViewport.root)
-    return {
-      ...slide,
-      root: responsiveViewport.root,
-      timeline: {
-        ...slide.timeline,
-        tracks: slide.timeline.tracks.map((track) => {
-          if (track.property !== 'x' && track.property !== 'y') return track
-          const before = original.get(track.targetNodeId)
-          const after = resolved.get(track.targetNodeId)
-          if (!before || !after) return track
-          const offset = after[track.property] - before[track.property]
-          return {
-            ...track,
-            keyframes: track.keyframes.map((keyframe) => ({
-              ...keyframe,
-              value: keyframe.value + offset,
-            })),
-          }
-        }),
-      },
-    }
-  }, [responsiveViewport, slide])
+  // Animated x and y are offsets from where a layer rests, so tracks play
+  // unchanged wherever a reflowed slide puts it.
+  const renderSlide = useMemo(
+    () => (responsiveViewport ? { ...slide, root: responsiveViewport.root } : slide),
+    [responsiveViewport, slide],
+  )
   useEffect(() => {
     presentRoot.current?.scrollTo({ top: 0, behavior: 'instant' })
   }, [index])

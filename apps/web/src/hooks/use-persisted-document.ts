@@ -20,6 +20,7 @@ import {
   requestPersistentStorage,
   trackPendingSave,
 } from '@/lib/persistence/presentation-storage'
+import { openDeck } from '@/lib/decks/open-deck'
 import { ensureDocumentFonts } from '@/lib/fonts/load-fonts'
 import { prepareBackup } from '@/lib/persistence/presentation-backup'
 import {
@@ -141,7 +142,7 @@ export function usePersistedDocument(
         return start(null, undefined, true)
       }
       try {
-        const loaded = await store.load(initial.id)
+        const loaded = await openDeck(store, initial.id)
         if (cancelled) return
         if (
           !loaded &&

@@ -77,7 +77,9 @@ pnpm cf:preview
 ```
 
 `pnpm cf:deploy` publishes to the account selected by `cf auth login` or
-`CLOUDFLARE_ACCOUNT_ID`; it does not run during build or type checks. Use `pnpm cf:build`
+`CLOUDFLARE_ACCOUNT_ID`; it does not run during build or type checks. If your login has
+more than one account, copy `apps/web/.env.example` to `apps/web/.env.production` and set
+the ID there. Use `pnpm cf:build`
 to validate the Cloudflare build without uploading it.
 
 [`apps/web/self-hosting/wrangler.jsonc`](apps/web/self-hosting/wrangler.jsonc) is provided as an alternative for
