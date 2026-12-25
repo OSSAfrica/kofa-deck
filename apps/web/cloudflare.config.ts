@@ -1,4 +1,9 @@
+import { existsSync } from 'node:fs'
+import { loadEnvFile } from 'node:process'
 import { bindings, defineConfig } from 'cf/config'
+
+// `cf` doesn't pass this file on to the config. Variables already set win.
+if (existsSync('.env.production')) loadEnvFile('.env.production')
 
 const {
   CLOUDFLARE_ACCOUNT_ID,
@@ -53,7 +58,7 @@ function accountBindings(isLocal: boolean) {
 }
 
 export default defineConfig({
-  // Set in the ignored `.env.production`; unset, `cf` uses the logged-in account.
+  // Unset, `cf` uses the logged-in account.
   accountId: CLOUDFLARE_ACCOUNT_ID,
   worker: ({ mode }) => ({
     name: 'kofa-deck',
