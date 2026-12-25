@@ -16,7 +16,7 @@
     "@kofa/engine": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "fake-indexeddb": "^6.2.9",
     "typescript": "^7.0.2"
   }
