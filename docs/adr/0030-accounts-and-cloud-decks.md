@@ -44,8 +44,14 @@ fully usable, offline and self-hosted, without either.
 
 ## Cloud decks
 
-- **Chosen per presentation.** "Save to account" in a deck's menu starts it. Everything
-  else stays on the device, and signing in alone uploads nothing.
+- **Chosen by the person.** "Save to account" in a deck's menu starts it for that deck.
+  Everything else stays on the device.
+- **Saving everything** is a setting, off at first, for one device or for the account.
+  For one device it lives in that browser; for the account it is `user.save_all`, so any
+  device they sign in on starts saving too. Turning it off stops new decks from being
+  added and leaves saved ones in the account. Untouched samples are left out. A deck
+  removed from the account stays out: each device that had it linked notices it is gone
+  and remembers, until someone saves it again by hand.
 - **The device copy is the one being edited.** Saves go to the browser first (ADR 0004),
   then to the account about five seconds after the last one. Offline work is unaffected.
 - **Storage.** D1 holds the owner, title, revision and list of images. R2 holds the

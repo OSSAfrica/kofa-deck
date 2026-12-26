@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react'
-import { emailOTPClient } from 'better-auth/client/plugins'
+import { emailOTPClient, inferAdditionalFields } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 import type { AccountFeatures } from './options.ts'
 
-export const authClient = createAuthClient({ plugins: [emailOTPClient()] })
+export const authClient = createAuthClient({
+  plugins: [
+    emailOTPClient(),
+    inferAdditionalFields({ user: { saveAll: { type: 'boolean', required: false } } }),
+  ],
+})
 
 let methods: Promise<AccountFeatures> | undefined
 

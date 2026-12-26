@@ -27,6 +27,7 @@ import {
 import { CloudError, createRemote } from '../../../src/lib/cloud/remote.ts'
 import {
   pushDeck,
+  saveEveryDeck,
   syncDeck,
   type CloudLink,
   type SyncContext,
@@ -38,7 +39,12 @@ const ORIGIN = 'https://kofa.test'
 function testDatabase() {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec('PRAGMA foreign_keys = ON')
-  for (const name of ['0000_accounts', '0001_cloud_decks', '0002_cloud_usage'])
+  for (const name of [
+    '0000_accounts',
+    '0001_cloud_decks',
+    '0002_cloud_usage',
+    '0004_save_all',
+  ])
     sqlite.exec(
       readFileSync(new URL(`../../../drizzle/${name}.sql`, import.meta.url), 'utf8'),
     )
@@ -139,6 +145,20 @@ function device(cloud: ReturnType<typeof testCloud>, userId = 'ama') {
     async sync(deckId: string, options: { create?: boolean; download?: boolean } = {}) {
       const remote = (await context.remote.list()).find((deck) => deck.id === deckId)
       return syncDeck(context, deckId, { remoteRevision: remote?.revision, ...options })
+    },
+    async saveAll(skip = (_: string) => false) {
+      const decks = await context.remote.list()
+      const failed: string[] = []
+      await saveEveryDeck(context, {
+        revisionOf: (id) => decks.find((deck) => deck.id === id)?.revision,
+        skip,
+        run: (id, work) =>
+          work().catch((error: unknown) => {
+            failed.push(id)
+            throw error
+          }),
+      })
+      return failed
     },
     push: (deckId: string, expected: number) => pushDeck(context, deckId, expected),
     async title(deckId: string) {
@@ -448,4 +468,47 @@ test('the site limit has a safe default', () => {
   assert.equal(siteBytesFrom('lots'), 9e9)
   assert.equal(siteBytesFrom('25'), 25e9)
   assert.equal(siteBytesFrom('0'), 0)
+})
+
+test('saving everything adds what is missing and leaves out what was skipped', async () => {
+  const cloud = testCloud()
+  const laptop = device(cloud)
+  for (const id of ['deck-1', 'deck-2', 'deck-3']) await newDeck(laptop, id)
+  await laptop.sync('deck-1', { create: true })
+  const before = laptop.linkMap.get('deck-1')
+  assert.deepEqual(await laptop.saveAll((id) => id === 'deck-3'), [])
+  assert.deepEqual((await laptop.remote.list()).map((deck) => deck.id).sort(), [
+    'deck-1',
+    'deck-2',
+  ])
+  assert.deepEqual(laptop.linkMap.get('deck-1'), before)
+})
+
+test('saving everything never takes a deck that belongs to another account', async () => {
+  const cloud = testCloud()
+  const [ama, kofi] = [device(cloud), device(cloud, 'kofi')]
+  await newDeck(kofi)
+  kofi.links.set('deck-1', { userId: 'ama', revision: 1, localRevision: 1 })
+  await kofi.saveAll()
+  assert.deepEqual(await kofi.remote.list(), [])
+  assert.deepEqual(await ama.remote.list(), [])
+})
+
+test('one deck that fails does not stop the rest, but a full site does', async () => {
+  const cloud = testCloud()
+  const laptop = device(cloud)
+  for (const id of ['deck-1', 'deck-2']) await newDeck(laptop, id)
+  // deck-1 loses its picture, so only that one can't be saved.
+  const { get } = laptop.assets
+  let missing = true
+  laptop.assets.get = async (id) => (missing ? ((missing = false), undefined) : get(id))
+  assert.deepEqual(await laptop.saveAll(), ['deck-1'])
+  assert.deepEqual(
+    (await laptop.remote.list()).map((deck) => deck.id),
+    ['deck-2'],
+  )
+
+  const small = device(testCloud({ siteBytes: 10 }))
+  for (const id of ['deck-1', 'deck-2']) await newDeck(small, id)
+  assert.deepEqual(await small.saveAll(), ['deck-1'])
 })

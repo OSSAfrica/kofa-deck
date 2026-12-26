@@ -68,6 +68,7 @@ import { cn } from '@/lib/utils'
 import { KofaLogo } from '@/components/brand/kofa-logo'
 import { AccountControl } from '@/components/account/account-control'
 import { AccountDecks } from '@/components/cloud/account-decks'
+import { CloudMark } from '@/components/cloud/cloud-mark'
 import { useCloudLibrary } from '@/components/cloud/use-cloud-library'
 import { ThemePicker } from '@/components/app/theme-picker'
 import {
@@ -168,6 +169,7 @@ export function DeckLibrary() {
       setProblem(failure)
     }
     await refresh()
+    void cloud.sync()
   }
 
   const open = (deckId: string) =>
@@ -857,11 +859,16 @@ function DeckCard({
                   {deck.title}
                 </button>
               )}
-              <p className="mt-0.5 truncate text-xs text-foreground-secondary">
-                {workspaceName} · {formatEdited(deck.savedAt)} · {slides}{' '}
-                {slides === 1 ? 'slide' : 'slides'}
-              </p>
-              {account === 'saved' ? <AccountBadge deckId={deck.id} /> : null}
+              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground-secondary">
+                <p className="truncate">
+                  {workspaceName} · {formatEdited(deck.savedAt)} · {slides}{' '}
+                  {slides === 1 ? 'slide' : 'slides'}
+                </p>
+                {account ? (
+                  <CloudMark deckId={deck.id} saved={account === 'saved'} />
+                ) : null}
+              </div>
+              {account ? <AccountProblem deckId={deck.id} /> : null}
             </div>
             <MenuTrigger
               aria-label={`More actions for ${deck.title}`}
@@ -997,23 +1004,11 @@ function DeckCard({
   )
 }
 
-/** Says a deck is also in the account, or why the account is behind. */
-function AccountBadge({ deckId }: { deckId: string }) {
+/** Why a deck isn't in the account yet, in words; the cloud covers the rest. */
+function AccountProblem({ deckId }: { deckId: string }) {
   const status = useCloudStore((state) => state.status[deckId])
-  return (
-    <p
-      className={cn(
-        'mt-1 text-xs',
-        status?.state === 'error' ? 'text-accent-text' : 'text-foreground-secondary',
-      )}
-    >
-      {status?.state === 'error'
-        ? cloudMessage(status.code)
-        : status
-          ? 'Sending to your account…'
-          : 'In your account'}
-    </p>
-  )
+  if (status?.state !== 'error') return null
+  return <p className="mt-1 text-xs text-accent-text">{cloudMessage(status.code)}</p>
 }
 
 /** The first slide as it looks once its entrances have played. */

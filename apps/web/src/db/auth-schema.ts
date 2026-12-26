@@ -17,6 +17,8 @@ export const user = sqliteTable('user', {
     .notNull()
     .default(false),
   image: text('image'),
+  /** Save every presentation, on every device they sign in on. */
+  saveAll: integer('save_all', { mode: 'boolean' }).default(false),
   createdAt: date('created_at').notNull().default(now),
   updatedAt: date('updated_at').notNull().default(now),
 })

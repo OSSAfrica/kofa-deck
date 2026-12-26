@@ -166,8 +166,8 @@ export function SettingsPage({ deckId }: { deckId?: string }) {
               <p className="mt-2 max-w-2xl text-sm leading-6 text-foreground-secondary">
                 Presentations and editor preferences are saved in this browser. They are
                 available offline on this device; use the presentation’s Share menu to
-                export a copy. If you’re signed in, you can also save chosen
-                presentations to your account from Home.
+                export a copy. If you’re signed in, you can also save presentations to
+                your account.
               </p>
             </div>
           </section>

@@ -28,6 +28,18 @@ const SHOWCASE_SEEDED_KEY = 'kofa/library/showcase-seeded-v1'
 export const CHRISTMAS_DECK_ID = christmasDeck.id
 const CHRISTMAS_SEEDED_KEY = 'kofa/library/christmas-seeded-v1'
 
+/** A sample exactly as Kofa added it, so nobody's own work. */
+export function isUntouchedSample(deck: {
+  document: PresentationDocument
+  revision: number
+}) {
+  const sample = [showcaseDeck, christmasDeck].find(({ id }) => id === deck.document.id)
+  return Boolean(
+    sample &&
+    (deck.revision === 1 || JSON.stringify(deck.document) === JSON.stringify(sample)),
+  )
+}
+
 /** First-run fallback for a new showcase deck; deleted samples stay deleted. */
 export function sampleDeckFor(
   deckId: string,

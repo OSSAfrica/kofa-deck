@@ -98,6 +98,9 @@ export function authOptions({
     // doesn't verify addresses for every tenant, so no provider is trusted blindly.
     account: { accountLinking: { enabled: true } },
     user: {
+      additionalFields: {
+        saveAll: { type: 'boolean' as const, required: false, defaultValue: false },
+      },
       deleteUser: {
         enabled: true,
         beforeDelete: async ({ id }: { id: string }) => beforeDeleteUser?.(id),
