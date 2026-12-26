@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { KofaLogo } from '@/components/brand/kofa-logo'
 import { Button } from '@/components/ui/button'
+import { CodeInput } from '@/components/ui/code-input'
 import { Input } from '@/components/ui/input'
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
 import { authClient, authErrorMessage, useSignInMethods } from '@/lib/auth/client'
@@ -34,6 +35,9 @@ const SUBMIT: Record<Step, string> = {
   confirm: 'Confirm',
   reset: 'Save password',
 }
+
+/** Refusals of the code itself, rather than of a password or a request to send one. */
+const CODE_REFUSED = ['INVALID_OTP', 'OTP_EXPIRED', 'TOO_MANY_ATTEMPTS']
 
 type Result = { error: { code?: string; status?: number } | null }
 
@@ -84,16 +88,24 @@ function SignInForm({ methods, failed }: { methods: SignInMethods; failed: boole
     failed ? 'That sign-in didn’t finish. Try again, or choose another way.' : null,
   )
   const [notice, setNotice] = useState<string | null>(null)
+  const [code, setCode] = useState('')
+  const [refused, setRefused] = useState(false)
+  /** Codes refused so far; the boxes react to each one. */
+  const [rejections, setRejections] = useState(0)
+  const form = useRef<HTMLFormElement>(null)
 
   const go = (next: Step) => {
     setProblem(null)
     setNotice(null)
+    setCode('')
+    setRefused(false)
     setStep(next)
   }
   /** Runs a request; reports a failure and returns whether it worked. */
   const attempt = async (request: Promise<Result>) => {
     setBusy(true)
     setProblem(null)
+    setRefused(false)
     setNotice(null)
     const { error } = await request.catch((): Result => ({ error: {} }))
     setBusy(false)
@@ -102,6 +114,10 @@ function SignInForm({ methods, failed }: { methods: SignInMethods; failed: boole
       return false
     }
     if (error) setProblem(authErrorMessage(error))
+    if (error?.code && CODE_REFUSED.includes(error.code)) {
+      setRefused(true)
+      setRejections((count) => count + 1)
+    }
     return !error
   }
   const home = () => void navigate({ to: '/' })
@@ -121,7 +137,7 @@ function SignInForm({ methods, failed }: { methods: SignInMethods; failed: boole
     const field = (name: string) => String(form.get(name) ?? '').trim()
     // Passwords are sent exactly as typed.
     const password = String(form.get('password') ?? '')
-    const otp = field('code').replace(/\s/g, '')
+    const otp = field('code')
     switch (step) {
       case 'email':
         if (await sendCode()) go('code')
@@ -196,6 +212,7 @@ function SignInForm({ methods, failed }: { methods: SignInMethods; failed: boole
       {methods.email && (
         <form
           key={step}
+          ref={form}
           onSubmit={(event) => void submit(event)}
           className="mt-6 space-y-4"
         >
@@ -211,13 +228,33 @@ function SignInForm({ methods, failed }: { methods: SignInMethods; failed: boole
             />
           )}
           {waiting && (
-            <Field
-              label="Six-digit code"
-              name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              autoFocus
-            />
+            <div>
+              <label
+                htmlFor="sign-in-code"
+                className="mb-1.5 block text-sm font-medium"
+              >
+                Six-digit code
+              </label>
+              <CodeInput
+                id="sign-in-code"
+                name="code"
+                value={code}
+                onChange={(next) => {
+                  setCode(next)
+                  setProblem(null)
+                  setRefused(false)
+                }}
+                // Choosing a new password still needs the field below.
+                onComplete={
+                  step === 'reset' ? undefined : () => form.current?.requestSubmit()
+                }
+                disabled={busy}
+                invalid={refused}
+                rejections={rejections}
+                aria-describedby={refused ? 'sign-in-problem' : undefined}
+                autoFocus
+              />
+            </div>
           )}
           {(step === 'password' || step === 'create' || step === 'reset') && (
             <Field
@@ -236,7 +273,11 @@ function SignInForm({ methods, failed }: { methods: SignInMethods; failed: boole
       )}
 
       <div aria-live="polite">
-        {problem && <p className="mt-4 text-sm text-destructive">{problem}</p>}
+        {problem && (
+          <p id="sign-in-problem" className="mt-4 text-sm text-destructive">
+            {problem}
+          </p>
+        )}
         {notice && <p className="mt-4 text-sm">{notice}</p>}
       </div>
 
@@ -260,7 +301,11 @@ function SignInForm({ methods, failed }: { methods: SignInMethods; failed: boole
               <TextButton
                 disabled={busy}
                 onClick={() =>
-                  void sendCode().then((sent) => sent && setNotice('New code sent.'))
+                  void sendCode().then((sent) => {
+                    if (!sent) return
+                    setCode('')
+                    setNotice('New code sent.')
+                  })
                 }
               >
                 Send a new code

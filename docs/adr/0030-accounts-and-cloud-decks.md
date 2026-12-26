@@ -24,7 +24,7 @@ fully usable, offline and self-hosted, without either.
   that address is verified on both sides. No provider is trusted blindly.
 - **Protection.** Codes are stored hashed, last 10 minutes and allow three tries.
   Attempts are limited per visitor address, in the database so that all Worker
-  instances share the count. Codes are also limited to 5 an hour per address and 300 a
+  instances share the count. Codes are also limited to 5 an hour per address and 5,000 a
   day for the site, to protect inboxes and the email bill. Password accounts must confirm their address first.
 - **Pages stay the same for everyone.** The session is read in the browser after a page
   loads, through `/api/`, which the service worker never caches. Cached pages (ADR 0006)

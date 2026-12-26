@@ -4,7 +4,6 @@ import { betterAuth } from 'better-auth'
 import { drizzle } from 'drizzle-orm/d1'
 import { deleteAccountFiles, type Bucket } from '../cloud/api.ts'
 import * as schema from '../../db/auth-schema.ts'
-import { codeEmail } from './code-email.ts'
 import { takeEmailCode } from './email-limits.ts'
 import {
   authOptions,
@@ -38,10 +37,12 @@ function codeSender(): SendCode | undefined {
   const { EMAIL, EMAIL_FROM } = env
   if (EMAIL && EMAIL_FROM)
     return async ({ email, code, purpose }) => {
+      // Loaded when needed, so other requests don't pay for the email design.
+      const { codeEmail } = await import('../../emails/code-email.tsx')
       await EMAIL.send({
         from: { email: EMAIL_FROM, name: 'Kofa Deck' },
         to: email,
-        ...codeEmail(code, purpose),
+        ...(await codeEmail(code, purpose, env.BETTER_AUTH_URL ?? '')),
       })
     }
   // Local development: read the code in the terminal instead of an inbox.

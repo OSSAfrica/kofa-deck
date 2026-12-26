@@ -239,6 +239,31 @@ a:focus-visible {
   transition-duration: var(--duration-pop-exit);
 }
 
+/* A typed digit settles into its box; the caret stands in for the real one. */
+.kd-digit {
+  animation: kd-digit 160ms var(--ease-out);
+}
+.kd-caret {
+  animation: kd-caret 1.1s steps(1) infinite;
+}
+@keyframes kd-digit {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.88);
+  }
+}
+@keyframes kd-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kd-digit,
+  .kd-caret {
+    animation: none;
+  }
+}
+
 /* Dialogs aren't anchored to a control, so they scale from their centre. */
 .kd-dialog {
   transition:

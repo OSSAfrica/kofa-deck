@@ -4,7 +4,11 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { betterAuth } from 'better-auth'
 import { drizzle } from 'drizzle-orm/d1'
-import { EMAIL_LIMITS, takeEmailCode } from '../../../src/lib/auth/email-limits.ts'
+import {
+  EMAIL_LIMITS,
+  takeEmailCode,
+  type CodeRefusal,
+} from '../../../src/lib/auth/email-limits.ts'
 import { authOptions } from '../../../src/lib/auth/options.ts'
 
 const HOUR = 60 * 60 * 1000
@@ -39,11 +43,11 @@ test('an address gets a few codes an hour, however it is typed', async () => {
   for (let sent = 0; sent < EMAIL_LIMITS.perAddressPerHour; sent++)
     assert.equal(
       await takeEmailCode(db, sent % 2 ? 'Ama@x.test ' : 'ama@x.test', NOW),
-      true,
+      undefined,
     )
-  assert.equal(await takeEmailCode(db, 'ama@x.test', NOW), false)
-  assert.equal(await takeEmailCode(db, 'kofi@x.test', NOW), true)
-  assert.equal(await takeEmailCode(db, 'ama@x.test', NOW + HOUR), true)
+  assert.equal(await takeEmailCode(db, 'ama@x.test', NOW), 'TOO_MANY_CODES')
+  assert.equal(await takeEmailCode(db, 'kofi@x.test', NOW), undefined)
+  assert.equal(await takeEmailCode(db, 'ama@x.test', NOW + HOUR), undefined)
   const keys = sqlite.prepare('select key from email_count').all()
   assert.ok(!JSON.stringify(keys).includes('x.test'), 'addresses are not stored')
 })
@@ -55,8 +59,8 @@ test('the site stops at its daily limit and starts again the next day', async ()
       takeEmailCode(db, `person${person}@x.test`, NOW),
     ),
   )
-  assert.equal(results.filter(Boolean).length, EMAIL_LIMITS.perSitePerDay)
-  assert.equal(await takeEmailCode(db, 'late@x.test', NOW + 24 * HOUR), true)
+  assert.deepEqual(results.filter(Boolean), Array(5).fill('TOO_MANY_CODES_TODAY'))
+  assert.equal(await takeEmailCode(db, 'late@x.test', NOW + 24 * HOUR), undefined)
   const { rows } = sqlite.prepare('select count(*) as rows from email_count').get() as {
     rows: number
   }
@@ -65,13 +69,13 @@ test('the site stops at its daily limit and starts again the next day', async ()
 
 test('a refused request sends nothing and says why', async () => {
   const sent: string[] = []
-  let allowed = true
+  let refusal: CodeRefusal | undefined
   const auth = betterAuth({
     ...authOptions({
       env: { BETTER_AUTH_URL: 'https://kofa.test', BETTER_AUTH_SECRET: 'x'.repeat(32) },
       database: undefined,
       sendCode: async ({ email }) => void sent.push(email),
-      takeCode: async () => allowed,
+      takeCode: async () => refusal,
     }),
     rateLimit: { enabled: false },
   })
@@ -87,7 +91,7 @@ test('a refused request sends nothing and says why', async () => {
   const code = { email, type: 'sign-in' }
   assert.equal((await post('/email-otp/send-verification-otp', code)).status, 200)
   assert.deepEqual(sent, [email])
-  allowed = false
+  refusal = 'TOO_MANY_CODES_TODAY'
   for (const [path, body] of [
     ['/email-otp/send-verification-otp', code],
     ['/email-otp/request-password-reset', { email }],
@@ -95,7 +99,7 @@ test('a refused request sends nothing and says why', async () => {
   ] as const) {
     const refused = await post(path, body)
     assert.equal(refused.status, 429, path)
-    assert.equal((await refused.json()).code, 'TOO_MANY_CODES', path)
+    assert.equal((await refused.json()).code, refusal, path)
   }
   assert.deepEqual(sent, [email])
 })
