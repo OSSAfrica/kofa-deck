@@ -1,6 +1,7 @@
 import type { BetterAuthOptions } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { emailOTP } from 'better-auth/plugins'
+import type { CodeRefusal } from './email-limits.ts'
 
 /** What a deployment can set. Anything missing turns that sign-in method off. */
 export type AuthEnv = {
@@ -74,8 +75,8 @@ export function authOptions({
   database: BetterAuthOptions['database']
   /** Absent when this deployment can't send email. */
   sendCode?: SendCode
-  /** Counts a code about to be sent; false when too many have been. */
-  takeCode?: (email: string) => Promise<boolean>
+  /** Counts a code about to be sent, or says why it can't be. */
+  takeCode?: (email: string) => Promise<CodeRefusal | undefined>
   runInBackground?: (task: Promise<unknown>) => void
   /** Removes what the account stored elsewhere; if it fails, the account stays. */
   beforeDeleteUser?: (userId: string) => Promise<void>
@@ -134,8 +135,9 @@ export function authOptions({
       // Before the request runs, so a refused one doesn't replace a working code.
       before: createAuthMiddleware(async ({ path, body }) => {
         if (!takeCode || !SENDS_CODE.includes(path)) return
-        if (typeof body?.email === 'string' && !(await takeCode(body.email)))
-          throw new APIError('TOO_MANY_REQUESTS', { code: 'TOO_MANY_CODES' })
+        if (typeof body?.email !== 'string') return
+        const refusal = await takeCode(body.email)
+        if (refusal) throw new APIError('TOO_MANY_REQUESTS', { code: refusal })
       }),
     },
     advanced: {

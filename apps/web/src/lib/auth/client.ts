@@ -60,12 +60,14 @@ const MESSAGES: Record<string, string> = {
   TOO_MANY_ATTEMPTS: 'Too many tries with that code. Ask for a new one.',
   TOO_MANY_CODES:
     'We can’t send another code right now. Use the last one, or try again in an hour.',
+  TOO_MANY_CODES_TODAY:
+    'Kofa can’t email any more codes today. Try again tomorrow, or sign in another way.',
   PASSWORD_TOO_SHORT: 'Use at least 10 characters for your password.',
   PASSWORD_COMPROMISED: 'That password is known from a data breach. Choose another.',
 }
 
 export function authErrorMessage(error: { code?: string; status?: number }) {
-  if (error.code === 'TOO_MANY_CODES') return MESSAGES.TOO_MANY_CODES!
+  if (error.code?.startsWith('TOO_MANY_CODES')) return MESSAGES[error.code]!
   if (error.status === 429) return 'Too many tries. Wait a minute, then try again.'
   return (
     (error.code && MESSAGES[error.code]) ||

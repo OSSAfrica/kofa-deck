@@ -9,7 +9,10 @@ const DAY = 24 * HOUR
  * Codes sent, beyond the limits per visitor (ADR 0030). The first stops anyone
  * from flooding someone else's inbox; the second caps what a day can cost.
  */
-export const EMAIL_LIMITS = { perAddressPerHour: 5, perSitePerDay: 300 }
+export const EMAIL_LIMITS = { perAddressPerHour: 5, perSitePerDay: 5000 }
+
+/** Why a code wasn't sent; the sign-in page has a message for each. */
+export type CodeRefusal = 'TOO_MANY_CODES' | 'TOO_MANY_CODES_TODAY'
 
 async function hashed(email: string) {
   const bytes = new TextEncoder().encode(email.trim().toLowerCase())
@@ -17,12 +20,12 @@ async function hashed(email: string) {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-/** Counts one more code to this address; false when a limit is reached. */
+/** Counts one more code to this address, or says which limit is reached. */
 export async function takeEmailCode(
   db: DrizzleD1Database,
   email: string,
   now = Date.now(),
-): Promise<boolean> {
+): Promise<CodeRefusal | undefined> {
   // One statement each, so requests at the same moment can't both take the last.
   const take = async (key: string, period: number, max: number) => {
     const start = now - (now % period)
@@ -38,8 +41,9 @@ export async function takeEmailCode(
     return rows.length > 0
   }
   await db.delete(emailCount).where(lt(emailCount.expiresAt, now))
-  return (
-    (await take(await hashed(email), HOUR, EMAIL_LIMITS.perAddressPerHour)) &&
-    (await take('site', DAY, EMAIL_LIMITS.perSitePerDay))
-  )
+  if (!(await take(await hashed(email), HOUR, EMAIL_LIMITS.perAddressPerHour)))
+    return 'TOO_MANY_CODES'
+  if (!(await take('site', DAY, EMAIL_LIMITS.perSitePerDay)))
+    return 'TOO_MANY_CODES_TODAY'
+  return undefined
 }
