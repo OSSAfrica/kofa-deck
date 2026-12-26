@@ -1,4 +1,5 @@
 import type { BetterAuthOptions } from 'better-auth'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { emailOTP } from 'better-auth/plugins'
 
 /** What a deployment can set. Anything missing turns that sign-in method off. */
@@ -32,6 +33,14 @@ export type SendCode = (message: {
   purpose: CodePurpose
 }) => Promise<void>
 
+/** The requests that make the server email a code. */
+const SENDS_CODE = [
+  '/sign-up/email',
+  '/email-otp/send-verification-otp',
+  '/email-otp/request-password-reset',
+  '/forget-password/email-otp',
+]
+
 function credentials(env: AuthEnv, provider: SocialProvider) {
   const prefix = provider.toUpperCase() as Uppercase<SocialProvider>
   const clientId = env[`${prefix}_CLIENT_ID`]
@@ -57,6 +66,7 @@ export function authOptions({
   env,
   database,
   sendCode,
+  takeCode,
   runInBackground,
   beforeDeleteUser,
 }: {
@@ -64,6 +74,8 @@ export function authOptions({
   database: BetterAuthOptions['database']
   /** Absent when this deployment can't send email. */
   sendCode?: SendCode
+  /** Counts a code about to be sent; false when too many have been. */
+  takeCode?: (email: string) => Promise<boolean>
   runInBackground?: (task: Promise<unknown>) => void
   /** Removes what the account stored elsewhere; if it fails, the account stays. */
   beforeDeleteUser?: (userId: string) => Promise<void>
@@ -117,6 +129,14 @@ export function authOptions({
         '/sign-in/email-otp': { window: 60, max: 5 },
         '/email-otp/*': { window: 60, max: 5 },
       },
+    },
+    hooks: {
+      // Before the request runs, so a refused one doesn't replace a working code.
+      before: createAuthMiddleware(async ({ path, body }) => {
+        if (!takeCode || !SENDS_CODE.includes(path)) return
+        if (typeof body?.email === 'string' && !(await takeCode(body.email)))
+          throw new APIError('TOO_MANY_REQUESTS', { code: 'TOO_MANY_CODES' })
+      }),
     },
     advanced: {
       // Cloudflare sets this itself, so visitors can't choose their own address.
