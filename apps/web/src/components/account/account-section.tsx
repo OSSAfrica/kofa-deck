@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   AlertDialog,
@@ -8,9 +8,12 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from '@ui-sdk/react/alert-dialog'
+import { AccountAvatar } from '@/components/account/account-avatar'
 import { Button } from '@/components/ui/button'
+import { TextButton } from '@/components/ui/text-button'
 import { forgetAccount } from '@/lib/cloud/cloud-store'
 import { authClient, useSignInMethods } from '@/lib/auth/client'
+import { isOwnPicture, pictureFrom } from '@/lib/auth/picture'
 
 /** Settings → Account. Absent on deployments without accounts. */
 export function AccountSection() {
@@ -23,7 +26,8 @@ export function AccountSection() {
           Account
         </h2>
         <p className="mt-1 text-sm text-foreground-secondary">
-          Optional. Only presentations you choose to save to your account are uploaded.
+          Optional. Only presentations you save to your account, and a picture if you
+          add one, are uploaded.
         </p>
       </div>
       <div className="rounded-xl border border-border bg-surface p-5">
@@ -38,6 +42,7 @@ function AccountDetails() {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
   if (isPending) return <p className="text-sm text-foreground-secondary">Loading…</p>
   if (!data)
     return (
@@ -56,6 +61,19 @@ function AccountDetails() {
     setBusy(false)
     if (error) setProblem('You couldn’t be signed out. Try again.')
   }
+  const savePicture = async (image: string | null) => {
+    const { error } = await authClient.updateUser({ image })
+    if (error) setProblem('Your picture couldn’t be saved. Try again.')
+  }
+  const changePicture = async (file: File | undefined) => {
+    setBusy(true)
+    setProblem(null)
+    const image = file ? await pictureFrom(file).catch(() => undefined) : null
+    if (image === undefined)
+      setProblem('That file can’t be used. Choose a photo or image.')
+    else await savePicture(image)
+    setBusy(false)
+  }
   const remove = async () => {
     setBusy(true)
     setProblem(null)
@@ -69,18 +87,47 @@ function AccountDetails() {
       )
   }
 
+  const ownPicture = isOwnPicture(data.user.image)
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">
-            {data.user.name || data.user.email}
-          </p>
-          {data.user.name && (
-            <p className="mt-1 truncate text-sm text-foreground-secondary">
-              {data.user.email}
+        <div className="flex min-w-0 items-center gap-4">
+          <AccountAvatar user={data.user} size={56} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">
+              {data.user.name || data.user.email}
             </p>
-          )}
+            {data.user.name && (
+              <p className="mt-1 truncate text-sm text-foreground-secondary">
+                {data.user.email}
+              </p>
+            )}
+            <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
+              <TextButton disabled={busy} onClick={() => picker.current?.click()}>
+                {ownPicture ? 'Change picture' : 'Use your own picture'}
+              </TextButton>
+              {ownPicture && (
+                <TextButton
+                  disabled={busy}
+                  onClick={() => void changePicture(undefined)}
+                >
+                  Remove picture
+                </TextButton>
+              )}
+            </div>
+            <input
+              ref={picker}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0]
+                // Cleared so the same file can be chosen again.
+                event.currentTarget.value = ''
+                if (file) void changePicture(file)
+              }}
+            />
+          </div>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" disabled={busy} onClick={() => void signOut()}>

@@ -102,6 +102,9 @@ importers:
       '@uidotdev/usehooks':
         specifier: ^2.4.1
         version: 2.4.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@winkfold/avatars':
+        specifier: 2.7.0
+        version: 2.7.0(react@19.3.1)
       better-auth:
         specifier: ^1.7.30
         version: 1.7.30(@tanstack/react-start@1.170.1(@types/react@19.3.4)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.5.1)(rollup@4.70.2)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261216.1)(kysely@0.29.10))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2317,6 +2320,15 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       vite: ^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
+
+  '@winkfold/avatars@2.7.0':
+    resolution: {integrity: sha512-6jk+aGX8xLQhDb3/603lXZQSJ7PZC+gUl6YeKKlmPpyOAxR4LdLNZ6UwSs/S80YlUamCggL7gEW3d9oi2WFvYA==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      react: '>=18.0.0'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   accepts@1.3.9:
     resolution: {integrity: sha512-rE953YTErUDjIGLSJLf0OXT8AsdAFY8mI6ghNtJxWLNz5LqNYWCIJ8QfIZlDQI+QtmVUOGB59UrxMVdZ1Kni9Q==}
@@ -5251,6 +5263,10 @@ snapshots:
       vite: 8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
     transitivePeerDependencies:
       - supports-color
+
+  '@winkfold/avatars@2.7.0(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
 
   accepts@1.3.9:
     dependencies:
