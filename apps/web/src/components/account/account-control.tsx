@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { AccountAvatar } from '@/components/account/account-avatar'
 import { Button } from '@/components/ui/button'
 import { authClient, useSignInMethods } from '@/lib/auth/client'
 
@@ -24,9 +25,9 @@ function SessionControl() {
       hash="account"
       aria-label={`Account: ${label}`}
       title={label}
-      className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      {label.trim().charAt(0).toUpperCase()}
+      <AccountAvatar user={data.user} size={36} />
     </Link>
   )
 }

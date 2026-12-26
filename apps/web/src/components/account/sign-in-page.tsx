@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { CodeInput } from '@/components/ui/code-input'
 import { Input } from '@/components/ui/input'
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton'
+import { TextButton } from '@/components/ui/text-button'
 import { authClient, authErrorMessage, useSignInMethods } from '@/lib/auth/client'
 import type { SignInMethods, SocialProvider } from '@/lib/auth/options'
 
@@ -352,15 +353,5 @@ function Field({
         </p>
       )}
     </div>
-  )
-}
-
-function TextButton(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type="button"
-      className="min-h-9 rounded text-foreground-muted underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-      {...props}
-    />
   )
 }

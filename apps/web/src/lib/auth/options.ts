@@ -2,6 +2,7 @@ import type { BetterAuthOptions } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { emailOTP } from 'better-auth/plugins'
 import type { CodeRefusal } from './email-limits.ts'
+import { isOwnPicture } from './picture.ts'
 
 /** What a deployment can set. Anything missing turns that sign-in method off. */
 export type AuthEnv = {
@@ -33,6 +34,9 @@ export type SendCode = (message: {
   code: string
   purpose: CodePurpose
 }) => Promise<void>
+
+/** The requests in which a person can send their own picture. */
+const SETS_PICTURE = ['/sign-up/email', '/update-user']
 
 /** The requests that make the server email a code. */
 const SENDS_CODE = [
@@ -134,6 +138,9 @@ export function authOptions({
     hooks: {
       // Before the request runs, so a refused one doesn't replace a working code.
       before: createAuthMiddleware(async ({ path, body }) => {
+        const image: unknown = body?.image
+        if (SETS_PICTURE.includes(path) && image != null && !isOwnPicture(image))
+          throw new APIError('BAD_REQUEST', { code: 'INVALID_PICTURE' })
         if (!takeCode || !SENDS_CODE.includes(path)) return
         if (typeof body?.email !== 'string') return
         const refusal = await takeCode(body.email)
