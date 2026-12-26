@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { deleteAccountFiles, type Bucket } from '../cloud/api.ts'
 import * as schema from '../../db/auth-schema.ts'
 import { codeEmail } from './code-email.ts'
+import { takeEmailCode } from './email-limits.ts'
 import {
   authOptions,
   signInMethods,
@@ -62,6 +63,7 @@ function createAuth(database: NonNullable<Env['DB']>) {
       // D1 has no interactive transactions, so the adapter's stay off.
       database: drizzleAdapter(drizzle(database), { provider: 'sqlite', schema }),
       sendCode: codeSender(),
+      takeCode: (email) => takeEmailCode(drizzle(database), email),
       runInBackground: waitUntil,
       beforeDeleteUser: async (userId) => {
         if (env.FILES) await deleteAccountFiles(env.FILES, userId)

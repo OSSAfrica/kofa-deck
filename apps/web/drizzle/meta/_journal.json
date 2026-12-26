@@ -22,6 +22,13 @@
       "when": 1798222860611,
       "tag": "0002_cloud_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798289350009,
+      "tag": "0003_email_limits",
+      "breakpoints": true
     }
   ]
 }

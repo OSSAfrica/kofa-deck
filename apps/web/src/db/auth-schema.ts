@@ -79,3 +79,10 @@ export const rateLimit = sqliteTable('rate_limit', {
   count: integer('count').notNull(),
   lastRequest: integer('last_request').notNull(),
 })
+
+/** Codes sent per address each hour and per site each day; addresses are hashed. */
+export const emailCount = sqliteTable('email_count', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+})
