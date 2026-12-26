@@ -15,6 +15,7 @@ import {
   type Size,
   type Viewport,
 } from '@/lib/canvas/zoom'
+import { popupContainer } from '@/lib/popup-container'
 import { Shortcut } from '@/components/ui/shortcut'
 
 const FIT = 'Mod+0'
@@ -67,7 +68,10 @@ export function CanvasZoomControl({
         {Math.round(viewport.zoom * 100)}%
         <ChevronRight size={11} weight="Outline" className="rotate-90" aria-hidden />
       </MenuTrigger>
-      <MenuContent className="kd-pop z-50 min-w-48 rounded-md border border-border bg-surface p-1 shadow-lg outline-none">
+      <MenuContent
+        container={popupContainer()}
+        className="kd-pop z-50 min-w-48 rounded-md border border-border bg-surface p-1 shadow-lg outline-none"
+      >
         <MenuItem value="fit" className={MENU_ITEM}>
           Fit slide
           <Shortcut hotkey={FIT} />
