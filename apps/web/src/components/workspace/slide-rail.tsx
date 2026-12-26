@@ -27,6 +27,7 @@ import {
 import type { PresentationDocument, Size } from '@kofa/engine'
 import { SvgScene } from '@/components/editor/svg-scene'
 import { SvgFillRect } from '@/lib/fills'
+import { popupContainer } from '@/lib/popup-container'
 import { Button } from '@/components/ui/button'
 import { SlideOrderItem, SlideOrderRoot } from './slide-order-behavior'
 import { InlineSlideTitle } from './inline-slide-title'
@@ -192,7 +193,10 @@ export const SlideRail = memo(function SlideRail({
             })
           }
         </SlideOrderRoot>
-        <MenuContent<SlideMenuPayload> className="kd-pop z-50 min-w-52 rounded-lg border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg">
+        <MenuContent<SlideMenuPayload>
+          container={popupContainer()}
+          className="kd-pop z-50 min-w-52 rounded-lg border border-border bg-surface p-1.5 text-sm text-foreground shadow-lg"
+        >
           {(state) => (
             <>
               <MenuItem

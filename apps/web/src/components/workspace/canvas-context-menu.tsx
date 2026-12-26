@@ -13,6 +13,7 @@ import {
 import { MenuContent, MenuItem, MenuItemIcon, MenuSeparator } from '@ui-sdk/react/menu'
 import type { HotkeyChord } from '@tanstack/react-hotkeys'
 import { Shortcut } from '@/components/ui/shortcut'
+import { popupContainer } from '@/lib/popup-container'
 import { cn } from '@/lib/utils'
 import { ARRANGE_ACTIONS, type ArrangePosition } from './panels/shape-panel'
 
@@ -61,7 +62,10 @@ export function CanvasContextMenu({
 }) {
   const many = selectionCount > 1
   return (
-    <MenuContent className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+    <MenuContent
+      container={popupContainer()}
+      className="kd-pop z-50 min-w-52 overflow-hidden rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none"
+    >
       {selectionCount === 0 ? (
         <>
           <Item value="paste" icon={ClipboardText} shortcut="Mod+V">

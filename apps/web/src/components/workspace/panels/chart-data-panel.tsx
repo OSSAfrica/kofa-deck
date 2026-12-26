@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/select'
 import { ColorPicker } from '@/components/ui/color-picker'
 import { CATEGORY_COLORS } from '@/lib/charts/chart-definition'
+import { popupContainer } from '@/lib/popup-container'
 import { useBottomDock } from '@/hooks/use-bottom-dock'
 
 const FORMATS: { value: ChartValueFormat; label: string }[] = [
@@ -192,6 +193,7 @@ export function ChartDataPanel({
                       }
                     />
                     <ColorPicker
+                      container={popupContainer()}
                       compact
                       label={`${series.name} color`}
                       value={series.color}
@@ -268,6 +270,7 @@ export function ChartDataPanel({
                   <div className="flex items-center gap-1">
                     {node.chartType === 'pie' || node.chartType === 'donut' ? (
                       <ColorPicker
+                        container={popupContainer()}
                         compact
                         label={`${category} slice color`}
                         value={

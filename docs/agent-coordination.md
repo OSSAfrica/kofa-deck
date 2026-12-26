@@ -33,6 +33,13 @@ This repository is shared by Codex and Claude Code. Read this note before editin
 
 ## Recently completed
 
+### Popups over resize handles, and Enter in search — Claude Code
+
+- Status: Complete
+- Files: new `apps/web/src/lib/popup-container.ts`, `apps/web/src/components/ui/color-picker.tsx`, `apps/web/src/components/workspace/{canvas-context-menu,canvas-zoom,command-palette,slide-rail,table-strips}.tsx`, `apps/web/src/components/workspace/panels/chart-data-panel.tsx`, this note
+- Result: Popups that open inside the workspace's `Resizable` groups render into the body, because a resize handle takes presses near its line from anything inside its group. Give any new popup in the slide rail, canvas or bottom docks `container={popupContainer()}`. Search highlights the best match once there is a query, so Enter runs it.
+- Verification: Web TypeScript, formatting, production build and all 348 tests pass. Compared with the live site in Chrome.
+
 ### Tab-separated spreadsheet import for charts — Codex
 
 - Status: Complete

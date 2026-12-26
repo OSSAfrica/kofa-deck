@@ -36,6 +36,7 @@ export function ColorPicker({
   disabled = false,
   onFocus,
   compact = false,
+  container,
 }: {
   label: string
   value: string
@@ -45,6 +46,8 @@ export function ColorPicker({
   onFocus?: () => void
   /** Only the swatch: for tight rows. The hex field is still in the popover. */
   compact?: boolean
+  /** Where the popover renders, when it can't be in place. */
+  container?: Element
 }) {
   return (
     <ColorPickerRoot
@@ -68,6 +71,7 @@ export function ColorPicker({
             <ColorPickerSwatch className="size-6 rounded-sm border border-black/10 bg-(--color-picker-color)" />
           </PopoverTrigger>
           <PopoverContent
+            container={container}
             side="bottom"
             align="start"
             sideOffset={8}

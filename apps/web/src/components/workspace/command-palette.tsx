@@ -248,7 +248,8 @@ export function CommandPalette({
           query={query}
           onQueryChange={setQuery}
           onAction={runAction}
-          autoHighlight={false}
+          // Enter runs the best match once there's a search; nothing is picked before that.
+          autoHighlight={query.trim() !== ''}
           className="flex min-h-0 flex-col"
         >
           <div className="mb-1 flex h-12 shrink-0 items-center gap-2.5 rounded-xl border-2 border-ring bg-background px-3.5 focus-within:ring-2 focus-within:ring-ring/20">

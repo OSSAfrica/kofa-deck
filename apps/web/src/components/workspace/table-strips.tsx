@@ -8,6 +8,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from '@ui-sdk/react/menu'
+import { popupContainer } from '@/lib/popup-container'
 import { cn } from '@/lib/utils'
 
 export type TableStripAction =
@@ -115,7 +116,10 @@ export function TableStrips({
           >
             {tableColumnLabel(index)}
           </MenuTrigger>
-          <MenuContent className="kd-pop z-50 min-w-48 rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+          <MenuContent
+            container={popupContainer()}
+            className="kd-pop z-50 min-w-48 rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none"
+          >
             <MenuItem
               value="before"
               disabled={columns >= TABLE_LIMITS.maxColumns}
@@ -168,7 +172,10 @@ export function TableStrips({
           >
             {index + 1}
           </MenuTrigger>
-          <MenuContent className="kd-pop z-50 min-w-48 rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none">
+          <MenuContent
+            container={popupContainer()}
+            className="kd-pop z-50 min-w-48 rounded-lg border border-border bg-surface p-1 text-foreground shadow-[0_8px_30px_rgba(40,41,37,0.12)] outline-none"
+          >
             <MenuItem
               value="before"
               disabled={rows >= TABLE_LIMITS.maxRows}
