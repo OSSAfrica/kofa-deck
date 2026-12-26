@@ -146,3 +146,44 @@ export async function syncDeck(
     changedHere ? local.document : undefined,
   )
 }
+
+/** Problems that every other presentation would run into as well. */
+const STOPS = ['offline', 'signed-out', 'other-account', 'site-full', 'too-many-decks']
+
+/**
+ * Saves every deck on this device that isn't in an account yet. A deck that
+ * fails doesn't stop the rest, unless they would all fail.
+ */
+export async function saveEveryDeck(
+  context: SyncContext,
+  options: {
+    revisionOf: (deckId: string) => number | undefined
+    /** Left out by choice, or not worth saving. */
+    skip: (
+      deckId: string,
+      local: { document: PresentationDocument; revision: number },
+    ) => boolean
+    /** Runs one save; the browser locks the deck and shows its progress here. */
+    run?: (deckId: string, work: () => Promise<void>) => Promise<void>
+  },
+): Promise<void> {
+  const { store, links } = context
+  const { run = (_, work) => work() } = options
+  for (const deckId of await store.list()) {
+    if (links.get(deckId)) continue
+    const local = await store.load(deckId).catch(() => undefined)
+    if (!local || options.skip(deckId, local)) continue
+    try {
+      await run(deckId, async () => {
+        // Another tab may have saved it while this one waited.
+        if (links.get(deckId)) return
+        await syncDeck(context, deckId, {
+          remoteRevision: options.revisionOf(deckId),
+          create: true,
+        })
+      })
+    } catch (error) {
+      if (error instanceof CloudError && STOPS.includes(error.code)) return
+    }
+  }
+}

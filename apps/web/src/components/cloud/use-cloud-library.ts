@@ -3,6 +3,7 @@ import { authClient, useSignInMethods } from '@/lib/auth/client'
 import {
   cloudErrorMessage,
   loadCloudLinks,
+  noteAccount,
   syncAccount,
   useCloudStore,
 } from '@/lib/cloud/cloud-store'
@@ -23,9 +24,11 @@ export type CloudLibrary = {
 /** The signed-in person's saved presentations, for Home. */
 export function useCloudLibrary(onLibraryChanged: () => Promise<void>): CloudLibrary {
   const methods = useSignInMethods()
-  const { data } = authClient.useSession()
+  const { data, isPending, error } = authClient.useSession()
   const available = methods.state === 'ready' && methods.methods.cloud
   const userId = available ? data?.user.id : undefined
+  const saveAll = Boolean(data?.user.saveAll)
+  const signedOut = !data && !isPending && !error
   const links = useCloudStore((state) => state.links)
   const [decks, setDecks] = useState<RemoteDeck[]>([])
   const [problem, setProblem] = useState<string | null>(null)
@@ -46,6 +49,9 @@ export function useCloudLibrary(onLibraryChanged: () => Promise<void>): CloudLib
 
   useEffect(() => {
     loadCloudLinks()
+    // Offline, the last known answer stays.
+    if (userId) noteAccount({ id: userId, saveAll })
+    else if (signedOut) noteAccount(null)
     if (!userId) return setDecks([])
     void sync()
     const onFocus = () => {
@@ -53,7 +59,7 @@ export function useCloudLibrary(onLibraryChanged: () => Promise<void>): CloudLib
     }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [userId, sync])
+  }, [userId, saveAll, signedOut, sync])
 
   const isLinked = (deckId: string) =>
     Boolean(userId) && links[deckId]?.userId === userId

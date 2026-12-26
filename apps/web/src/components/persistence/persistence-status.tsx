@@ -3,18 +3,18 @@ import { WorkspaceSkeleton } from '@/components/workspace/workspace-skeleton'
 import { useNetworkState, useVisibilityChange } from '@uidotdev/usehooks'
 import {
   AlertTriangle,
+  CheckCircle,
   Clock,
   CloseCircle,
-  CloudCheck,
-  CloudCross,
   WifiOff,
-  CloudUpload,
+  Floppy,
   InfoCircle,
 } from 'reicon-react'
+import { CloudMark } from '@/components/cloud/cloud-mark'
 import { Button } from '@/components/ui/button'
 import type { PersistedDocument } from '@/hooks/use-persisted-document'
 import type { SaveState } from '@/lib/persistence/autosave'
-import { cloudMessage, useCloudStore } from '@/lib/cloud/cloud-store'
+import { useCloudStore } from '@/lib/cloud/cloud-store'
 import { cn } from '@/lib/utils'
 
 type ReadyPersistence = Extract<PersistedDocument, { phase: 'ready' }>
@@ -69,14 +69,15 @@ function SaveIndicator({
     previousStatusKey.current = statusKey
   }, [statusKey])
   const now = useNow(state.kind === 'saved' && state.savedAt ? 30_000 : null)
+  // No clouds here: those are for the account.
   const Icon =
     state.kind === 'saved'
-      ? CloudCheck
+      ? CheckCircle
       : state.kind === 'saving'
-        ? CloudUpload
+        ? Floppy
         : state.kind === 'pending'
           ? Clock
-          : CloudCross
+          : CloseCircle
   const attention = state.kind === 'conflict' || state.kind === 'error'
   const label =
     state.kind === 'saved' && state.savedAt
@@ -120,23 +121,16 @@ function SaveIndicator({
   )
 }
 
-/** Whether a deck saved to an account is up to date there. Nothing for other decks. */
+/** Whether a deck is up to date in the account. Nothing for decks that aren't meant to be. */
 function AccountIndicator({ deckId }: { deckId: string }) {
   const linked = useCloudStore((state) => Boolean(state.links[deckId]))
-  const status = useCloudStore((state) => state.status[deckId])
-  if (!linked) return null
-  const failed = status?.state === 'error'
   return (
-    <span
-      title={failed ? cloudMessage(status.code) : undefined}
-      className={cn(
-        'pointer-events-auto border-l border-border pl-1.5',
-        failed && 'text-accent-text',
-      )}
-    >
-      {failed ? 'Not in your account yet' : status ? 'Sending…' : 'In your account'}
-      {failed && <span className="sr-only">. {cloudMessage(status.code)}</span>}
-    </span>
+    <CloudMark
+      deckId={deckId}
+      saved={linked}
+      size={15}
+      className="pointer-events-auto border-l border-border pl-1.5"
+    />
   )
 }
 
@@ -204,7 +198,7 @@ function PersistenceBanner({ persistence }: { persistence: ReadyPersistence }) {
       return (
         <Banner
           tone="attention"
-          icon={<CloudCross size={16} weight="Filled" aria-hidden />}
+          icon={<CloseCircle size={16} weight="Filled" aria-hidden />}
           title="Changes won't be saved on this device"
           body={`Browser storage isn't available (${notice.message}). Private browsing and strict storage settings can cause this.`}
           onDismiss={persistence.dismissNotice}

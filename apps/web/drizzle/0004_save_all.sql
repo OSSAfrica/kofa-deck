@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `save_all` integer DEFAULT false;

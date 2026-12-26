@@ -8,10 +8,11 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from '@ui-sdk/react/alert-dialog'
+import { SaveAllSetting } from '@/components/account/save-all-setting'
 import { AccountAvatar } from '@/components/account/account-avatar'
 import { Button } from '@/components/ui/button'
 import { TextButton } from '@/components/ui/text-button'
-import { forgetAccount } from '@/lib/cloud/cloud-store'
+import { forgetAccount, noteAccount } from '@/lib/cloud/cloud-store'
 import { authClient, useSignInMethods } from '@/lib/auth/client'
 import { isOwnPicture, pictureFrom } from '@/lib/auth/picture'
 
@@ -26,18 +27,18 @@ export function AccountSection() {
           Account
         </h2>
         <p className="mt-1 text-sm text-foreground-secondary">
-          Optional. Only presentations you save to your account, and a picture if you
-          add one, are uploaded.
+          Optional. You choose what is uploaded: presentations you save to your account,
+          and a picture if you add one.
         </p>
       </div>
       <div className="rounded-xl border border-border bg-surface p-5">
-        <AccountDetails />
+        <AccountDetails cloud={methods.methods.cloud} />
       </div>
     </section>
   )
 }
 
-function AccountDetails() {
+function AccountDetails({ cloud }: { cloud: boolean }) {
   const { data, isPending } = authClient.useSession()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -60,6 +61,7 @@ function AccountDetails() {
     const { error } = await authClient.signOut()
     setBusy(false)
     if (error) setProblem('You couldn’t be signed out. Try again.')
+    else noteAccount(null)
   }
   const savePicture = async (image: string | null) => {
     const { error } = await authClient.updateUser({ image })
@@ -143,6 +145,7 @@ function AccountDetails() {
           {problem}
         </p>
       )}
+      {cloud && <SaveAllSetting key={data.user.id} user={data.user} />}
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogBackdrop className="fixed inset-0 z-40 bg-black/40" />
         <AlertDialogContent className="fixed left-1/2 top-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface p-6 shadow-xl">
